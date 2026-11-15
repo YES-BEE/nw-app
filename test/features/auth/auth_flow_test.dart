@@ -75,9 +75,8 @@ void main() {
     );
     await mount(tester, controller);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Account'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Logout'));
+    expect(find.byType(PopupMenuButton), findsNothing);
+    await tester.tap(find.byTooltip('Logout'));
     await tester.pumpAndSettle();
     expect(find.byType(ScanPage), findsNothing);
     expect(find.byType(TextFormField), findsNWidgets(2));

@@ -132,7 +132,7 @@ successful sign-out clears retained scan results by disposing the scanner.
 Auth controller and mocked HTTP tests cover password-change recovery, startup
 restrictions, PAD channel enforcement, stale responses after logout, validation,
 and offline logout. Widget tests exercise login, the mandatory change gate,
-finishing retries, and account-menu logout. These tests are added but have not
+finishing retries, and direct-button logout. These tests are added but have not
 been executed locally under the existing Dart execution restriction.
 
 ## Branding and theme
@@ -156,7 +156,8 @@ OFL license, so typography does not require a network connection.
 
 `AppTheme.standard` is active. Future configuration routes can use
 `AppTheme.configuration`, with the light palette. Both themes use 12px corners,
-15px body/button text, 18px titles, and 24px headings.
+Flutter's default Material 3 typography, including 16px large body text,
+14px normal body/button text, 22px large titles, and 24px small headings.
 Buttons have 56px minimum visual height; Flutter retains accessible
 touch-target padding. Flutter themes map the supplied MUI styles to cards,
 buttons, inputs, dialogs, menus, chips, and tables. Web-specific CSS behaviors
@@ -221,10 +222,12 @@ localizations before analysis and tests.
   stay in memory and are neither persisted nor sent to a server.
 - No background tag dispatch, tag writing, or automatic URL execution.
 
-On Android, foreground dispatch consumes tag intents between explicit reader
-sessions. This prevents the system tag viewer from opening when a tag remains
-near the phone after a scan completes. Dispatch is released when the activity
-pauses; these idle tag intents do not create scan results.
+On Android, a native reader stays active for the entire foreground lifetime,
+with NDEF checking disabled because the app reads identifiers only. Starting a
+scan accepts one identifier; completion, cancellation, and timeout stop accepting
+results without releasing reader mode to the system tag viewer. Idle detections
+are discarded. Reader mode is released when the activity pauses and restored
+on resume. Remove and re-present a tag when starting another scan.
 
 Test with physical NFC-capable devices and the actual tags used by NW Pad.
 Emulators and simulators cannot validate the reader. Tag support varies by phone;

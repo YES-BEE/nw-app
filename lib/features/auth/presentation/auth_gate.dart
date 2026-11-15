@@ -10,8 +10,6 @@ import 'auth_controller.dart';
 import 'change_password_page.dart';
 import 'login_page.dart';
 
-enum _AccountAction { changePassword, logout }
-
 class AuthGate extends StatefulWidget {
   const AuthGate({
     required this.controller,
@@ -73,34 +71,27 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           ChangePasswordPage(key: ValueKey(auth.stage), controller: auth),
         AuthStage.authenticated => ScanPage(
           service: widget.nfcService,
-          accountMenu: PopupMenuButton<_AccountAction>(
-            tooltip: strings.accountMenu,
-            enabled: !auth.busy,
-            icon: const Icon(Icons.account_circle_outlined),
-            onSelected: (action) {
-              unawaited(widget.nfcService.cancel());
-              switch (action) {
-                case _AccountAction.changePassword:
-                  auth.openPasswordChange();
-                case _AccountAction.logout:
-                  unawaited(auth.logout());
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem<_AccountAction>(
-                enabled: false,
-                child: Text(auth.displayName),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: _AccountAction.changePassword,
-                child: Text(strings.changePassword),
-              ),
-              PopupMenuItem(
-                value: _AccountAction.logout,
-                child: Text(strings.logout),
-              ),
-            ],
+          logoutButton: IconButton(
+            color: AppColors.paper,
+            tooltip: strings.logout,
+            onPressed: auth.busy
+                ? null
+                : () {
+                    unawaited(widget.nfcService.cancel());
+                    unawaited(auth.logout());
+                  },
+            icon: const Icon(Icons.logout, size: 20),
+          ),
+          changePasswordButton: TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: AppColors.paper),
+            onPressed: auth.busy
+                ? null
+                : () {
+                    unawaited(widget.nfcService.cancel());
+                    auth.openPasswordChange();
+                  },
+            icon: const Icon(Icons.lock_reset, size: 20),
+            label: Text(strings.changePassword),
           ),
         ),
       };

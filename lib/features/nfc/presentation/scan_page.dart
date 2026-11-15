@@ -10,10 +10,16 @@ import 'scan_controller.dart';
 import 'scan_messages.dart';
 
 class ScanPage extends StatefulWidget {
-  const ScanPage({required this.service, this.accountMenu, super.key});
+  const ScanPage({
+    required this.service,
+    this.logoutButton,
+    this.changePasswordButton,
+    super.key,
+  });
 
   final NfcService service;
-  final Widget? accountMenu;
+  final Widget? logoutButton;
+  final Widget? changePasswordButton;
 
   @override
   State<ScanPage> createState() => _ScanPageState();
@@ -106,11 +112,7 @@ class _ScanPageState extends State<ScanPage> with WidgetsBindingObserver {
                                 ),
                               ),
                             ),
-                            if (widget.accountMenu case final menu?)
-                              IconTheme(
-                                data: const IconThemeData(color: Colors.white),
-                                child: menu,
-                              ),
+                            ?widget.logoutButton,
                           ],
                         ),
                         const SizedBox(height: 24),
@@ -127,8 +129,6 @@ class _ScanPageState extends State<ScanPage> with WidgetsBindingObserver {
                           strings.scanTitle,
                           style: theme.textTheme.headlineSmall?.copyWith(
                             color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -312,6 +312,10 @@ class _ScanPageState extends State<ScanPage> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
+                        if (widget.changePasswordButton case final button?) ...[
+                          const SizedBox(height: 16),
+                          Center(child: button),
+                        ],
                       ],
                     ),
                   );

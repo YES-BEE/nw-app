@@ -33,49 +33,17 @@ abstract final class AppTheme {
         ? AppColors.configurationDivider
         : AppColors.inputBorder;
     final shape = const RoundedRectangleBorder(borderRadius: radius);
-    final textTheme = TextTheme(
-      bodyLarge: TextStyle(fontSize: 15, color: text),
-      bodyMedium: TextStyle(fontSize: 15, color: text),
-      bodySmall: TextStyle(fontSize: 15, color: secondary),
-      titleLarge: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        color: text,
-      ),
-      titleMedium: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        color: text,
-      ),
-      titleSmall: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-        color: text,
-      ),
-      headlineSmall: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w600,
-        color: text,
-      ),
-      labelLarge: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-      labelMedium: TextStyle(fontSize: 15, color: text),
-      labelSmall: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 0.4,
-        color: AppColors.configurationSecondary,
-      ),
+    final materialText = ThemeData(
+      useMaterial3: true,
+      fontFamily: 'Inter',
+    ).textTheme.apply(bodyColor: text, displayColor: text);
+    final textTheme = materialText.copyWith(
+      bodySmall: materialText.bodySmall?.copyWith(color: secondary),
     );
     final buttonStyle = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size(56, 56)),
       shape: WidgetStatePropertyAll(shape),
-      textStyle: const WidgetStatePropertyAll(
-        TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+      textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
       elevation: const WidgetStatePropertyAll(0),
     );
     final primaryBackground = WidgetStateProperty.resolveWith<Color>((states) {
@@ -122,10 +90,7 @@ abstract final class AppTheme {
         systemOverlayStyle: configuration
             ? SystemUiOverlayStyle.dark
             : SystemUiOverlayStyle.light,
-        titleTextStyle: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
+        titleTextStyle: textTheme.titleLarge?.copyWith(
           color: configuration ? text : AppColors.paper,
         ),
       ),
@@ -158,13 +123,9 @@ abstract final class AppTheme {
           horizontal: 14,
           vertical: 14,
         ),
-        labelStyle: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: text,
-        ),
-        hintStyle: TextStyle(fontSize: 15, color: secondary),
-        helperStyle: TextStyle(fontSize: 15, color: secondary),
+        labelStyle: textTheme.bodyLarge,
+        hintStyle: textTheme.bodyLarge?.copyWith(color: secondary),
+        helperStyle: textTheme.bodySmall,
         border: const OutlineInputBorder(
           borderRadius: radius,
           borderSide: BorderSide(color: AppColors.inputBorder),

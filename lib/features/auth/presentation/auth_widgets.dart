@@ -109,11 +109,9 @@ class AuthShell extends StatelessWidget {
                   Text(
                     AppLocalizations.of(context).welcome,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.paper,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.headlineSmall?.copyWith(color: AppColors.paper),
                   ),
                   const SizedBox(height: 24),
                   Card(
