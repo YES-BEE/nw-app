@@ -1,0 +1,210 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../domain/auth_api.dart';
+import '../domain/auth_models.dart';
+
+class HttpAuthApi implements AuthApi {
+  HttpAuthApi({
+    required this.baseUrl,
+    this.version = 'v1',
+    http.Client? client,
+    this.allowInsecure = false,
+  }) : _client = client ?? http.Client();
+
+  factory HttpAuthApi.fromEnvironment() => HttpAuthApi(
+    baseUrl: const String.fromEnvironment('API_BASE_URL'),
+    version: const String.fromEnvironment('API_VERSION', defaultValue: 'v1'),
+    allowInsecure:
+        kDebugMode && const bool.fromEnvironment('ALLOW_INSECURE_API'),
+  );
+
+  final String baseUrl;
+  final String version;
+  final bool allowInsecure;
+  final http.Client _client;
+
+  Uri _endpoint(String path) {
+    final base = Uri.tryParse(baseUrl.trim());
+    if (base == null ||
+        base.host.isEmpty ||
+        base.userInfo.isNotEmpty ||
+        base.hasQuery ||
+        base.hasFragment ||
+        (base.scheme != 'https' &&
+            !(base.scheme == 'http' && allowInsecure && kDebugMode)) ||
+        !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(version)) {
+      throw const AuthFailure(AuthFailureKind.configuration);
+    }
+    return base.replace(
+      path:
+          '${base.path.replaceAll(RegExp(r'/+$'), '')}/api/$version/auth/$path',
+    );
+  }
+
+  Future<Map<String, Object?>> _request(
+    String path, {
+    String method = 'POST',
+    String? token,
+    Map<String, Object?>? body,
+    bool emptyResponse = false,
+  }) async {
+    final uri = _endpoint(path);
+    final abort = Completer<void>();
+    final timeout = Timer(const Duration(seconds: 10), () => abort.complete());
+    try {
+      final request =
+          http.AbortableRequest(method, uri, abortTrigger: abort.future)
+            ..followRedirects = false
+            ..headers.addAll({
+              'Accept': 'application/json, application/problem+json',
+              'Content-Type': 'application/json',
+              if (token != null) 'Authorization': 'Bearer $token',
+            });
+      if (body != null) request.body = jsonEncode(body);
+      final response = await http.Response.fromStream(
+        await _client.send(request),
+      );
+      Object? decoded;
+      try {
+        decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      } on FormatException {
+        decoded = response.body;
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw _failure(decoded, response.statusCode);
+      }
+      if (emptyResponse) return const {};
+      if (decoded is! Map<String, dynamic>) {
+        throw const AuthFailure(AuthFailureKind.invalidResponse);
+      }
+      return Map<String, Object?>.from(decoded);
+    } on AuthFailure {
+      rethrow;
+    } on Exception {
+      throw const AuthFailure(AuthFailureKind.network);
+    } finally {
+      timeout.cancel();
+    }
+  }
+
+  static String? _safeText(Object? value) {
+    if (value is! String) return null;
+    final text = value.trim();
+    if (text.isEmpty ||
+        text.length > 1000 ||
+        RegExp(r'<\/?[a-z!][^>]*>', caseSensitive: false).hasMatch(text) ||
+        RegExp(r'\n\s*at\s|Traceback|java\.[\w.]+Exception').hasMatch(text)) {
+      return null;
+    }
+    return text;
+  }
+
+  static AuthFailure _failure(Object? decoded, int status) {
+    final problem = decoded is Map<String, dynamic>
+        ? decoded
+        : const <String, dynamic>{};
+    final fields = problem['fieldErrors'];
+    final errors = <String, String>{};
+    if (fields is Map<String, dynamic>) {
+      for (final field in [
+        'username',
+        'password',
+        'clientType',
+        'currentPassword',
+        'newPassword',
+      ]) {
+        final text = _safeText(fields[field]);
+        if (text != null) errors[field] = text;
+      }
+    }
+    return AuthFailure(
+      status == 401
+          ? AuthFailureKind.credentials
+          : status == 403
+          ? AuthFailureKind.access
+          : errors.isNotEmpty
+          ? AuthFailureKind.validation
+          : AuthFailureKind.request,
+      status: status,
+      code: _safeText(problem['code']),
+      message:
+          _safeText(problem['detail']) ??
+          _safeText(problem['message']) ??
+          _safeText(problem['title']) ??
+          _safeText(problem['error']) ??
+          (decoded is String &&
+                  !decoded.trimLeft().startsWith('{') &&
+                  !decoded.trimLeft().startsWith('[')
+              ? _safeText(decoded)
+              : null),
+      fieldErrors: errors,
+    );
+  }
+
+  @override
+  Future<AccessToken> login(String username, String password) async =>
+      AccessToken.fromResponse(
+        await _request(
+          'login',
+          body: {
+            'username': username.trim(),
+            'password': password,
+            'clientType': 'PAD',
+          },
+        ),
+      );
+
+  @override
+  Future<AuthProfile> profile(String accessToken) async =>
+      AuthProfile.fromResponse(
+        await _request('me', method: 'GET', token: accessToken),
+      );
+
+  @override
+  Future<RefreshToken> issueRefreshToken(String accessToken) async =>
+      RefreshToken.fromResponse(
+        await _request('refresh-tokens', token: accessToken),
+      );
+
+  @override
+  Future<AccessToken> refresh(String refreshToken) async =>
+      AccessToken.fromResponse(
+        await _request('refresh', body: {'refreshToken': refreshToken}),
+      );
+
+  @override
+  Future<void> changePassword(
+    String accessToken,
+    String currentPassword,
+    String newPassword,
+  ) async {
+    final response = await _request(
+      'change-password',
+      token: accessToken,
+      body: {'currentPassword': currentPassword, 'newPassword': newPassword},
+    );
+    if (response['changed'] is! bool) {
+      throw const AuthFailure(AuthFailureKind.invalidResponse);
+    }
+    if (response['changed'] != true) {
+      throw const AuthFailure(AuthFailureKind.unchanged);
+    }
+  }
+
+  @override
+  Future<void> logout(String accessToken, String refreshToken) async {
+    await _request(
+      'logout',
+      token: accessToken,
+      body: {'refreshToken': refreshToken},
+      emptyResponse: true,
+    );
+  }
+
+  @override
+  void close() => _client.close();
+}

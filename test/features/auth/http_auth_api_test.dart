@@ -1,0 +1,198 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:nw_pad/features/auth/data/http_auth_api.dart';
+import 'package:nw_pad/features/auth/domain/auth_models.dart';
+
+Map<String, Object?> loginResponse() => {
+  'accessToken': 'access',
+  'tokenType': 'Bearer',
+  'expiresIn': 900,
+  'username': 'operator',
+};
+
+Map<String, Object?> profileResponse() => {
+  'username': 'operator',
+  'display_name': 'Operator',
+  'enabled': true,
+  'status': 'ACTIVE',
+  'must_change_password': false,
+  'initial_password_expires_at': null,
+  'clientType': 'PAD',
+};
+
+void main() {
+  test(
+    'login uses PAD, trims the username and preserves password whitespace',
+    () async {
+      final api = HttpAuthApi(
+        baseUrl: 'https://backend.example/',
+        client: MockClient((request) async {
+          expect(
+            request.url.toString(),
+            'https://backend.example/api/v1/auth/login',
+          );
+          expect(jsonDecode(request.body), {
+            'username': 'operator',
+            'password': ' password ',
+            'clientType': 'PAD',
+          });
+          expect(request.headers['Authorization'], isNull);
+          expect(request.followRedirects, isFalse);
+          return http.Response(jsonEncode(loginResponse()), 200);
+        }),
+      );
+      addTearDown(api.close);
+      expect((await api.login(' operator ', ' password ')).value, 'access');
+    },
+  );
+
+  test('authenticated endpoints use bearer authorization', () async {
+    final api = HttpAuthApi(
+      baseUrl: 'https://backend.example',
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/v1/auth/me');
+        expect(request.headers['Authorization'], 'Bearer access');
+        return http.Response(jsonEncode(profileResponse()), 200);
+      }),
+    );
+    addTearDown(api.close);
+    expect((await api.profile('access')).username, 'operator');
+  });
+
+  test(
+    'wrong current password retains backend validation and error code',
+    () async {
+      final api = HttpAuthApi(
+        baseUrl: 'https://backend.example',
+        client: MockClient((request) async {
+          expect(jsonDecode(request.body), {
+            'currentPassword': 'old',
+            'newPassword': 'new',
+          });
+          return http.Response(
+            jsonEncode({
+              'code': 'AUTHENTICATION_FAILED',
+              'detail': 'Current password is incorrect',
+              'fieldErrors': {'currentPassword': 'Check this password'},
+            }),
+            401,
+          );
+        }),
+      );
+      addTearDown(api.close);
+      await expectLater(
+        api.changePassword('access', 'old', 'new'),
+        throwsA(
+          isA<AuthFailure>()
+              .having(
+                (error) => error.kind,
+                'kind',
+                AuthFailureKind.credentials,
+              )
+              .having((error) => error.code, 'code', 'AUTHENTICATION_FAILED')
+              .having(
+                (error) => error.fieldErrors['currentPassword'],
+                'field',
+                'Check this password',
+              ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'malformed success and changed false cannot complete a password change',
+    () async {
+      for (final body in [
+        {'changed': 'true'},
+        {'changed': false},
+      ]) {
+        final api = HttpAuthApi(
+          baseUrl: 'https://backend.example',
+          client: MockClient((_) async => http.Response(jsonEncode(body), 200)),
+        );
+        addTearDown(api.close);
+        await expectLater(
+          api.changePassword('access', 'old', 'new'),
+          throwsA(isA<AuthFailure>()),
+        );
+      }
+    },
+  );
+
+  test('HTML server errors are not displayed as messages', () async {
+    final api = HttpAuthApi(
+      baseUrl: 'https://backend.example',
+      client: MockClient(
+        (_) async => http.Response('<html>server details</html>', 500),
+      ),
+    );
+    addTearDown(api.close);
+    await expectLater(
+      api.login('operator', 'password'),
+      throwsA(
+        isA<AuthFailure>().having((error) => error.message, 'message', isNull),
+      ),
+    );
+  });
+
+  test('invalid deployment configuration never sends credentials', () async {
+    for (final base in [
+      '',
+      'http://backend.example',
+      'https://user:password@backend.example',
+    ]) {
+      final api = HttpAuthApi(
+        baseUrl: base,
+        client: MockClient(
+          (_) async => throw StateError('Must not send a request'),
+        ),
+      );
+      addTearDown(api.close);
+      await expectLater(
+        api.login('operator', 'password'),
+        throwsA(
+          isA<AuthFailure>().having(
+            (error) => error.kind,
+            'kind',
+            AuthFailureKind.configuration,
+          ),
+        ),
+      );
+    }
+  });
+
+  test(
+    'initial-password expiry metadata forces the change flow even if flag is false',
+    () {
+      final profile = AuthProfile.fromResponse({
+        ...profileResponse(),
+        'initial_password_expires_at': '2099-01-01T00:00:00Z',
+      });
+      expect(profile.mustChangePassword, isTrue);
+    },
+  );
+
+  test('PC profiles and inactive accounts cannot open NW Pad', () {
+    for (final overrides in [
+      {'clientType': 'PC'},
+      {'enabled': false},
+      {'status': 'INACTIVE'},
+    ]) {
+      expect(
+        () => AuthProfile.fromResponse({...profileResponse(), ...overrides}),
+        throwsA(
+          isA<AuthFailure>().having(
+            (error) => error.kind,
+            'kind',
+            AuthFailureKind.access,
+          ),
+        ),
+      );
+    }
+  });
+}

@@ -1,0 +1,121 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../l10n/generated/app_localizations.dart';
+import '../domain/auth_models.dart';
+import 'auth_controller.dart';
+import 'auth_widgets.dart';
+
+class ChangePasswordPage extends StatefulWidget {
+  const ChangePasswordPage({required this.controller, super.key});
+
+  final AuthController controller;
+
+  @override
+  State<ChangePasswordPage> createState() => _ChangePasswordPageState();
+}
+
+class _ChangePasswordPageState extends State<ChangePasswordPage> {
+  final _form = GlobalKey<FormState>();
+  final _currentPassword = TextEditingController();
+  final _newPassword = TextEditingController();
+
+  Future<void> _submit() async {
+    final auth = widget.controller;
+    if (auth.busy) return;
+    if (auth.stage == AuthStage.finishingPasswordChange) {
+      await auth.finishPasswordChange();
+    } else if (_form.currentState!.validate()) {
+      FocusScope.of(context).unfocus();
+      await auth.changePassword(_currentPassword.text, _newPassword.text);
+    }
+  }
+
+  @override
+  void dispose() {
+    _currentPassword.dispose();
+    _newPassword.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final auth = widget.controller;
+    final finishing = auth.stage == AuthStage.finishingPasswordChange;
+    final currentError =
+        auth.failure?.fieldErrors['currentPassword'] ??
+        (auth.failure?.kind == AuthFailureKind.credentials
+            ? auth.failure!.localize(strings, changingPassword: true)
+            : null);
+    return AuthShell(
+      title: strings.changePassword,
+      icon: Icons.lock_reset,
+      description: finishing
+          ? strings.passwordFinishingDescription
+          : auth.passwordChangeRequired
+          ? strings.passwordChangeRequiredDescription
+          : strings.passwordChangeDescription,
+      child: AutofillGroup(
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!finishing) ...[
+                AuthField(
+                  label: strings.currentPassword,
+                  hint: strings.currentPasswordHint,
+                  controller: _currentPassword,
+                  requiredMessage: strings.currentPasswordRequired,
+                  password: true,
+                  enabled: !auth.busy,
+                  serverError: currentError,
+                  autofillHints: const [AutofillHints.password],
+                  onChanged: auth.clearFailure,
+                ),
+                const SizedBox(height: 20),
+                AuthField(
+                  label: strings.newPassword,
+                  hint: strings.newPasswordHint,
+                  controller: _newPassword,
+                  requiredMessage: strings.newPasswordRequired,
+                  password: true,
+                  enabled: !auth.busy,
+                  serverError: auth.failure?.fieldErrors['newPassword'],
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.done,
+                  onChanged: auth.clearFailure,
+                  onSubmitted: _submit,
+                ),
+                const SizedBox(height: 24),
+              ],
+              if (auth.failure case final failure?) ...[
+                AuthFailureView(failure: failure, changingPassword: true),
+                const SizedBox(height: 20),
+              ],
+              FilledButton(
+                onPressed: auth.busy ? null : _submit,
+                child: Text(
+                  auth.busy
+                      ? strings.pleaseWait
+                      : finishing
+                      ? strings.finishSessionSetup
+                      : strings.changePassword,
+                ),
+              ),
+              if (auth.canCancelPasswordChange)
+                TextButton(
+                  onPressed: auth.cancelPasswordChange,
+                  child: Text(strings.backToScanner),
+                ),
+              TextButton(
+                onPressed: auth.busy ? null : auth.logout,
+                child: Text(strings.backToSignIn),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

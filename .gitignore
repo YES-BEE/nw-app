@@ -1,0 +1,31 @@
+# Local SDK and generated Flutter files
+.tools/
+lib/l10n/generated/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+build/
+coverage/
+*.iml
+.idea/
+.DS_Store
+# Credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+android/local.properties
+android/key.properties
+android/.gradle/
+android/captures/
+*.jks
+*.keystore
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/ephemeral/
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Runner/GeneratedPluginRegistrant.*
+ios/Flutter/Flutter.podspec
+**/xcuserdata/
+**/*.xcuserstate

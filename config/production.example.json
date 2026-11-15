@@ -1,0 +1,5 @@
+{
+  "API_BASE_URL": "https://api.example.com",
+  "API_VERSION": "v1",
+  "ALLOW_INSECURE_API": false
+}

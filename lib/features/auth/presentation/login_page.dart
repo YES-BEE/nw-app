@@ -1,0 +1,97 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+
+import '../../../l10n/generated/app_localizations.dart';
+import 'auth_controller.dart';
+import 'auth_widgets.dart';
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({required this.controller, super.key});
+
+  final AuthController controller;
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final _form = GlobalKey<FormState>();
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+
+  Future<void> _submit() async {
+    if (widget.controller.busy || !_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    await widget.controller.signIn(_username.text, _password.text);
+    if (widget.controller.stage != AuthStage.signedOut) {
+      TextInput.finishAutofillContext();
+    }
+  }
+
+  @override
+  void dispose() {
+    _username.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final auth = widget.controller;
+    return AuthShell(
+      title: strings.signIn,
+      icon: Icons.lock_outline,
+      canPop: true,
+      child: AutofillGroup(
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (auth.failure case final failure?) ...[
+                AuthFailureView(failure: failure),
+                const SizedBox(height: 20),
+              ],
+              AuthField(
+                label: strings.username,
+                hint: strings.usernameHint,
+                controller: _username,
+                requiredMessage: strings.usernameRequired,
+                enabled: !auth.busy,
+                serverError: auth.failure?.fieldErrors['username'],
+                autofillHints: const [AutofillHints.username],
+                onChanged: auth.clearFailure,
+              ),
+              const SizedBox(height: 20),
+              AuthField(
+                label: strings.password,
+                hint: strings.passwordHint,
+                controller: _password,
+                requiredMessage: strings.passwordRequired,
+                password: true,
+                enabled: !auth.busy,
+                serverError: auth.failure?.fieldErrors['password'],
+                autofillHints: const [AutofillHints.password],
+                textInputAction: TextInputAction.done,
+                onChanged: auth.clearFailure,
+                onSubmitted: _submit,
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: auth.busy ? null : _submit,
+                child: Text(
+                  auth.busy
+                      ? auth.loggingOut
+                            ? strings.pleaseWait
+                            : strings.signingIn
+                      : strings.signIn,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

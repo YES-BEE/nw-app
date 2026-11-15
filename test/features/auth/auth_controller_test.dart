@@ -1,0 +1,187 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nw_pad/features/auth/domain/auth_models.dart';
+import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
+
+import '../../support/auth_fakes.dart';
+
+void main() {
+  late FakeAuthApi api;
+  late MemorySessionStore store;
+  late AuthController controller;
+
+  setUp(() {
+    api = FakeAuthApi();
+    store = MemorySessionStore();
+    controller = AuthController(api: api, store: store);
+  });
+  tearDown(() => controller.dispose());
+
+  test('fresh startup is signed out and never calls the API', () async {
+    await controller.initialize();
+    expect(controller.stage, AuthStage.signedOut);
+    expect(api.calls, isEmpty);
+  });
+
+  test('login loads the profile before issuing a refresh token', () async {
+    await controller.signIn('operator', 'a secret');
+    expect(api.calls, ['login', 'me', 'refresh-tokens']);
+    expect(controller.stage, AuthStage.authenticated);
+    expect(store.value?.refresh, isNotNull);
+    expect(jsonEncode(store.value!.toJson()), isNot(contains('a secret')));
+  });
+
+  test(
+    'initial-password accounts cannot skip the change screen or issue refresh tokens',
+    () async {
+      api.mustChangePassword = true;
+      await controller.signIn('operator', 'initial secret');
+      controller.cancelPasswordChange();
+      expect(api.calls, ['login', 'me']);
+      expect(controller.stage, AuthStage.changePassword);
+      expect(controller.canCancelPasswordChange, isFalse);
+      expect(store.value?.refresh, isNull);
+
+      await controller.changePassword('initial secret', 'replacement secret');
+      expect(api.calls, [
+        'login',
+        'me',
+        'change-password',
+        'refresh-tokens',
+        'me',
+      ]);
+      expect(controller.stage, AuthStage.authenticated);
+      expect(store.value?.passwordChangePending, isFalse);
+      expect(jsonEncode(store.value!.toJson()), isNot(contains('secret')));
+    },
+  );
+
+  test(
+    'failed finishing is recoverable without submitting the password twice',
+    () async {
+      api.mustChangePassword = true;
+      await controller.signIn('operator', 'old');
+      api.issueFailures = 1;
+      await controller.changePassword('old', 'new');
+      expect(controller.stage, AuthStage.finishingPasswordChange);
+      expect(store.value?.passwordChangePending, isTrue);
+      expect(store.value?.refresh, isNull);
+      expect(api.changes, 1);
+
+      await controller.finishPasswordChange();
+      expect(controller.stage, AuthStage.authenticated);
+      expect(api.changes, 1);
+      expect(store.value?.passwordChangePending, isFalse);
+    },
+  );
+
+  test(
+    'saved completion state survives restart without changing the password again',
+    () async {
+      store.value = StoredSession(
+        access: testAccess(),
+        passwordChangePending: true,
+      );
+      await controller.initialize();
+      expect(controller.stage, AuthStage.finishingPasswordChange);
+      expect(api.calls, ['me']);
+      await controller.finishPasswordChange();
+      expect(api.calls, ['me', 'refresh-tokens', 'me']);
+      expect(api.changes, 0);
+      expect(controller.stage, AuthStage.authenticated);
+    },
+  );
+
+  test(
+    'profile retry after password change reuses the new refresh token',
+    () async {
+      await controller.signIn('operator', 'old');
+      controller.openPasswordChange();
+      api.profileFailures = 1;
+      await controller.changePassword('old', 'new');
+      expect(controller.stage, AuthStage.finishingPasswordChange);
+      final issued = api.calls.where((call) => call == 'refresh-tokens').length;
+      await controller.finishPasswordChange();
+      expect(
+        api.calls.where((call) => call == 'refresh-tokens').length,
+        issued,
+      );
+      expect(api.changes, 1);
+      expect(controller.stage, AuthStage.authenticated);
+    },
+  );
+
+  test(
+    'wrong current password leaves the current session usable and does not refresh',
+    () async {
+      await controller.signIn('operator', 'old');
+      controller.openPasswordChange();
+      api.changeFailure = const AuthFailure(
+        AuthFailureKind.credentials,
+        status: 401,
+        code: 'AUTHENTICATION_FAILED',
+      );
+      await controller.changePassword('wrong', 'new');
+      expect(controller.stage, AuthStage.changePassword);
+      expect(controller.failure?.kind, AuthFailureKind.credentials);
+      expect(api.calls, isNot(contains('refresh')));
+      expect(store.value?.refresh, isNotNull);
+      controller.cancelPasswordChange();
+      expect(controller.stage, AuthStage.authenticated);
+    },
+  );
+
+  test(
+    'logout clears local credentials even when server revocation fails',
+    () async {
+      await controller.signIn('operator', 'old');
+      api.failLogout = true;
+      await controller.logout();
+      expect(api.calls.last, 'logout');
+      expect(store.value, isNull);
+      expect(controller.stage, AuthStage.signedOut);
+      expect(controller.displayName, isEmpty);
+    },
+  );
+
+  test('a late login response cannot undo logout', () async {
+    api.loginGate = Completer<AccessToken>();
+    final login = controller.signIn('operator', 'old');
+    await Future<void>.delayed(Duration.zero);
+    await controller.logout();
+    api.loginGate!.complete(testAccess());
+    await login;
+    expect(store.value, isNull);
+    expect(controller.stage, AuthStage.signedOut);
+    expect(api.calls, ['login']);
+  });
+
+  test(
+    'restoration renews an expired access token before loading the profile',
+    () async {
+      store.value = testSession(expired: true);
+      await controller.initialize();
+      expect(api.calls, ['refresh', 'me']);
+      expect(controller.stage, AuthStage.authenticated);
+    },
+  );
+
+  test('an expired limited session requires sign-in again', () async {
+    store.value = StoredSession(access: testAccess(expired: true));
+    await controller.initialize();
+    expect(api.calls, isEmpty);
+    expect(controller.stage, AuthStage.signedOut);
+    expect(controller.failure?.kind, AuthFailureKind.sessionExpired);
+    expect(store.value, isNull);
+  });
+
+  test('failed secure persistence cannot open the scanner', () async {
+    store.failWrites = true;
+    await controller.signIn('operator', 'secret');
+    expect(controller.stage, AuthStage.signedOut);
+    expect(controller.failure?.kind, AuthFailureKind.storage);
+    expect(store.value, isNull);
+  });
+}

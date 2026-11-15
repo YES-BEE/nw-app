@@ -1,0 +1,288 @@
+# NW Pad
+
+NW Pad is a Flutter mobile app scaffolded for Android and iOS. The starter
+includes login, password change, logout, secure session restoration, and a
+Material 3 NFC scanner. Scan results stay in memory; authentication tokens and
+password-change recovery state use the device's secure storage.
+
+## Getting started
+
+Install the Flutter stable version in `.flutter-version`, Android Studio with the
+Android SDK, and JDK 17. On macOS, install Xcode and the native dependency tooling
+required by `flutter doctor`. Accept Android SDK licenses with
+`flutter doctor --android-licenses`.
+
+The native template defaults target Android API 36 (minimum API 24) and iOS 15.0.
+The Android build uses Gradle 9.5.0, AGP 9.3.1, and Kotlin 2.4.20 from the pinned
+Flutter template.
+
+```sh
+flutter doctor
+flutter pub get
+flutter devices
+flutter run -d <device-id> --dart-define-from-file=config/development.json
+```
+
+This workspace also has an ignored local Flutter SDK at `.tools/flutter`. In
+PowerShell, use `.\.tools\flutter\bin\flutter.bat` and
+`.\.tools\flutter\bin\dart.bat` if Flutter is not on your PATH.
+
+## Structure and conventions
+
+```text
+lib/
+  app/                         App composition and theme
+  features/auth/
+    domain/                    Auth contracts, failures, profile and token models
+    data/                      HTTP endpoints and secure token storage
+    presentation/              Auth gate, session controller and form screens
+  features/nfc/
+    domain/                    Plugin-independent service contract and models
+    data/                      Native NFC adapter and session ownership
+    presentation/              ChangeNotifier controller and scanner page
+test/                          Controller and widget tests using fake services
+android/                       Official Flutter Kotlin/Gradle application template
+ios/                           Official Flutter Swift/Xcode application template
+.github/workflows/             Formatting, analysis, tests, and native build checks
+```
+
+Dependencies are injected at the app boundary. Keep native plugins in the data
+layer and business behavior in controllers/services. Use feature directories as
+the product grows. The starter uses Flutter's built-in state management instead
+of adding a framework before it is needed. Commit `pubspec.lock` for reproducible
+application dependencies. Upgrade it deliberately with the test suite.
+
+## Authentication
+
+The login and password-change behavior follows the existing application's API
+contract. All user-facing branding remains **NW Pad** and login always sends
+`clientType: PAD`. Accounts returned with another channel, inactive status, or
+disabled access cannot enter the scanner.
+
+1. Sign in with a username and password. The app loads `/auth/me` before granting
+   access or requesting a refresh token.
+2. Accounts with `must_change_password: true` or a non-null
+   `initial_password_expires_at` must change their password first. No refresh
+   token is issued before this change.
+3. Password change asks for the current and new passwords. Required fields are
+   checked locally; password policy and field-level errors come from the backend.
+4. After `{changed: true}`, the app discards the previous refresh token and saves
+   a completion marker. It obtains a new refresh token, then reloads `/auth/me`.
+   If setup fails, **Finish session setup** retries only those steps, including
+   after an app restart. Passwords are never saved in recovery state.
+5. The scanner's **Account** menu provides optional password change and **Logout**.
+   Optional changes can be cancelled before submission; mandatory changes cannot
+   be bypassed. Signing out removes the protected screen and clears local
+   credentials even when the server logout request fails.
+
+The authentication gate replaces the screen instead of pushing login behind the
+scanner, so back navigation cannot reopen a signed-out screen. Token expiration
+is checked during restoration, API calls, and app resume; active sessions renew
+at expiry. Terminal renewal failures return to login. A wrong current password
+does not trigger token refresh or discard a usable session.
+
+### API configuration
+
+`config/development.json` contains only public configuration and matches the
+current development server: `http://192.168.0.200`, API version `v1`. A physical
+device must be able to reach this server on the local network. Change the host
+there if the server address changes. No passwords or tokens belong in these
+files; build defines are not secret storage.
+
+The app appends `/api/{API_VERSION}/auth/` to `API_BASE_URL`:
+
+| Operation | Method and path |
+| --- | --- |
+| Login | `POST login` with username, password, `clientType: PAD` |
+| Profile | `GET me` with bearer authorization |
+| Issue refresh token | `POST refresh-tokens` with bearer authorization |
+| Renew access | `POST refresh` with refreshToken |
+| Change password | `POST change-password` with currentPassword and newPassword |
+| Logout | `POST logout` with refreshToken and bearer authorization |
+
+Use `config/production.example.json` as a template for a real HTTPS endpoint.
+Profile/release builds reject HTTP even if `ALLOW_INSECURE_API` is true. HTTP is
+available only for debug builds with that flag explicitly enabled. Android's
+debug manifest and iOS `Info-Debug.plist` allow this local development connection;
+the release manifests keep the platform's secure transport policy. iOS also
+includes the local network usage description. Native permission/NFC strings
+shared by `Info.plist` and `Info-Debug.plist` should be maintained together.
+
+### Session storage
+
+`flutter_secure_storage` stores tokens in the platform's protected storage.
+Session keys are scoped to the configured backend and API version so rebuilding
+for another backend cannot reuse a token from the previous environment. No
+passwords, user-entered credentials, or authentication response logs are stored.
+Android backup/device-transfer rules exclude secure preferences. iOS Keychain
+Sharing and NFC capabilities are configured for `com.nw.nwpad`; regenerate
+provisioning profiles with those capabilities before device deployment.
+
+If local credential removal cannot be confirmed, the login screen reports a
+secure-storage failure rather than silently reporting successful cleanup. A
+successful sign-out clears retained scan results by disposing the scanner.
+
+Auth controller and mocked HTTP tests cover password-change recovery, startup
+restrictions, PAD channel enforcement, stale responses after logout, validation,
+and offline logout. Widget tests exercise login, the mandatory change gate,
+finishing retries, and account-menu logout. These tests are added but have not
+been executed locally under the existing Dart execution restriction.
+
+## Branding and theme
+
+The supplied logo is preserved at `assets/branding/logo.png` and displayed on the
+scanner screen. Native Android/iOS launcher icons and launch screens use this
+artwork on the navy brand background. Inter Variable is bundled locally with its
+OFL license, so typography does not require a network connection.
+
+`lib/app/app_theme.dart` centralizes the supplied palette and component styling:
+
+| Token | Value |
+| --- | --- |
+| Primary / pressed or hovered | `#0957f7` / `#0045d4` |
+| Main / secondary text | `#091832` / `#65718a` |
+| App background / card surface | `#00102d` / `#ffffff` |
+| Input border / table header | `#d9dfe9` / `#f7f9fc` |
+| Configuration background | `#f5f7fb` |
+| Configuration text / secondary | `#17243b` / `#697b96` |
+| Configuration divider | `#e1e7f0` |
+
+`AppTheme.standard` is active. Future configuration routes can use
+`AppTheme.configuration`, with the light palette and 40px minimum button height.
+Both themes use 5px corners, 13px body/button text, and 16px dialog titles.
+Standard buttons have 47px minimum visual height; Flutter retains accessible
+touch-target padding. Flutter themes map the supplied MUI styles to cards,
+buttons, inputs, dialogs, menus, chips, and tables. Web-specific CSS behaviors
+such as input focus shadows and dialog title borders need widget-level styling
+when those screens are implemented.
+
+Regenerate native assets on Windows after replacing the source logo:
+
+```powershell
+.\scripts\Generate-BrandAssets.ps1
+```
+
+The generator preserves proportions, reserves Android adaptive-icon safe space,
+and exports opaque iOS launcher images.
+
+## Languages and localization
+
+The app uses Flutter's `gen-l10n` workflow with English (`en`) as its only
+supported language. Other device languages fall back to English. The localization
+structure is ready for future languages. `NwPadApp.locale` supports an override for
+tests or a future language settings screen. There is no in-app language picker or
+saved language preference yet.
+
+- `lib/l10n/app_en.arb`: source messages, descriptions, and placeholders.
+- `l10n.yaml`: localization generation settings.
+- `lib/l10n/generated/`: generated Dart files, excluded from Git.
+- `scan_messages.dart`: maps stable scan message codes to translated text.
+
+After changing translations, run:
+
+```sh
+flutter pub get
+flutter gen-l10n
+```
+
+Add a language by translating all keys into `lib/l10n/app_<locale>.arb`, then
+regenerate. Supported Flutter locales are generated from the ARB files. Keep user
+text out of controllers/services; return typed codes and translate in the UI.
+Use placeholders for dynamic values instead of joining translated fragments.
+Timestamps use locale-aware date/time formatting in the device's local time zone.
+Use directional padding/alignment for future right-to-left languages; tag IDs
+remain left-to-right. Existing screen content wraps and scrolls for longer text.
+
+The iOS reader-sheet instructions come from the active Flutter translation.
+Native NFC usage descriptions are separately maintained in
+`ios/Runner/en.lproj/InfoPlist.strings` and registered in the Xcode project.
+When adding a language, register its native strings resource, Xcode known region,
+and `CFBundleLocalizations` entry too. The brand name **NW Pad** stays unchanged.
+
+Localization generation and Flutter tests remain blocked locally by the Windows
+Application Control restriction described below. CI explicitly generates the
+localizations before analysis and tests.
+
+## NFC scanning
+
+- Foreground, user-initiated scanning through `nfc_manager` 4.x.
+- ISO 14443 and ISO 15693 polling, with a single result per session.
+- Checks for unsupported or disabled NFC before starting a session.
+- Cancellation, 30-second scan timeout, duplicate-start prevention, and native
+  session cleanup on completion, disposal, or backgrounding.
+- Tag identifiers are displayed in hexadecimal with a scan timestamp. Results
+  stay in memory and are neither persisted nor sent to a server.
+- No background tag dispatch, tag writing, or automatic URL execution.
+
+Test with physical NFC-capable devices and the actual tags used by NW Pad.
+Emulators and simulators cannot validate the reader. Tag support varies by phone;
+for example, iOS does not support every Android MIFARE technology. An NFC UID is
+an identifier, not proof of identity or authorization, and some tags randomize it.
+
+### Android
+
+The main manifest declares `android.permission.NFC` and an optional NFC hardware
+feature. NFC is a normal permission, so no runtime permission prompt or generic
+permission plugin is needed. The app remains installable on devices without NFC
+and explains the limitation. Enable NFC in device settings and tap **Check NFC
+availability** after returning. No camera, location, storage, or Bluetooth
+permissions are requested. Network access is declared for authentication. Secure
+storage uses Android's protected storage without biometric permissions.
+
+### iOS
+
+`Info.plist` contains `NFCReaderUsageDescription`. `Runner.entitlements` includes
+the `TAG` reader-session format and is connected to all Runner build
+configurations. Use a physical supported iPhone, a paid Apple Developer team,
+and a provisioning profile with **Near Field Communication Tag Reading** enabled.
+Open `ios/Runner.xcworkspace` in Xcode and select your team under Signing &
+Capabilities. Confirm the NFC capability is present and regenerate profiles if
+needed. iOS builds and signing require macOS/Xcode.
+
+FeliCa polling is intentionally excluded. Add actual FeliCa system codes before
+enabling ISO 18092. If your tags require ISO 7816 application selection, add their
+real AIDs under `com.apple.developer.nfc.readersession.iso7816.select-identifiers`
+in `Info.plist`. Do not populate these with arbitrary identifiers.
+
+## Application identity and release setup
+
+The initial Android application ID and iOS bundle identifier are
+`com.nw.nwpad`. Confirm ownership
+and change both before registering store listings or production services. The
+display name is **NW Pad**. Launcher icons use the supplied brand logo.
+
+Configure release signing and store credentials outside source control. The
+Android release build requires a signing configuration; the template's debug-key
+fallback has been removed. Never commit keystores, passwords, provisioning
+profiles, or production secrets. Client-side build defines are not secret storage.
+
+## Validation and builds
+
+```sh
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --fatal-infos
+flutter test --coverage
+flutter build apk --debug
+# On macOS, without signing:
+flutter build ios --debug --no-codesign
+```
+
+CI is configured to run these checks on Linux and macOS. A passing unsigned build does not verify
+NFC entitlements, provisioning, or real tag interoperability. Before release,
+verify successful reads, repeat scans, cancellation, timeout, disabled NFC,
+background/resume, and unsupported tags on Android and iPhone hardware.
+
+### Local scaffold validation status
+
+The official Flutter 3.50.0 SDK was downloaded, but Windows Application Control
+blocked Dart during Flutter tool bootstrap. Native directories were rendered from
+that SDK's official templates with the NFC configuration applied afterward.
+Formatting, dependency resolution for this app, analysis, tests, and native builds
+have not run locally. Run the validation commands on an approved Flutter setup,
+then commit the generated `pubspec.lock`. First run `dart format lib test` to
+normalize the source formatting. CI has been configured but has not run.
+
+## References
+
+- [Flutter architecture recommendations](https://docs.flutter.dev/app-architecture/recommendations)
+- [NFC plugin setup and API](https://pub.dev/packages/nfc_manager)
