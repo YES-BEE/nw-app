@@ -24,6 +24,78 @@ Map<String, Object?> profileResponse() => {
 };
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('debug launches load the backend from the bundled config', () async {
+    final api = await HttpAuthApi.fromConfiguration(
+      client: MockClient((request) async {
+        expect(
+          request.url.toString(),
+          'http://192.168.0.200/api/v1/auth/login',
+        );
+        expect(jsonDecode(request.body)['clientType'], 'PAD');
+        return http.Response(jsonEncode(loginResponse()), 200);
+      }),
+    );
+    addTearDown(api.close);
+    expect((await api.login('operator', 'password')).value, 'access');
+  });
+
+  test(
+    'token, password and logout requests match the portal contract',
+    () async {
+      final paths = <String>[];
+      final api = HttpAuthApi(
+        baseUrl: 'https://backend.example',
+        client: MockClient((request) async {
+          paths.add(request.url.path);
+          expect(request.method, 'POST');
+          expect(request.headers['Content-Type'], 'application/json');
+          if (request.url.path.endsWith('/refresh')) {
+            expect(request.headers['Authorization'], isNull);
+            expect(jsonDecode(request.body), {'refreshToken': 'refresh'});
+            return http.Response(jsonEncode(loginResponse()), 200);
+          }
+          expect(request.headers['Authorization'], 'Bearer access');
+          if (request.url.path.endsWith('/refresh-tokens')) {
+            expect(request.body, isEmpty);
+            return http.Response(
+              jsonEncode({
+                'refreshToken': 'refresh',
+                'expiresAt': DateTime.now()
+                    .toUtc()
+                    .add(const Duration(days: 1))
+                    .toIso8601String(),
+              }),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/change-password')) {
+            expect(jsonDecode(request.body), {
+              'currentPassword': ' old ',
+              'newPassword': ' new ',
+            });
+            return http.Response('{"changed":true}', 200);
+          }
+          expect(request.url.path, '/api/v1/auth/logout');
+          expect(jsonDecode(request.body), {'refreshToken': 'refresh'});
+          return http.Response('', 204);
+        }),
+      );
+      addTearDown(api.close);
+      expect((await api.issueRefreshToken('access')).value, 'refresh');
+      expect((await api.refresh('refresh')).value, 'access');
+      await api.changePassword('access', ' old ', ' new ');
+      await api.logout('access', 'refresh');
+      expect(paths, [
+        '/api/v1/auth/refresh-tokens',
+        '/api/v1/auth/refresh',
+        '/api/v1/auth/change-password',
+        '/api/v1/auth/logout',
+      ]);
+    },
+  );
+
   test(
     'login uses PAD, trims the username and preserves password whitespace',
     () async {

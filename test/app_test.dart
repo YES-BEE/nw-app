@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nw_pad/app/app.dart';
+import 'package:nw_pad/app/app_theme.dart';
+import 'package:nw_pad/features/nfc/presentation/scan_page.dart';
+import 'package:nw_pad/l10n/generated/app_localizations.dart';
 import 'package:nw_pad/features/nfc/domain/nfc_service.dart';
 
 import 'support/auth_fakes.dart';
@@ -23,6 +26,41 @@ class SuccessfulNfcService implements NfcService {
 }
 
 void main() {
+  testWidgets('scanner fits a narrow phone with larger system text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.standard,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(1.5),
+          ),
+          child: ScanPage(service: SuccessfulNfcService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Scan NFC tag'));
+    await tester.tap(find.text('Scan NFC tag'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('04:AB:CD'));
+    expect(tester.takeException(), isNull);
+    expect(find.text('04:AB:CD'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('unsupported devices show guidance and disable scanning', (
     tester,
   ) async {
@@ -77,6 +115,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Scan NFC tag'));
     await tester.tap(find.text('Scan NFC tag'));
     await tester.pumpAndSettle();
     expect(service.lastReaderMessage, 'Hold your iPhone near the NW Pad tag.');

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../domain/auth_api.dart';
@@ -15,11 +16,34 @@ class HttpAuthApi implements AuthApi {
     this.allowInsecure = false,
   }) : _client = client ?? http.Client();
 
-  factory HttpAuthApi.fromEnvironment() => HttpAuthApi(
-    baseUrl: const String.fromEnvironment('API_BASE_URL'),
-    version: const String.fromEnvironment('API_VERSION', defaultValue: 'v1'),
+  // Debug launches use the checked-in development config. Explicit build
+  // defines take precedence; profile/release builds require their own config.
+  static Future<HttpAuthApi> fromConfiguration({http.Client? client}) async {
+    final defaults = kDebugMode
+        ? Map<String, Object?>.from(
+            jsonDecode(await rootBundle.loadString('config/development.json'))
+                as Map<String, dynamic>,
+          )
+        : const <String, Object?>{};
+    return HttpAuthApi.fromEnvironment(defaults: defaults, client: client);
+  }
+
+  factory HttpAuthApi.fromEnvironment({
+    Map<String, Object?> defaults = const {},
+    http.Client? client,
+  }) => HttpAuthApi(
+    baseUrl: const bool.hasEnvironment('API_BASE_URL')
+        ? const String.fromEnvironment('API_BASE_URL')
+        : defaults['API_BASE_URL'] as String? ?? '',
+    version: const bool.hasEnvironment('API_VERSION')
+        ? const String.fromEnvironment('API_VERSION')
+        : defaults['API_VERSION'] as String? ?? 'v1',
     allowInsecure:
-        kDebugMode && const bool.fromEnvironment('ALLOW_INSECURE_API'),
+        kDebugMode &&
+        (const bool.hasEnvironment('ALLOW_INSECURE_API')
+            ? const bool.fromEnvironment('ALLOW_INSECURE_API')
+            : defaults['ALLOW_INSECURE_API'] == true),
+    client: client,
   );
 
   final String baseUrl;

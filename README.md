@@ -1,9 +1,9 @@
 # NW Pad
 
 NW Pad is a Flutter mobile app scaffolded for Android and iOS. The starter
-includes login, password change, logout, secure session restoration, and a
-Material 3 NFC scanner. Scan results stay in memory; authentication tokens and
-password-change recovery state use the device's secure storage.
+includes login, password change, logout, and a Material 3 NFC scanner. Scan results,
+authentication tokens, and password-change recovery state stay in memory for the
+current app run. Reopening after closing or clearing the app requires sign-in.
 
 ## Getting started
 
@@ -34,7 +34,7 @@ lib/
   app/                         App composition and theme
   features/auth/
     domain/                    Auth contracts, failures, profile and token models
-    data/                      HTTP endpoints and secure token storage
+    data/                      HTTP endpoints and app-run session storage
     presentation/              Auth gate, session controller and form screens
   features/nfc/
     domain/                    Plugin-independent service contract and models
@@ -68,8 +68,9 @@ disabled access cannot enter the scanner.
    checked locally; password policy and field-level errors come from the backend.
 4. After `{changed: true}`, the app discards the previous refresh token and saves
    a completion marker. It obtains a new refresh token, then reloads `/auth/me`.
-   If setup fails, **Finish session setup** retries only those steps, including
-   after an app restart. Passwords are never saved in recovery state.
+   If setup fails, **Finish session setup** retries only those steps during the
+   current app run. After restarting, sign in with the new password instead.
+   Passwords are never saved in recovery state.
 5. The scanner's **Account** menu provides optional password change and **Logout**.
    Optional changes can be cancelled before submission; mandatory changes cannot
    be bypassed. Signing out removes the protected screen and clears local
@@ -83,9 +84,12 @@ does not trigger token refresh or discard a usable session.
 
 ### API configuration
 
-`config/development.json` contains only public configuration and matches the
-current development server: `http://192.168.0.200`, API version `v1`. A physical
-device must be able to reach this server on the local network. Change the host
+Debug launches automatically load `config/development.json`, including when using
+plain `flutter run` or the IDE Run button. It contains only public configuration
+and matches the portal's development server: `http://192.168.0.200`, API version
+`v1`. Explicit `--dart-define` or `--dart-define-from-file` values override the
+development defaults. Profile/release builds require explicit configuration.
+A physical device must be able to reach this server on the local network. Change the host
 there if the server address changes. No passwords or tokens belong in these
 files; build defines are not secret storage.
 
@@ -110,10 +114,13 @@ shared by `Info.plist` and `Info-Debug.plist` should be maintained together.
 
 ### Session storage
 
-`flutter_secure_storage` stores tokens in the platform's protected storage.
-Session keys are scoped to the configured backend and API version so rebuilding
-for another backend cannot reuse a token from the previous environment. No
-passwords, user-entered credentials, or authentication response logs are stored.
+`RunSessionStore` keeps tokens and password-change recovery state only in memory.
+Normal background/resume keeps the current login, but a new app run starts signed
+out, including after removal from recent apps or process termination. Startup
+clears any legacy credentials from secure storage for the configured backend.
+Closing the app does not depend on a lifecycle callback: the OS may kill it
+without notification. Immediate server-side token revocation cannot be guaranteed
+on force-close; the explicit Logout action still calls the backend.
 Android backup/device-transfer rules exclude secure preferences. iOS Keychain
 Sharing and NFC capabilities are configured for `com.nw.nwpad`; regenerate
 provisioning profiles with those capabilities before device deployment.
@@ -148,9 +155,9 @@ OFL license, so typography does not require a network connection.
 | Configuration divider | `#e1e7f0` |
 
 `AppTheme.standard` is active. Future configuration routes can use
-`AppTheme.configuration`, with the light palette and 40px minimum button height.
-Both themes use 5px corners, 13px body/button text, and 16px dialog titles.
-Standard buttons have 47px minimum visual height; Flutter retains accessible
+`AppTheme.configuration`, with the light palette. Both themes use 12px corners,
+15px body/button text, 18px titles, and 24px headings.
+Buttons have 56px minimum visual height; Flutter retains accessible
 touch-target padding. Flutter themes map the supplied MUI styles to cards,
 buttons, inputs, dialogs, menus, chips, and tables. Web-specific CSS behaviors
 such as input focus shadows and dialog title borders need widget-level styling
@@ -213,6 +220,11 @@ localizations before analysis and tests.
 - Tag identifiers are displayed in hexadecimal with a scan timestamp. Results
   stay in memory and are neither persisted nor sent to a server.
 - No background tag dispatch, tag writing, or automatic URL execution.
+
+On Android, foreground dispatch consumes tag intents between explicit reader
+sessions. This prevents the system tag viewer from opening when a tag remains
+near the phone after a scan completes. Dispatch is released when the activity
+pauses; these idle tag intents do not create scan results.
 
 Test with physical NFC-capable devices and the actual tags used by NW Pad.
 Emulators and simulators cannot validate the reader. Tag support varies by phone;

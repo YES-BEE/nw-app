@@ -17,7 +17,7 @@ abstract final class AppColors {
 }
 
 abstract final class AppTheme {
-  static const radius = BorderRadius.all(Radius.circular(5));
+  static const radius = BorderRadius.all(Radius.circular(12));
 
   static ThemeData get standard => _build(configuration: false);
   static ThemeData get configuration => _build(configuration: true);
@@ -34,45 +34,45 @@ abstract final class AppTheme {
         : AppColors.inputBorder;
     final shape = const RoundedRectangleBorder(borderRadius: radius);
     final textTheme = TextTheme(
-      bodyLarge: TextStyle(fontSize: 13, color: text),
-      bodyMedium: TextStyle(fontSize: 13, color: text),
-      bodySmall: TextStyle(fontSize: 13, color: secondary),
+      bodyLarge: TextStyle(fontSize: 15, color: text),
+      bodyMedium: TextStyle(fontSize: 15, color: text),
+      bodySmall: TextStyle(fontSize: 15, color: secondary),
       titleLarge: TextStyle(
-        fontSize: 16,
+        fontSize: 18,
         fontWeight: FontWeight.w600,
         color: text,
       ),
       titleMedium: TextStyle(
-        fontSize: 16,
+        fontSize: 18,
         fontWeight: FontWeight.w600,
         color: text,
       ),
       titleSmall: TextStyle(
-        fontSize: 13,
+        fontSize: 15,
         fontWeight: FontWeight.w700,
         color: text,
       ),
       headlineSmall: TextStyle(
-        fontSize: 20,
+        fontSize: 24,
         fontWeight: FontWeight.w600,
         color: text,
       ),
-      labelLarge: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-      labelMedium: TextStyle(fontSize: 13, color: text),
+      labelLarge: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      labelMedium: TextStyle(fontSize: 15, color: text),
       labelSmall: const TextStyle(
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: FontWeight.w500,
         letterSpacing: 0.4,
         color: AppColors.configurationSecondary,
       ),
     );
     final buttonStyle = ButtonStyle(
-      minimumSize: WidgetStatePropertyAll(Size(48, configuration ? 40 : 47)),
+      minimumSize: WidgetStatePropertyAll(Size(56, 56)),
       shape: WidgetStatePropertyAll(shape),
       textStyle: const WidgetStatePropertyAll(
         TextStyle(
           fontFamily: 'Inter',
-          fontSize: 13,
+          fontSize: 15,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -124,7 +124,7 @@ abstract final class AppTheme {
             : SystemUiOverlayStyle.light,
         titleTextStyle: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 16,
+          fontSize: 18,
           fontWeight: FontWeight.w600,
           color: configuration ? text : AppColors.paper,
         ),
@@ -153,18 +153,18 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: AppColors.paper,
-        constraints: const BoxConstraints(minHeight: 47),
+        constraints: const BoxConstraints(minHeight: 56),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 14,
         ),
         labelStyle: TextStyle(
-          fontSize: 13,
+          fontSize: 15,
           fontWeight: FontWeight.w700,
           color: text,
         ),
-        hintStyle: TextStyle(fontSize: 13, color: secondary),
-        helperStyle: TextStyle(fontSize: 13, color: secondary),
+        hintStyle: TextStyle(fontSize: 15, color: secondary),
+        helperStyle: TextStyle(fontSize: 15, color: secondary),
         border: const OutlineInputBorder(
           borderRadius: radius,
           borderSide: BorderSide(color: AppColors.inputBorder),

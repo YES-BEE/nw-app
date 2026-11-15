@@ -4,23 +4,28 @@ import 'package:flutter/services.dart';
 
 import 'app/app.dart';
 import 'features/auth/data/http_auth_api.dart';
+import 'features/auth/data/run_session_store.dart';
 import 'features/auth/data/secure_session_store.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'features/nfc/data/platform_nfc_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     final license = await rootBundle.loadString('assets/fonts/OFL.txt');
     yield LicenseEntryWithLineBreaks(['Inter'], license);
   });
-  final api = HttpAuthApi.fromEnvironment();
+  final api = await HttpAuthApi.fromConfiguration();
   runApp(
     NwPadApp(
       nfcService: PlatformNfcService(),
       authController: AuthController(
         api: api,
-        store: SecureSessionStore(scope: '${api.baseUrl}/${api.version}'),
+        store: RunSessionStore(
+          previousStore: SecureSessionStore(
+            scope: '${api.baseUrl}/${api.version}',
+          ),
+        ),
       ),
     ),
   );

@@ -111,7 +111,7 @@ class AuthShell extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: AppColors.paper,
-                      fontSize: 22,
+                      fontSize: 24,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
