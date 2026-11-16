@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../nfc/domain/nfc_service.dart';
+import '../../lots/presentation/lots_page.dart';
 import '../../nfc/presentation/scan_page.dart';
 import 'auth_controller.dart';
 import 'change_password_page.dart';
@@ -44,6 +45,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  Widget _home(AuthController auth, Widget scan) =>
+      auth.isStyleConfigurator ? LotsPage(auth: auth) : scan;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.controller,
@@ -69,29 +73,32 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         AuthStage.signedOut => LoginPage(controller: auth),
         AuthStage.changePassword || AuthStage.finishingPasswordChange =>
           ChangePasswordPage(key: ValueKey(auth.stage), controller: auth),
-        AuthStage.authenticated => ScanPage(
-          service: widget.nfcService,
-          logoutButton: IconButton(
-            color: AppColors.paper,
-            tooltip: strings.logout,
-            onPressed: auth.busy
-                ? null
-                : () {
-                    unawaited(widget.nfcService.cancel());
-                    unawaited(auth.logout());
-                  },
-            icon: const Icon(Icons.logout, size: 20),
-          ),
-          changePasswordButton: TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: AppColors.paper),
-            onPressed: auth.busy
-                ? null
-                : () {
-                    unawaited(widget.nfcService.cancel());
-                    auth.openPasswordChange();
-                  },
-            icon: const Icon(Icons.lock_reset, size: 20),
-            label: Text(strings.changePassword),
+        AuthStage.authenticated => _home(
+          auth,
+          ScanPage(
+            service: widget.nfcService,
+            logoutButton: IconButton(
+              color: AppColors.paper,
+              tooltip: strings.logout,
+              onPressed: auth.busy
+                  ? null
+                  : () {
+                      unawaited(widget.nfcService.cancel());
+                      unawaited(auth.logout());
+                    },
+              icon: const Icon(Icons.logout, size: 20),
+            ),
+            changePasswordButton: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: AppColors.paper),
+              onPressed: auth.busy
+                  ? null
+                  : () {
+                      unawaited(widget.nfcService.cancel());
+                      auth.openPasswordChange();
+                    },
+              icon: const Icon(Icons.lock_reset, size: 20),
+              label: Text(strings.changePassword),
+            ),
           ),
         ),
       };

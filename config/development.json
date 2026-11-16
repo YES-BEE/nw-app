@@ -1,5 +1,5 @@
 {
-  "API_BASE_URL": "http://192.168.0.200",
+  "API_BASE_URL": "http://192.168.0.123:8088",
   "API_VERSION": "v1",
   "ALLOW_INSECURE_API": true
 }

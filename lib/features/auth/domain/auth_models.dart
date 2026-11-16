@@ -82,11 +82,13 @@ class AuthProfile {
     required this.username,
     required this.displayName,
     required this.mustChangePassword,
+    this.role = '',
   });
 
   final String username;
   final String displayName;
   final bool mustChangePassword;
+  final String role;
 
   factory AuthProfile.fromResponse(Map<String, Object?> json) {
     final username = json['username'];
@@ -110,6 +112,7 @@ class AuthProfile {
       throw const AuthFailure(AuthFailureKind.access);
     }
     return AuthProfile(
+      role: json['role'] as String? ?? '',
       username: username,
       displayName: displayName,
       mustChangePassword: requiredChange || initialExpiry != null,

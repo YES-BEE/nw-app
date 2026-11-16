@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 abstract final class AppColors {
   static const primary = Color(0xFF0957F7);
+  static const primaryTint = Color(0x1F0957F7);
+  static final cardSurface = Color.alphaBlend(primaryTint, paper);
   static const primaryDark = Color(0xFF0045D4);
   static const textPrimary = Color(0xFF091832);
   static const textSecondary = Color(0xFF65718A);
@@ -17,6 +19,7 @@ abstract final class AppColors {
 }
 
 abstract final class AppTheme {
+  static const cardRadius = BorderRadius.all(Radius.circular(6));
   static const radius = BorderRadius.all(Radius.circular(12));
 
   static ThemeData get standard => _build(configuration: false);
@@ -95,11 +98,11 @@ abstract final class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.paper,
+        color: AppColors.cardSurface,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
-        shape: shape,
+        shape: const RoundedRectangleBorder(borderRadius: cardRadius),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: buttonStyle.copyWith(

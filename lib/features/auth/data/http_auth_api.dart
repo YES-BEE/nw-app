@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 import '../domain/auth_api.dart';
 import '../domain/auth_models.dart';
 
-class HttpAuthApi implements AuthApi {
+class HttpAuthApi implements AuthApi, LotApi {
   HttpAuthApi({
     required this.baseUrl,
     this.version = 'v1',
@@ -51,7 +51,7 @@ class HttpAuthApi implements AuthApi {
   final bool allowInsecure;
   final http.Client _client;
 
-  Uri _endpoint(String path) {
+  Uri _endpoint(String path, {bool resource = false}) {
     final base = Uri.tryParse(baseUrl.trim());
     if (base == null ||
         base.host.isEmpty ||
@@ -65,7 +65,7 @@ class HttpAuthApi implements AuthApi {
     }
     return base.replace(
       path:
-          '${base.path.replaceAll(RegExp(r'/+$'), '')}/api/$version/auth/$path',
+          '${base.path.replaceAll(RegExp(r'/+$'), '')}/api/$version/${resource ? '' : 'auth/'}$path',
     );
   }
 
@@ -75,8 +75,12 @@ class HttpAuthApi implements AuthApi {
     String? token,
     Map<String, Object?>? body,
     bool emptyResponse = false,
+    bool resource = false,
   }) async {
-    final uri = _endpoint(path);
+    final uri = _endpoint(
+      path.split('?').first,
+      resource: resource,
+    ).replace(query: path.contains('?') ? path.split('?').last : null);
     final abort = Completer<void>();
     final timeout = Timer(const Duration(seconds: 10), () => abort.complete());
     try {
@@ -114,6 +118,15 @@ class HttpAuthApi implements AuthApi {
       timeout.cancel();
     }
   }
+
+  @override
+  Future<Map<String, Object?>> lotRequest(
+    String token,
+    String path, {
+    String method = 'GET',
+    Map<String, Object?>? body,
+  }) =>
+      _request(path, method: method, token: token, body: body, resource: true);
 
   static String? _safeText(Object? value) {
     if (value is! String) return null;

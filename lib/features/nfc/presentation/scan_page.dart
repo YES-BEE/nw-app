@@ -133,8 +133,8 @@ class _ScanPageState extends State<ScanPage> with WidgetsBindingObserver {
                         ),
                         const SizedBox(height: 24),
                         Card(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: AppTheme.cardRadius,
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(24),

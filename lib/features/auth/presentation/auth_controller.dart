@@ -48,6 +48,32 @@ class AuthController extends ChangeNotifier {
       _profile?.mustChangePassword == true ||
       _session?.passwordChangePending == true;
 
+  bool get isStyleConfigurator => _profile?.role == 'STYLE_CONFIGURATOR';
+
+  Future<Map<String, Object?>> lotRequest(
+    String path, {
+    String method = 'GET',
+    Map<String, Object?>? body,
+  }) async {
+    if (stage != AuthStage.authenticated || _api is! LotApi) {
+      throw const AuthFailure(AuthFailureKind.access);
+    }
+    try {
+      return await _authorized(
+        (token) => (_api as LotApi).lotRequest(
+          token,
+          path,
+          method: method,
+          body: body,
+        ),
+        _epoch,
+      );
+    } on AuthFailure catch (error) {
+      if (error.kind == AuthFailureKind.sessionExpired) await logout();
+      rethrow;
+    }
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }

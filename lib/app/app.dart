@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as flutter_l10n;
 
 import '../features/nfc/domain/nfc_service.dart';
 import '../features/auth/presentation/auth_controller.dart';
@@ -24,6 +26,7 @@ class NwPadApp extends StatelessWidget {
     locale: locale,
     localizationsDelegates: const [
       AppLocalizations.delegate,
+      flutter_l10n.GlobalMaterialLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
     ],
     supportedLocales: AppLocalizations.supportedLocales,
