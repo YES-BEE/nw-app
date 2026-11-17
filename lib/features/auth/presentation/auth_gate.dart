@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_theme.dart';
+import '../../../app/app_settings.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../nfc/domain/nfc_service.dart';
-import '../../lots/presentation/lots_page.dart';
+import '../../../app/production_workspace.dart';
 import '../../nfc/presentation/scan_page.dart';
 import 'auth_controller.dart';
 import 'change_password_page.dart';
@@ -15,11 +16,13 @@ class AuthGate extends StatefulWidget {
   const AuthGate({
     required this.controller,
     required this.nfcService,
+    this.settings = const AppSettings(),
     super.key,
   });
 
   final AuthController controller;
   final NfcService nfcService;
+  final AppSettings? settings;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -45,8 +48,12 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Widget _home(AuthController auth, Widget scan) =>
-      auth.isStyleConfigurator ? LotsPage(auth: auth) : scan;
+  Widget _home(AuthController auth, Widget scan) => auth.isStyleConfigurator
+      ? ProductionWorkspace(
+          auth: auth,
+          settings: widget.settings ?? const AppSettings(),
+        )
+      : scan;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

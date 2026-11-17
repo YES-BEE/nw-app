@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nw_pad/app/app.dart';
@@ -13,6 +14,7 @@ Future<void> mount(WidgetTester tester, AuthController controller) =>
       NwPadApp(
         nfcService: UnsupportedNfcService(),
         authController: controller,
+        settings: null,
         locale: const Locale('en'),
       ),
     );
@@ -24,6 +26,37 @@ Future<void> submit(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('login shows a spinner inside the disabled submit button', (
+    tester,
+  ) async {
+    final gate = Completer<AccessToken>();
+    final api = FakeAuthApi()..loginGate = gate;
+    final controller = AuthController(api: api, store: MemorySessionStore());
+    await mount(tester, controller);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'operator');
+    await tester.enterText(find.byType(TextFormField).at(1), 'secret');
+    await tester.ensureVisible(find.byType(FilledButton));
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    gate.complete(testAccess());
+    await tester.pumpAndSettle();
+    expect(find.byType(ScanPage), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('fresh app shows login and validates empty fields', (
     tester,
   ) async {

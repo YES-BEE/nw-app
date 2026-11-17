@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'app/app.dart';
+import 'app/app_settings.dart';
 import 'features/auth/data/http_auth_api.dart';
 import 'features/auth/data/run_session_store.dart';
 import 'features/auth/data/secure_session_store.dart';
@@ -16,8 +17,10 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Inter'], license);
   });
   final api = await HttpAuthApi.fromConfiguration();
+  final settings = await AppSettings.fromConfiguration();
   runApp(
     NwPadApp(
+      settings: settings,
       nfcService: PlatformNfcService(),
       authController: AuthController(
         api: api,

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../app/app_theme.dart';
+import '../../../app/widgets/loading_button_label.dart';
 import 'auth_controller.dart';
 import 'auth_widgets.dart';
 
@@ -79,9 +81,12 @@ class _LoginPageState extends State<LoginPage> {
               ),
               const SizedBox(height: 24),
               FilledButton(
+                style: AppTheme.navyButtonStyle,
                 onPressed: auth.busy ? null : _submit,
-                child: Text(
-                  auth.busy
+                child: LoadingButtonLabel(
+                  loading: auth.busy,
+                  spinnerColor: AppColors.styleCardAccent,
+                  label: auth.busy
                       ? auth.loggingOut
                             ? strings.pleaseWait
                             : strings.signingIn

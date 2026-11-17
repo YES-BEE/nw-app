@@ -1,94 +1,192 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
-import 'package:nw_pad/features/auth/domain/auth_api.dart';
-import 'package:nw_pad/features/auth/domain/auth_models.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
-import 'package:nw_pad/features/lots/presentation/lots_page.dart';
+import 'package:nw_pad/app/app_theme.dart';
 import '../../support/auth_fakes.dart';
-
-class LotsApi extends FakeAuthApi implements LotApi {
-  bool linked = false;
-  @override
-  Future<AuthProfile> profile(String token) async => const AuthProfile(
-    username: 'creator',
-    displayName: 'Creator',
-    mustChangePassword: false,
-    role: 'STYLE_CONFIGURATOR',
-  );
-  @override
-  Future<Map<String, Object?>> lotRequest(
-    String token,
-    String path, {
-    String method = 'GET',
-    Map<String, Object?>? body,
-  }) async {
-    expect(token, 'test-access');
-    if (method == 'PUT') {
-      expect(path, 'lots/lot-1/trolley');
-      expect(body, {'trolleyId': 'trolley-1'});
-      linked = true;
-      return {};
-    }
-    if (path == 'styles?page=0&size=100') {
-      return {
-        'items': [
-          {
-            'id': 'style-1',
-            'style_number': 'STYLE-01',
-            'status': 'IN_PRODUCTION',
-          },
-        ],
-        'totalElements': 1,
-      };
-    }
-    if (path.startsWith('trolleys/available')) {
-      return {
-        'items': [
-          {'id': 'trolley-1', 'code': 'T-01'},
-        ],
-        'totalElements': 1,
-      };
-    }
-    expect(path, 'styles/style-1/lots?page=0&size=100');
-    return {
-      'items': [
-        {
-          'id': 'lot-1',
-          'lot_number': 'LOT-01',
-          'style_number': 'STYLE-01',
-          'status': 'READY',
-          if (linked) 'trolley_id': 'trolley-1',
-          if (linked) 'trolley_code': 'T-01',
-        },
-      ],
-      'totalElements': 1,
-    };
-  }
-}
+import '../../support/production_api_fake.dart';
 
 void main() {
-  testWidgets('creator selects a lot and trolley and sees updated assignment', (
+  testWidgets('lot search uses the selected style, pages results and clears', (
     tester,
   ) async {
-    final api = LotsApi();
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = ProductionApiFake();
+    final auth = AuthController(api: api, store: MemorySessionStore());
+    await auth.signIn('creator', 'secret');
+    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View lots'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search lots'), findsOneWidget);
+    final gate = Completer<Map<String, Object?>>();
+    const searchPath =
+        'styles/style-1/lots?page=0&size=10&search=denim+%26+blue';
+    api.pendingResponses[searchPath] = gate;
+    await tester.enterText(find.byType(TextField), ' denim & blue ');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.resourceRequests.last, searchPath);
+    expect(
+      find.descendant(
+        of: find.byType(TextField),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byTooltip('Refresh'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsNothing,
+    );
+    gate.complete({
+      'items': [
+        {
+          'id': 'match-0',
+          'lot_number': 'MATCH-0',
+          'current_location_type': 'STORAGE',
+        },
+      ],
+      'totalElements': 2,
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('MATCH-0'), findsOneWidget);
+    expect(find.text('Current location: Storage'), findsOneWidget);
+    expect(find.text('Trolley: Not linked'), findsNothing);
+    await tester.tap(find.text('Load more'));
+    await tester.pumpAndSettle();
+    expect(
+      api.resourceRequests.last,
+      'styles/style-1/lots?page=1&size=10&search=denim+%26+blue',
+    );
+    expect(find.text('MATCH-0'), findsOneWidget);
+    expect(find.text('MATCH-1'), findsOneWidget);
+    expect(find.text('Load more'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'missing');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('No lots match your search.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(api.resourceRequests.last, 'styles/style-1/lots?page=0&size=10');
+    expect(find.text('LOT-01'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
+  testWidgets('style cards and lot list adapt to large text', (tester) async {
+    tester.view.physicalSize = const Size(360, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = ProductionApiFake()..variedCards = true;
+    final auth = AuthController(api: api, store: MemorySessionStore());
+    await auth.signIn('creator', 'secret');
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: ProductionWorkspace(auth: auth),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final cards = find.byType(Card);
+    expect(cards, findsNWidgets(2));
+    final cardHeight = tester.getSize(cards.first).height;
+    Rect cardSurface(Finder card) => tester.getRect(
+      find.descendant(of: card, matching: find.byType(Material)).first,
+    );
+    final styleGap =
+        cardSurface(cards.at(1)).top - cardSurface(cards.first).bottom;
+    for (var index = 0; index < 2; index++) {
+      expect(
+        tester.widget<Card>(cards.at(index)).color,
+        AppColors.styleCardSurface,
+      );
+      expect(tester.getSize(cards.at(index)).height, closeTo(cardHeight, 0.01));
+    }
+    await tester.tap(find.text('STYLE-01'));
+    await tester.pumpAndSettle();
+    expect(cards, findsNWidgets(3));
+    expect(
+      cardSurface(cards.at(1)).top - cardSurface(cards.first).bottom,
+      closeTo(styleGap, 0.01),
+    );
+    expect(styleGap, 24);
+    for (var index = 0; index < 3; index++) {
+      expect(tester.widget<Card>(cards.at(index)).color, AppColors.paper);
+    }
+    expect(find.text('LOT-01'), findsOneWidget);
+    expect(find.text('LOT-02'), findsOneWidget);
+    expect(find.text('LOT-03'), findsOneWidget);
+    expect(find.text('Trolley: T-02'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
+  testWidgets('view lots pages on demand and link buttons perform no action', (
+    tester,
+  ) async {
+    final api = ProductionApiFake()..paginateLots = true;
     final auth = AuthController(api: api, store: MemorySessionStore());
     await auth.signIn('creator', 'secret');
     expect(auth.isStyleConfigurator, isTrue);
-    await tester.pumpWidget(MaterialApp(home: LotsPage(auth: auth)));
+    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
     await tester.pumpAndSettle();
     expect(find.text('Scan NFC'), findsNothing);
     expect(find.text('LOT-01'), findsNothing);
-    await tester.tap(find.text('STYLE-01'));
+    expect(find.byIcon(Icons.style_outlined), findsOneWidget);
+    expect(find.text('20'), findsOneWidget);
+    expect(find.text('100'), findsOneWidget);
+    expect(find.text('Qty per lot'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Planned lots')).dy,
+      greaterThan(tester.getBottomLeft(find.text('STYLE-01')).dy),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(Card),
+        matching: find.byType(LinearProgressIndicator),
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.text('View lots'));
     await tester.pumpAndSettle();
     expect(find.text('LOT-01'), findsOneWidget);
-    await tester.tap(find.text('Link trolley'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('T-01'));
+    expect(find.text('LOT-02'), findsNothing);
+    expect(api.resourceRequests.where((path) => path.contains('/lots')), [
+      'styles/style-1/lots?page=0&size=10',
+    ]);
+    expect(find.text('Trolley: Not linked'), findsNothing);
+    expect(find.text('Current location: Process Area'), findsOneWidget);
+    await tester.tap(find.text('Load more'));
     await tester.pumpAndSettle();
-    expect(api.linked, isTrue);
-    expect(find.text('Linked'), findsOneWidget);
-    expect(find.text('Trolley linked successfully.'), findsOneWidget);
+    expect(find.text('LOT-02'), findsOneWidget);
+    expect(find.text('Quantity: 100'), findsOneWidget);
+    expect(find.text('Quantity: 50'), findsOneWidget);
+    expect(find.text('Status: Ready'), findsNWidgets(2));
+    expect(api.resourceRequests.where((path) => path.contains('/lots')), [
+      'styles/style-1/lots?page=0&size=10',
+      'styles/style-1/lots?page=1&size=10',
+    ]);
+    final requestCount = api.resourceRequests.length;
+    final linkButton = find.widgetWithText(FilledButton, 'Link trolley').first;
+    expect(tester.widget<FilledButton>(linkButton).onPressed, isNull);
+    await tester.tap(find.text('Link trolley').first);
+    await tester.pumpAndSettle();
+    expect(api.resourceRequests.length, requestCount);
+    expect(find.byType(SimpleDialog), findsNothing);
     await tester.tap(find.byTooltip('Back to styles'));
     await tester.pumpAndSettle();
     expect(find.text('STYLE-01'), findsOneWidget);

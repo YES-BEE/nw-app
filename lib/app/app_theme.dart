@@ -4,11 +4,17 @@ import 'package:flutter/services.dart';
 abstract final class AppColors {
   static const primary = Color(0xFF0957F7);
   static const primaryTint = Color(0x1F0957F7);
-  static final cardSurface = Color.alphaBlend(primaryTint, paper);
+  static const cardSurface = paper;
+  static const styleCardSurface = paper;
+  static const styleCardBorder = Color(0xFF496D9E);
+  static const styleCardDivider = Color(0xFF29446D);
+  static const styleCardLabel = Color(0xFFB5C7E6);
+  static const styleCardAccent = Color(0xFF8DB9FF);
   static const primaryDark = Color(0xFF0045D4);
   static const textPrimary = Color(0xFF091832);
   static const textSecondary = Color(0xFF65718A);
   static const background = Color(0xFF00102D);
+  static const secondaryActionBackground = Color(0xFF081B38);
   static const paper = Color(0xFFFFFFFF);
   static const inputBorder = Color(0xFFD9DFE9);
   static const tableHeader = Color(0xFFF7F9FC);
@@ -19,11 +25,22 @@ abstract final class AppColors {
 }
 
 abstract final class AppTheme {
+  static const listItemGap = 24.0;
+  static const listHorizontalPadding = 16.0;
+  static const listBottomSpacing = 16.0;
   static const cardRadius = BorderRadius.all(Radius.circular(6));
   static const radius = BorderRadius.all(Radius.circular(12));
 
   static ThemeData get standard => _build(configuration: false);
   static ThemeData get configuration => _build(configuration: true);
+
+  static ButtonStyle get navyButtonStyle => FilledButton.styleFrom(
+    backgroundColor: AppColors.secondaryActionBackground,
+    foregroundColor: AppColors.paper,
+    disabledBackgroundColor: AppColors.secondaryActionBackground,
+    disabledForegroundColor: AppColors.styleCardLabel,
+    side: const BorderSide(color: AppColors.styleCardBorder),
+  );
 
   static ThemeData _build({required bool configuration}) {
     final text = configuration

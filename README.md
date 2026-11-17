@@ -40,6 +40,12 @@ lib/
     domain/                    Plugin-independent service contract and models
     data/                      Native NFC adapter and session ownership
     presentation/              ChangeNotifier controller and scanner page
+  features/styles/
+    data/                      Paged style API requests and response mapping
+    presentation/              Styles controller, search/list page and style card
+  features/lots/
+    data/                      Paged, searchable lots for a selected style
+    presentation/              Lots controller, list page and lot item
 test/                          Controller and widget tests using fake services
 android/                       Official Flutter Kotlin/Gradle application template
 ios/                           Official Flutter Swift/Xcode application template
@@ -51,6 +57,15 @@ layer and business behavior in controllers/services. Use feature directories as
 the product grows. The starter uses Flutter's built-in state management instead
 of adding a framework before it is needed. Commit `pubspec.lock` for reproducible
 application dependencies. Upgrade it deliberately with the test suite.
+
+`app/production_workspace.dart` composes the styles and lots features, owns their
+controllers, and handles navigation. Each page renders controller state and
+forwards user events; API calls, paging, debounce, errors, and cancellation live
+in controllers and repositories. The styles page stays mounted when viewing
+lots, preserving its search, loaded pages, and scroll position when returning.
+Both lists share the header, loading widgets, and spacing in `AppTheme` (24px
+between cards and 16px of extra bottom space). Trolley-link buttons are currently
+disabled and do not call an API.
 
 ## Authentication
 
@@ -92,6 +107,19 @@ development defaults. Profile/release builds require explicit configuration.
 A physical device must be able to reach this server on the local network. Change the host
 there if the server address changes. No passwords or tokens belong in these
 files; build defines are not secret storage.
+
+`STYLE_PAGE_SIZE` in the same config controls the number of styles fetched for
+the first page and each **Load more** request, including search results. It
+defaults to `10`; accepted values are integers from `1` to `100`. Invalid values
+fall back to `10`. Explicit build defines override the development config, for
+example `--dart-define=STYLE_PAGE_SIZE=15`. Rebuild the app after changing it.
+
+`LOT_PAGE_SIZE` independently controls initial and **Load more** lot requests,
+including lot searches within the selected style. It also defaults to `10` and
+accepts integers from `1` to `100`, falling back to `10` for invalid values.
+Override it with `--dart-define=LOT_PAGE_SIZE=15` or the same JSON config file.
+Lot cards display `current_location_type` from the API; missing locations show
+"Not provided". Unlinked trolleys have no placeholder text.
 
 The app appends `/api/{API_VERSION}/auth/` to `API_BASE_URL`:
 
@@ -271,7 +299,33 @@ Android release build requires a signing configuration; the template's debug-key
 fallback has been removed. Never commit keystores, passwords, provisioning
 profiles, or production secrets. Client-side build defines are not secret storage.
 
+Release signing reads `android/key.properties`; use
+`android/key.properties.example` as the template on another machine. Its
+`storeFile` path is relative to `android/`. The local keystore is at
+`android/keystore/nw-pad-release.jks`, and both it and `key.properties` are ignored
+by Git. Keep a secure backup of both files and reuse the same key for future
+updates. A fresh checkout can build debug APKs without these files, but release
+builds fail with an explicit signing error rather than emit an unsigned APK.
+See the [Flutter Android signing guide](https://docs.flutter.dev/deployment/android#sign-the-app)
+for generating a key or configuring store distribution.
+
 ## Validation and builds
+
+For a physical ARM64 Android phone on Windows, build and install together:
+
+```powershell
+.\scripts\Install-Phone.ps1 -DeviceId "<phone-id-from-flutter-devices>"
+```
+
+This command builds the current source for ARM64, saves a separate
+`build/app/outputs/flutter-apk/app-phone-debug.apk`, checks that the ARM64 Flutter
+engine is present, then installs and launches it on the selected phone. Flutter
+and ADB can be passed explicitly with `-FlutterPath` and `-AdbPath`.
+An emulator run can overwrite `app-debug.apk` with an x86-64 build; installing
+that APK on an ARM64 phone can succeed but crash at launch with a missing
+`libflutter.so`. Build for the phone before installing, rather than reusing an
+emulator APK. `flutter install --debug` installs an existing APK; it does not
+rebuild it for the selected device.
 
 ```sh
 dart format --output=none --set-exit-if-changed lib test

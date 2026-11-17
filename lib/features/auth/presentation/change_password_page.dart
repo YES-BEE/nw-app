@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../app/widgets/loading_button_label.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/auth_models.dart';
@@ -95,8 +96,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               ],
               FilledButton(
                 onPressed: auth.busy ? null : _submit,
-                child: Text(
-                  auth.busy
+                child: LoadingButtonLabel(
+                  loading: auth.busy,
+                  label: auth.busy
                       ? strings.pleaseWait
                       : finishing
                       ? strings.finishSessionSetup

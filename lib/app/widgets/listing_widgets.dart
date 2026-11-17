@@ -1,0 +1,227 @@
+import 'package:material_ui/material_ui.dart';
+import '../app_theme.dart';
+import 'loading_button_label.dart';
+
+class ListingSearchField extends StatelessWidget {
+  const ListingSearchField({
+    required this.controller,
+    required this.hint,
+    required this.loadingLabel,
+    required this.onChanged,
+    this.searching = false,
+    super.key,
+  });
+  final TextEditingController controller;
+  final String hint;
+  final String loadingLabel;
+  final ValueChanged<String> onChanged;
+  final bool searching;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    child: TextField(
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      style: Theme.of(
+        context,
+      ).textTheme.bodyLarge?.copyWith(color: AppColors.paper),
+      cursorColor: AppColors.styleCardAccent,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: AppColors.styleCardLabel),
+        filled: true,
+        fillColor: AppColors.secondaryActionBackground,
+        border: const OutlineInputBorder(
+          borderRadius: AppTheme.radius,
+          borderSide: BorderSide(color: AppColors.styleCardBorder),
+        ),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: AppTheme.radius,
+          borderSide: BorderSide(color: AppColors.styleCardBorder),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: AppTheme.radius,
+          borderSide: BorderSide(color: AppColors.styleCardAccent, width: 1.5),
+        ),
+        prefixIcon: const Icon(Icons.search, color: AppColors.styleCardLabel),
+        suffixIcon: searching
+            ? Padding(
+                padding: const EdgeInsets.all(14),
+                child: ListLoadingIndicator(
+                  label: loadingLabel,
+                  color: AppColors.styleCardAccent,
+                ),
+              )
+            : controller.text.trim().isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                color: AppColors.styleCardLabel,
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  controller.clear();
+                  onChanged('');
+                },
+              ),
+      ),
+    ),
+  );
+}
+
+class ListingLoadMore extends StatelessWidget {
+  const ListingLoadMore({
+    required this.onLoadMore,
+    this.loading = false,
+    this.error,
+    super.key,
+  });
+  final VoidCallback? onLoadMore;
+  final bool loading;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, AppTheme.listItemGap),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (error != null) ListingMessage(error!, isError: true),
+        FilledButton(
+          style: AppTheme.navyButtonStyle,
+          onPressed: onLoadMore,
+          child: LoadingButtonLabel(
+            loading: loading,
+            spinnerColor: AppColors.styleCardAccent,
+            label: loading ? 'Loading…' : 'Load more',
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class ListLoadingIndicator extends StatelessWidget {
+  const ListLoadingIndicator({
+    required this.label,
+    this.color = AppColors.styleCardAccent,
+    this.size = 24,
+    super.key,
+  });
+  final String label;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: CircularProgressIndicator(
+      strokeWidth: size > 24 ? 3 : 2,
+      color: color,
+      backgroundColor: color.withValues(alpha: 0.16),
+      semanticsLabel: label,
+    ),
+  );
+}
+
+class ListingHeader extends StatelessWidget {
+  const ListingHeader({
+    required this.title,
+    required this.description,
+    required this.onRefresh,
+    this.refreshing = false,
+    super.key,
+  });
+  final String title;
+  final String description;
+  final VoidCallback? onRefresh;
+  final bool refreshing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: AppColors.paper,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                description,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.styleCardLabel,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Refresh',
+          color: AppColors.paper,
+          alignment: Alignment.topCenter,
+          padding: const EdgeInsets.only(top: 2),
+          onPressed: onRefresh,
+          icon: refreshing
+              ? ListLoadingIndicator(label: 'Refreshing $title')
+              : const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+  );
+}
+
+class InitialListLoader extends StatelessWidget {
+  const InitialListLoader({required this.label, super.key});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => SliverFillRemaining(
+    hasScrollBody: false,
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListLoadingIndicator(size: 36, label: label),
+            const SizedBox(height: 16),
+            Text(
+              '$label…',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.styleCardLabel),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class ListingMessage extends StatelessWidget {
+  const ListingMessage(this.message, {this.isError = false, super.key});
+  final String message;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Text(
+      message,
+      style: TextStyle(
+        color: isError ? const Color(0xFFFFB4AB) : AppColors.styleCardLabel,
+      ),
+    ),
+  );
+}
