@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import '../app_theme.dart';
-import 'loading_button_label.dart';
 
 class ListingSearchField extends StatelessWidget {
   const ListingSearchField({
@@ -9,6 +8,7 @@ class ListingSearchField extends StatelessWidget {
     required this.loadingLabel,
     required this.onChanged,
     this.searching = false,
+    this.padding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
     super.key,
   });
   final TextEditingController controller;
@@ -16,10 +16,11 @@ class ListingSearchField extends StatelessWidget {
   final String loadingLabel;
   final ValueChanged<String> onChanged;
   final bool searching;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    padding: padding,
     child: TextField(
       controller: controller,
       onChanged: onChanged,
@@ -70,36 +71,45 @@ class ListingSearchField extends StatelessWidget {
   );
 }
 
-class ListingLoadMore extends StatelessWidget {
-  const ListingLoadMore({
-    required this.onLoadMore,
+class ListingPaginationFooter extends StatelessWidget {
+  const ListingPaginationFooter({
+    required this.onRetry,
     this.loading = false,
     this.error,
     super.key,
   });
-  final VoidCallback? onLoadMore;
+  final VoidCallback? onRetry;
   final bool loading;
   final String? error;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, AppTheme.listItemGap),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (error != null) ListingMessage(error!, isError: true),
-        FilledButton(
-          style: AppTheme.navyButtonStyle,
-          onPressed: onLoadMore,
-          child: LoadingButtonLabel(
-            loading: loading,
-            spinnerColor: AppColors.styleCardAccent,
-            label: loading ? 'Loading…' : 'Load more',
+  Widget build(BuildContext context) => !loading && error == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, AppTheme.listItemGap),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (error != null) ListingMessage(error!, isError: true),
+              if (loading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: ListLoadingIndicator(label: 'Loading more items'),
+                  ),
+                ),
+              if (error != null && !loading)
+                TextButton.icon(
+                  onPressed: onRetry,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.styleCardAccent,
+                  ),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                ),
+            ],
           ),
-        ),
-      ],
-    ),
-  );
+        );
 }
 
 class ListLoadingIndicator extends StatelessWidget {
@@ -168,6 +178,14 @@ class ListingHeader extends StatelessWidget {
         ),
         IconButton(
           tooltip: 'Refresh',
+          style: ButtonStyle(
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.pressed)
+                  ? Colors.transparent
+                  : null,
+            ),
+          ),
           color: AppColors.paper,
           alignment: Alignment.topCenter,
           padding: const EdgeInsets.only(top: 2),

@@ -15,6 +15,10 @@ abstract final class AppColors {
   static const textSecondary = Color(0xFF65718A);
   static const background = Color(0xFF00102D);
   static const secondaryActionBackground = Color(0xFF081B38);
+  static const styleIcon = Color(0xFF7C3AED);
+  static const styleIconSurface = Color(0xFFF3EEFF);
+  static const plannedLotsIcon = Color(0xFF0F766E);
+  static const quantityIcon = Color(0xFFB45309);
   static const paper = Color(0xFFFFFFFF);
   static const inputBorder = Color(0xFFD9DFE9);
   static const tableHeader = Color(0xFFF7F9FC);

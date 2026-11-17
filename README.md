@@ -67,6 +67,12 @@ Both lists share the header, loading widgets, and spacing in `AppTheme` (24px
 between cards and 16px of extra bottom space). Trolley-link buttons are currently
 disabled and do not call an API.
 
+The lot screen's Style selector opens a searchable, paged sheet of accessible
+styles. The picker has its own styles controller so it does not change the
+search or loaded pages on My styles. Choosing a different style replaces the
+lots controller, clears lot search, and starts at the first lot page; closing
+the sheet leaves the current selection unchanged.
+
 ## Authentication
 
 The login and password-change behavior follows the existing application's API
@@ -109,17 +115,23 @@ there if the server address changes. No passwords or tokens belong in these
 files; build defines are not secret storage.
 
 `STYLE_PAGE_SIZE` in the same config controls the number of styles fetched for
-the first page and each **Load more** request, including search results. It
+the first page and each automatically loaded page, including search results. It
 defaults to `10`; accepted values are integers from `1` to `100`. Invalid values
 fall back to `10`. Explicit build defines override the development config, for
 example `--dart-define=STYLE_PAGE_SIZE=15`. Rebuild the app after changing it.
 
-`LOT_PAGE_SIZE` independently controls initial and **Load more** lot requests,
+`LOT_PAGE_SIZE` independently controls initial and subsequent automatic lot requests,
 including lot searches within the selected style. It also defaults to `10` and
 accepts integers from `1` to `100`, falling back to `10` for invalid values.
 Override it with `--dart-define=LOT_PAGE_SIZE=15` or the same JSON config file.
 Lot cards display `current_location_type` from the API; missing locations show
 "Not provided". Unlinked trolleys have no placeholder text.
+
+Styles, lots, and the style-selection sheet load subsequent pages automatically
+near the bottom using Flutter's built-in scrolling. A bottom spinner indicates
+paging; failures preserve the loaded cards and show Retry rather than repeatedly
+requesting the failed page. Hidden lists pause automatic paging. No additional
+pagination plugin is required.
 
 The app appends `/api/{API_VERSION}/auth/` to `API_BASE_URL`:
 

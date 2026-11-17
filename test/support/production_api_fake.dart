@@ -100,6 +100,21 @@ class ProductionApiFake extends FakeAuthApi implements LotApi {
         'totalElements': 2,
       };
     }
+    if (RegExp(
+      r'^styles/(style-2|result-[01])/lots\?page=0&size=10$',
+    ).hasMatch(path)) {
+      return {
+        'items': [
+          {
+            'id': 'other-lot',
+            'lot_number': 'OTHER-LOT',
+            'status': 'READY',
+            'current_location_type': 'STORAGE',
+          },
+        ],
+        'totalElements': 1,
+      };
+    }
     if (path == 'styles/style-1/lots?page=1&size=10' && paginateLots) {
       return {
         'items': [

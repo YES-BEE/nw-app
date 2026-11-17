@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_theme.dart';
 import '../../../app/formatters/status_label.dart';
 import '../../../app/widgets/listing_widgets.dart';
+import '../../../app/widgets/infinite_scroll_view.dart';
 
 import '../../../app/widgets/workspace_scaffold.dart';
 import 'styles_controller.dart';
@@ -12,11 +13,13 @@ class StylesPage extends StatefulWidget {
     required this.controller,
     required this.onViewLots,
     required this.onLogout,
+    this.active = true,
     super.key,
   });
   final StylesController controller;
   final ValueChanged<Map<String, Object?>> onViewLots;
   final VoidCallback onLogout;
+  final bool active;
 
   @override
   State<StylesPage> createState() => _StylesPageState();
@@ -39,8 +42,15 @@ class _StylesPageState extends State<StylesPage> {
       final styles = state.styles;
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
-        body: CustomScrollView(
+        body: InfiniteScrollView(
           key: const PageStorageKey('styles'),
+          active: widget.active,
+          canLoadMore:
+              state.hasMore &&
+              !state.busy &&
+              state.error == null &&
+              state.loadMoreError == null,
+          onLoadMore: state.loadMore,
           slivers: [
             SliverToBoxAdapter(
               child: Column(
@@ -102,8 +112,8 @@ class _StylesPageState extends State<StylesPage> {
             ),
             if (state.hasMore)
               SliverToBoxAdapter(
-                child: ListingLoadMore(
-                  onLoadMore: state.busy ? null : state.loadMore,
+                child: ListingPaginationFooter(
+                  onRetry: state.busy ? null : state.loadMore,
                   loading: state.loading == StylesLoading.more,
                   error: state.loadMoreError,
                 ),

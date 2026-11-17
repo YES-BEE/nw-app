@@ -20,7 +20,7 @@ void main() {
         'items': [
           {'id': 'style-1', 'style_number': 'STYLE-01', 'status': 'READY'},
         ],
-        'totalElements': 2,
+        'totalElements': 1,
       };
       final initial = Completer<Map<String, Object?>>();
       final api = ProductionApiFake()..pendingResponses[firstPath] = initial;
@@ -48,6 +48,7 @@ void main() {
 
       final refresh = Completer<Map<String, Object?>>();
       api.pendingResponses[firstPath] = refresh;
+      api.paginated = false;
       await tester.tap(find.byTooltip('Refresh'));
       await tester.pump();
       expect(find.text('STYLE-01'), findsOneWidget);
@@ -57,29 +58,6 @@ void main() {
       );
       refresh.complete(firstPage);
       await tester.pumpAndSettle();
-      expect(spinner, findsNothing);
-
-      final more = Completer<Map<String, Object?>>();
-      api.pendingResponses['styles?page=1&size=10'] = more;
-      await tester.tap(find.text('Load more'));
-      await tester.pump();
-      expect(find.text('STYLE-01'), findsOneWidget);
-      expect(
-        find.descendant(of: find.byType(FilledButton), matching: spinner),
-        findsOneWidget,
-      );
-      expect(
-        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-        isNull,
-      );
-      more.complete({
-        'items': [
-          {'id': 'style-2', 'style_number': 'STYLE-02'},
-        ],
-        'totalElements': 2,
-      });
-      await tester.pumpAndSettle();
-      expect(find.text('STYLE-02'), findsOneWidget);
       expect(spinner, findsNothing);
 
       final search = Completer<Map<String, Object?>>();
@@ -130,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       api.styleRequests.last,
-      'styles?page=0&size=10&search=Denim+%26+blue',
+      'styles?page=1&size=10&search=Denim+%26+blue',
     );
     expect(find.text('FOUND-0'), findsOneWidget);
     api.delayedSearch!.complete({
@@ -141,8 +119,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('OLD'), findsNothing);
-    await tester.tap(find.text('Load more'));
-    await tester.pumpAndSettle();
+
     expect(
       api.styleRequests.last,
       'styles?page=1&size=10&search=Denim+%26+blue',
@@ -163,50 +140,49 @@ void main() {
     auth.dispose();
   });
 
-  testWidgets(
-    'load more appends styles, retries failures and stops at the end',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 1800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final api = ProductionApiFake()
-        ..paginated = true
-        ..failNextPage = true;
-      final auth = AuthController(api: api, store: MemorySessionStore());
-      await auth.signIn('creator', 'secret');
-      await tester.pumpWidget(
-        MaterialApp(home: ProductionWorkspace(auth: auth)),
-      );
-      await tester.pumpAndSettle();
-      expect(api.styleRequests, ['styles?page=0&size=10']);
-      expect(find.text('STYLE-01'), findsOneWidget);
-      expect(find.text('STYLE-02'), findsNothing);
-      await tester.tap(find.text('Load more'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Unable to load more styles. Please retry.'),
-        findsOneWidget,
-      );
-      expect(find.text('STYLE-01'), findsOneWidget);
-      await tester.tap(find.text('Load more'));
-      await tester.pumpAndSettle();
-      expect(find.text('STYLE-01'), findsOneWidget);
-      expect(find.text('STYLE-02'), findsOneWidget);
-      expect(find.text('Load more'), findsNothing);
-      expect(api.styleRequests, [
-        'styles?page=0&size=10',
-        'styles?page=1&size=10',
-        'styles?page=1&size=10',
-      ]);
-      await tester.tap(find.byTooltip('Refresh'));
-      await tester.pumpAndSettle();
-      expect(find.text('STYLE-02'), findsNothing);
-      expect(find.text('Load more'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-      auth.dispose();
-    },
-  );
+  testWidgets('infinite paging retries failures and stops at the end', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = ProductionApiFake()
+      ..paginated = true
+      ..failNextPage = true;
+    final auth = AuthController(api: api, store: MemorySessionStore());
+    await auth.signIn('creator', 'secret');
+    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
+    await tester.pumpAndSettle();
+    expect(api.styleRequests, [
+      'styles?page=0&size=10',
+      'styles?page=1&size=10',
+    ]);
+    expect(find.text('STYLE-01'), findsOneWidget);
+    expect(find.text('STYLE-02'), findsNothing);
+    expect(
+      find.text('Unable to load more styles. Please retry.'),
+      findsOneWidget,
+    );
+    expect(find.text('STYLE-01'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('STYLE-01'), findsOneWidget);
+    expect(find.text('STYLE-02'), findsOneWidget);
+    expect(find.text('Load more'), findsNothing);
+    expect(api.styleRequests, [
+      'styles?page=0&size=10',
+      'styles?page=1&size=10',
+      'styles?page=1&size=10',
+    ]);
+    api.paginated = false;
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('STYLE-02'), findsNothing);
+    expect(find.text('Load more'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
 
   testWidgets(
     'styles heading scrolls away and content has extra bottom spacing',

@@ -20,7 +20,7 @@ void main() {
     await auth.signIn('creator', 'secret');
     await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('View lots'));
+    await tester.tap(find.text('View lots').first);
     await tester.pumpAndSettle();
     expect(find.text('Search lots'), findsOneWidget);
     final gate = Completer<Map<String, Object?>>();
@@ -56,10 +56,9 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('MATCH-0'), findsOneWidget);
-    expect(find.text('Current location: Storage'), findsOneWidget);
+    expect(find.text('Current location: Storage'), findsNWidgets(2));
     expect(find.text('Trolley: Not linked'), findsNothing);
-    await tester.tap(find.text('Load more'));
-    await tester.pumpAndSettle();
+
     expect(
       api.resourceRequests.last,
       'styles/style-1/lots?page=1&size=10&search=denim+%26+blue',
@@ -161,17 +160,12 @@ void main() {
       ),
       findsNothing,
     );
-    await tester.tap(find.text('View lots'));
+    await tester.tap(find.text('View lots').first);
     await tester.pumpAndSettle();
     expect(find.text('LOT-01'), findsOneWidget);
-    expect(find.text('LOT-02'), findsNothing);
-    expect(api.resourceRequests.where((path) => path.contains('/lots')), [
-      'styles/style-1/lots?page=0&size=10',
-    ]);
     expect(find.text('Trolley: Not linked'), findsNothing);
     expect(find.text('Current location: Process Area'), findsOneWidget);
-    await tester.tap(find.text('Load more'));
-    await tester.pumpAndSettle();
+
     expect(find.text('LOT-02'), findsOneWidget);
     expect(find.text('Quantity: 100'), findsOneWidget);
     expect(find.text('Quantity: 50'), findsOneWidget);

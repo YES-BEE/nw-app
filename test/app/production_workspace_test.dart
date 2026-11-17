@@ -18,8 +18,7 @@ void main() {
     await auth.signIn('creator', 'secret');
     await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Load more'));
-    await tester.pumpAndSettle();
+
     expect(api.styleRequests.length, 2);
     await tester.tap(find.text('View lots').first);
     await tester.pumpAndSettle();

@@ -162,14 +162,14 @@ class StyleOverviewCard extends StatelessWidget {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3EEFF),
+                            color: AppColors.styleIconSurface,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const ExcludeSemantics(
                             child: Icon(
                               Icons.style_outlined,
                               size: 27,
-                              color: Color(0xFF7C3AED),
+                              color: AppColors.styleIcon,
                             ),
                           ),
                         ),
@@ -254,7 +254,7 @@ class StyleOverviewCard extends StatelessWidget {
                         Icons.layers_outlined,
                         lotCount,
                         'Planned lots',
-                        const Color(0xFF0F766E),
+                        AppColors.plannedLotsIcon,
                       ),
                     ),
                     const VerticalDivider(
@@ -267,7 +267,7 @@ class StyleOverviewCard extends StatelessWidget {
                         Icons.inventory_2_outlined,
                         quantityPerLot,
                         'Qty per lot',
-                        const Color(0xFFB45309),
+                        AppColors.quantityIcon,
                       ),
                     ),
                   ],
