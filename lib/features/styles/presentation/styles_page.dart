@@ -45,6 +45,7 @@ class _StylesPageState extends State<StylesPage> {
         body: InfiniteScrollView(
           key: const PageStorageKey('styles'),
           active: widget.active,
+          showScrollToTop: true,
           canLoadMore:
               state.hasMore &&
               !state.busy &&

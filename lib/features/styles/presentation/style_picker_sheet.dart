@@ -71,90 +71,100 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                     searching: state.loading == StylesLoading.search,
                   ),
                   Expanded(
-                    child: InfiniteScrollView(
-                      canLoadMore:
-                          state.hasMore &&
-                          !state.busy &&
-                          state.error == null &&
-                          state.loadMoreError == null,
-                      onLoadMore: state.loadMore,
-                      slivers: [
-                        if (state.loading == StylesLoading.initial)
-                          const InitialListLoader(label: 'Loading styles'),
-                        if (state.error != null)
-                          SliverToBoxAdapter(
-                            child: Column(
-                              children: [
-                                ListingMessage(state.error!, isError: true),
-                                TextButton.icon(
-                                  onPressed: state.busy ? null : state.refresh,
-                                  icon: const Icon(Icons.refresh),
-                                  label: const Text('Retry'),
+                    child: ClipRect(
+                      child: Material(
+                        color: AppColors.background,
+                        child: InfiniteScrollView(
+                          canLoadMore:
+                              state.hasMore &&
+                              !state.busy &&
+                              state.error == null &&
+                              state.loadMoreError == null,
+                          onLoadMore: state.loadMore,
+                          slivers: [
+                            if (state.loading == StylesLoading.initial)
+                              const InitialListLoader(label: 'Loading styles'),
+                            if (state.error != null)
+                              SliverToBoxAdapter(
+                                child: Column(
+                                  children: [
+                                    ListingMessage(state.error!, isError: true),
+                                    TextButton.icon(
+                                      onPressed: state.busy
+                                          ? null
+                                          : state.refresh,
+                                      icon: const Icon(Icons.refresh),
+                                      label: const Text('Retry'),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          ),
-                        if (!state.busy &&
-                            state.error == null &&
-                            styles.isEmpty)
-                          const SliverToBoxAdapter(
-                            child: ListingMessage(
-                              'No styles match your search.',
-                            ),
-                          ),
-                        SliverList.builder(
-                          itemCount: styles.length,
-                          itemBuilder: (context, index) {
-                            final style = styles[index];
-                            final selected =
-                                style['id'] == widget.selectedStyleId;
-                            final description =
-                                style['description']?.toString().trim() ?? '';
-                            return Semantics(
-                              selected: selected,
-                              child: ListTile(
-                                title: Text(
-                                  style['style_number']?.toString() ?? '—',
-                                  style: const TextStyle(
-                                    color: AppColors.paper,
-                                  ),
-                                ),
-                                subtitle: description.isEmpty
-                                    ? null
-                                    : Text(
-                                        description,
-                                        style: const TextStyle(
-                                          color: AppColors.styleCardLabel,
-                                        ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                selected: selected,
-                                selectedTileColor:
-                                    AppColors.secondaryActionBackground,
-                                trailing: selected
-                                    ? const Icon(
-                                        Icons.check_circle,
-                                        color: AppColors.styleCardAccent,
-                                      )
-                                    : null,
-                                onTap: () => Navigator.pop(context, style),
                               ),
-                            );
-                          },
-                        ),
-                        if (state.hasMore)
-                          SliverToBoxAdapter(
-                            child: ListingPaginationFooter(
-                              onRetry: state.busy ? null : state.loadMore,
-                              loading: state.loading == StylesLoading.more,
-                              error: state.loadMoreError,
+                            if (!state.busy &&
+                                state.error == null &&
+                                styles.isEmpty)
+                              const SliverToBoxAdapter(
+                                child: ListingMessage(
+                                  'No styles match your search.',
+                                ),
+                              ),
+                            SliverList.builder(
+                              itemCount: styles.length,
+                              itemBuilder: (context, index) {
+                                final style = styles[index];
+                                final selected =
+                                    style['id'] == widget.selectedStyleId;
+                                final description =
+                                    style['description']?.toString().trim() ??
+                                    '';
+                                return Semantics(
+                                  selected: selected,
+                                  child: ListTile(
+                                    title: Text(
+                                      style['style_number']?.toString() ?? '—',
+                                      style: const TextStyle(
+                                        color: AppColors.paper,
+                                      ),
+                                    ),
+                                    subtitle: description.isEmpty
+                                        ? null
+                                        : Text(
+                                            description,
+                                            style: const TextStyle(
+                                              color: AppColors.styleCardLabel,
+                                            ),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                    selected: selected,
+                                    selectedTileColor:
+                                        AppColors.secondaryActionBackground,
+                                    trailing: selected
+                                        ? const Icon(
+                                            Icons.check_circle,
+                                            color: AppColors.styleCardAccent,
+                                          )
+                                        : null,
+                                    onTap: () => Navigator.pop(context, style),
+                                  ),
+                                );
+                              },
                             ),
-                          ),
-                        const SliverToBoxAdapter(
-                          child: SizedBox(height: AppTheme.listBottomSpacing),
+                            if (state.hasMore)
+                              SliverToBoxAdapter(
+                                child: ListingPaginationFooter(
+                                  onRetry: state.busy ? null : state.loadMore,
+                                  loading: state.loading == StylesLoading.more,
+                                  error: state.loadMoreError,
+                                ),
+                              ),
+                            const SliverToBoxAdapter(
+                              child: SizedBox(
+                                height: AppTheme.listBottomSpacing,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ],

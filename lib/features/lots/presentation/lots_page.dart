@@ -42,6 +42,7 @@ class _LotsPageState extends State<LotsPage> {
         onLogout: widget.onLogout,
         onBack: widget.onBack,
         body: InfiniteScrollView(
+          showScrollToTop: true,
           key: PageStorageKey('lots-${state.styleId}'),
           canLoadMore:
               state.hasMore &&

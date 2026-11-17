@@ -133,6 +133,10 @@ paging; failures preserve the loaded cards and show Retry rather than repeatedly
 requesting the failed page. Hidden lists pause automatic paging. No additional
 pagination plugin is required.
 
+Style and lot lists show a scroll-to-top action after scrolling down. The style
+picker keeps search fixed above its own clipped list surface, preventing the
+selected-row highlight from painting behind search.
+
 The app appends `/api/{API_VERSION}/auth/` to `API_BASE_URL`:
 
 | Operation | Method and path |

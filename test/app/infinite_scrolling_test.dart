@@ -70,6 +70,56 @@ Future<void> reachEnd(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('scroll-to-top appears and returns both listings to the start', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final auth = AuthController(
+      api: InfiniteApi(),
+      store: MemorySessionStore(),
+    );
+    await auth.signIn('creator', 'secret');
+    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Scroll to top'), findsNothing);
+    await reachEnd(tester);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Scroll to top'), findsOneWidget);
+    await tester.tap(find.byTooltip('Scroll to top'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!
+          .offset,
+      0,
+    );
+    expect(find.byTooltip('Scroll to top'), findsNothing);
+    expect(find.text('My styles').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('View lots').first);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Scroll to top'), findsNothing);
+    await reachEnd(tester);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Scroll to top'), findsOneWidget);
+    await tester.tap(find.byTooltip('Scroll to top'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!
+          .offset,
+      0,
+    );
+    expect(find.byTooltip('Scroll to top'), findsNothing);
+    expect(find.text('STYLE-0 lots').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
   testWidgets(
     'scrolling styles loads one page at a time and stops at the end',
     (tester) async {
