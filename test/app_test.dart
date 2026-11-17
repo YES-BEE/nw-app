@@ -1,8 +1,9 @@
+import 'support/test_resources.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nw_pad/app/app.dart';
 import 'package:nw_pad/app/app_theme.dart';
-import 'package:nw_pad/features/nfc/presentation/scan_page.dart';
+import 'package:nw_pad/features/nfc/presentation/scan_sheet.dart';
 import 'package:nw_pad/l10n/generated/app_localizations.dart';
 import 'package:nw_pad/features/nfc/domain/nfc_service.dart';
 
@@ -46,7 +47,7 @@ void main() {
             size: Size(320, 640),
             textScaler: TextScaler.linear(1.5),
           ),
-          child: ScanPage(service: SuccessfulNfcService()),
+          child: ScanSheet(service: SuccessfulNfcService()),
         ),
       ),
     );
@@ -55,40 +56,53 @@ void main() {
     await tester.ensureVisible(find.text('Scan NFC tag'));
     await tester.tap(find.text('Scan NFC tag'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('04:AB:CD'));
     expect(tester.takeException(), isNull);
-    expect(find.text('04:AB:CD'), findsOneWidget);
+    expect(find.text('Tag scanned successfully.'), findsOneWidget);
+    expect(find.text('Latest scan'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('unsupported devices show guidance and disable scanning', (
     tester,
   ) async {
+    final auth = createAuthenticatedController();
     await tester.pumpWidget(
       NwPadApp(
+        resourceClient: testResources(auth),
         nfcService: UnsupportedNfcService(),
-        authController: createAuthenticatedController(),
+        authController: auth,
         locale: const Locale('en'),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('NW Pad'), findsOneWidget);
+    await tester.tap(find.text('Scan NFC tag'));
+    await tester.pumpAndSettle();
     expect(
       find.text('NFC scanning is not available on this device.'),
       findsOneWidget,
     );
     expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      tester
+          .widget<FilledButton>(
+            find.descendant(
+              of: find.byType(ScanSheet),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed,
       isNull,
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('an unsupported locale falls back to English', (tester) async {
+    final auth = createAuthenticatedController();
     await tester.pumpWidget(
       NwPadApp(
+        resourceClient: testResources(auth),
         nfcService: UnsupportedNfcService(),
-        authController: createAuthenticatedController(),
+        authController: auth,
         locale: const Locale('fr'),
       ),
     );
@@ -107,10 +121,12 @@ void main() {
     tester,
   ) async {
     final service = SuccessfulNfcService();
+    final auth = createAuthenticatedController();
     await tester.pumpWidget(
       NwPadApp(
+        resourceClient: testResources(auth),
         nfcService: service,
-        authController: createAuthenticatedController(),
+        authController: auth,
         locale: const Locale('en'),
       ),
     );
@@ -120,8 +136,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.lastReaderMessage, 'Hold your iPhone near the NW Pad tag.');
     expect(find.text('Tag scanned successfully.'), findsOneWidget);
-    expect(find.text('Tag identifier'), findsOneWidget);
-    expect(find.text('04:AB:CD'), findsOneWidget);
+    expect(find.text('Tag identifier'), findsNothing);
+    expect(find.text('Latest scan'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

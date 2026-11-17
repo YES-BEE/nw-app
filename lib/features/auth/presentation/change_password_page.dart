@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../app/widgets/loading_button_label.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
@@ -45,7 +46,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     final finishing = auth.stage == AuthStage.finishingPasswordChange;
     final currentError =
         auth.failure?.fieldErrors['currentPassword'] ??
-        (auth.failure?.kind == AuthFailureKind.credentials
+        (auth.failure?.kind == ApiFailureKind.credentials
             ? auth.failure!.localize(strings, changingPassword: true)
             : null);
     return AuthShell(
@@ -91,7 +92,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                 const SizedBox(height: 24),
               ],
               if (auth.failure case final failure?) ...[
-                AuthFailureView(failure: failure, changingPassword: true),
+                ApiFailureView(failure: failure, changingPassword: true),
                 const SizedBox(height: 20),
               ],
               FilledButton(

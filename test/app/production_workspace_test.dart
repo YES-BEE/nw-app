@@ -1,7 +1,10 @@
+import '../support/test_app.dart';
+import 'package:nw_pad/core/network/authenticated_api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
+
 import '../support/auth_fakes.dart';
 import '../support/production_api_fake.dart';
 
@@ -16,7 +19,14 @@ void main() {
     final api = ProductionApiFake()..paginated = true;
     final auth = AuthController(api: api, store: MemorySessionStore());
     await auth.signIn('creator', 'secret');
-    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          client: AuthenticatedApiClient(transport: api, session: auth),
+          auth: auth,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(api.styleRequests.length, 2);

@@ -1,10 +1,12 @@
+import '../../support/test_resources.dart';
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nw_pad/app/app.dart';
 import 'package:nw_pad/features/auth/domain/auth_models.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
-import 'package:nw_pad/features/nfc/presentation/scan_page.dart';
+import 'package:nw_pad/features/nfc/presentation/nfc_home.dart';
 
 import '../../support/auth_fakes.dart';
 import '../../support/nfc_fakes.dart';
@@ -12,9 +14,10 @@ import '../../support/nfc_fakes.dart';
 Future<void> mount(WidgetTester tester, AuthController controller) =>
     tester.pumpWidget(
       NwPadApp(
+        resourceClient: testResources(controller),
         nfcService: UnsupportedNfcService(),
         authController: controller,
-        settings: null,
+
         locale: const Locale('en'),
       ),
     );
@@ -52,7 +55,7 @@ void main() {
     );
     gate.complete(testAccess());
     await tester.pumpAndSettle();
-    expect(find.byType(ScanPage), findsOneWidget);
+    expect(find.byType(NfcHome), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -64,7 +67,7 @@ void main() {
     final controller = AuthController(api: api, store: MemorySessionStore());
     await mount(tester, controller);
     await tester.pumpAndSettle();
-    expect(find.byType(ScanPage), findsNothing);
+    expect(find.byType(NfcHome), findsNothing);
     expect(find.text('Welcome to NW Pad'), findsOneWidget);
     await submit(tester);
     expect(find.text('Enter your username.'), findsOneWidget);
@@ -83,7 +86,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField).at(0), 'operator');
       await tester.enterText(find.byType(TextFormField).at(1), 'initial');
       await submit(tester);
-      expect(find.byType(ScanPage), findsNothing);
+      expect(find.byType(NfcHome), findsNothing);
       expect(find.text('Back to scanner'), findsNothing);
       api.issueFailures = 1;
       await tester.enterText(find.byType(TextFormField).at(0), 'initial');
@@ -92,7 +95,7 @@ void main() {
       expect(find.byType(TextFormField), findsNothing);
       expect(find.text('Finish session setup'), findsOneWidget);
       await submit(tester);
-      expect(find.byType(ScanPage), findsOneWidget);
+      expect(find.byType(NfcHome), findsOneWidget);
       expect(api.changes, 1);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -109,9 +112,9 @@ void main() {
     await mount(tester, controller);
     await tester.pumpAndSettle();
     expect(find.byType(PopupMenuButton), findsNothing);
-    await tester.tap(find.byTooltip('Logout'));
+    await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();
-    expect(find.byType(ScanPage), findsNothing);
+    expect(find.byType(NfcHome), findsNothing);
     expect(find.byType(TextFormField), findsNWidgets(2));
     expect(controller.stage, AuthStage.signedOut);
     expect(api.calls.last, 'logout');
@@ -122,8 +125,8 @@ void main() {
     tester,
   ) async {
     final api = FakeAuthApi()
-      ..loginFailure = const AuthFailure(
-        AuthFailureKind.credentials,
+      ..loginFailure = const ApiFailure(
+        ApiFailureKind.credentials,
         status: 401,
       );
     final controller = AuthController(api: api, store: MemorySessionStore());
@@ -132,7 +135,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'operator');
     await tester.enterText(find.byType(TextFormField).at(1), 'incorrect');
     await submit(tester);
-    expect(find.byType(ScanPage), findsNothing);
+    expect(find.byType(NfcHome), findsNothing);
     expect(
       find.text(
         'Unable to sign in. Check your username and password and try again.',

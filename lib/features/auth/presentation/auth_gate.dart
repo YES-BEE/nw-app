@@ -1,3 +1,5 @@
+import '../../../core/network/authenticated_api_client.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,7 +9,7 @@ import '../../../app/app_settings.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../nfc/domain/nfc_service.dart';
 import '../../../app/production_workspace.dart';
-import '../../nfc/presentation/scan_page.dart';
+import '../../nfc/presentation/nfc_home.dart';
 import 'auth_controller.dart';
 import 'change_password_page.dart';
 import 'login_page.dart';
@@ -17,12 +19,14 @@ class AuthGate extends StatefulWidget {
     required this.controller,
     required this.nfcService,
     this.settings = const AppSettings(),
+    required this.resourceClient,
     super.key,
   });
 
   final AuthController controller;
+  final AuthenticatedApiClient resourceClient;
   final NfcService nfcService;
-  final AppSettings? settings;
+  final AppSettings settings;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -47,13 +51,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     widget.controller.dispose();
     super.dispose();
   }
-
-  Widget _home(AuthController auth, Widget scan) => auth.isStyleConfigurator
-      ? ProductionWorkspace(
-          auth: auth,
-          settings: widget.settings ?? const AppSettings(),
-        )
-      : scan;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -80,34 +77,19 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         AuthStage.signedOut => LoginPage(controller: auth),
         AuthStage.changePassword || AuthStage.finishingPasswordChange =>
           ChangePasswordPage(key: ValueKey(auth.stage), controller: auth),
-        AuthStage.authenticated => _home(
-          auth,
-          ScanPage(
-            service: widget.nfcService,
-            logoutButton: IconButton(
-              color: AppColors.paper,
-              tooltip: strings.logout,
-              onPressed: auth.busy
-                  ? null
-                  : () {
-                      unawaited(widget.nfcService.cancel());
-                      unawaited(auth.logout());
-                    },
-              icon: const Icon(Icons.logout, size: 20),
-            ),
-            changePasswordButton: TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: AppColors.paper),
-              onPressed: auth.busy
-                  ? null
-                  : () {
-                      unawaited(widget.nfcService.cancel());
-                      auth.openPasswordChange();
-                    },
-              icon: const Icon(Icons.lock_reset, size: 20),
-              label: Text(strings.changePassword),
-            ),
-          ),
-        ),
+        AuthStage.authenticated =>
+          auth.isStyleConfigurator
+              ? ProductionWorkspace(
+                  auth: auth,
+                  client: widget.resourceClient,
+                  nfcService: widget.nfcService,
+                  settings: widget.settings,
+                )
+              : NfcHome(
+                  service: widget.nfcService,
+                  onLogout: () => unawaited(auth.logout()),
+                  onChangePassword: auth.openPasswordChange,
+                ),
       };
     },
   );

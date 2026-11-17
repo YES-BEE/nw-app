@@ -1,153 +1,584 @@
 {
   "@@locale": "en",
   "appTitle": "NW Pad",
-  "@appTitle": {"description": "Application brand name."},
+  "@appTitle": {
+    "description": "Application brand name."
+  },
   "scanTitle": "Scan an NW Pad tag",
-  "@scanTitle": {"description": "Scanner screen heading."},
-  "scannerEyebrow": "NFC SCANNER",
-  "@scannerEyebrow": {"description": "Scanner section label."},
+  "@scanTitle": {
+    "description": "Scanner screen heading."
+  },
   "nfcReadyStatus": "Ready to scan",
-  "@nfcReadyStatus": {"description": "NFC ready status badge."},
+  "@nfcReadyStatus": {
+    "description": "NFC ready status badge."
+  },
   "nfcScanningStatus": "Listening for a tag",
-  "@nfcScanningStatus": {"description": "Active NFC reader status badge."},
+  "@nfcScanningStatus": {
+    "description": "Active NFC reader status badge."
+  },
   "nfcOffStatus": "NFC is off",
-  "@nfcOffStatus": {"description": "NFC disabled status badge."},
+  "@nfcOffStatus": {
+    "description": "NFC disabled status badge."
+  },
   "nfcUnavailableStatus": "NFC unavailable",
-  "@nfcUnavailableStatus": {"description": "NFC unsupported status badge."},
+  "@nfcUnavailableStatus": {
+    "description": "NFC unsupported status badge."
+  },
   "nfcCheckingStatus": "Checking NFC",
-  "@nfcCheckingStatus": {"description": "Unknown NFC status badge."},
+  "@nfcCheckingStatus": {
+    "description": "Unknown NFC status badge."
+  },
   "scanPlacementHint": "Keep the tag close to the back of your phone until the scan completes.",
-  "@scanPlacementHint": {"description": "Tag placement guidance."},
-  "latestScan": "Latest scan",
-  "@latestScan": {"description": "Scanner result section heading."},
-  "noScansYet": "Your next tag starts here",
-  "@noScansYet": {"description": "Empty scanner result heading."},
-  "noScansDescription": "Scan a tag to see its identifier and scan time.",
-  "@noScansDescription": {"description": "Empty scanner result instructions."},
+  "@scanPlacementHint": {
+    "description": "Tag placement guidance."
+  },
   "nfcReady": "Hold a tag near your device after starting a scan.",
-  "@nfcReady": {"description": "Instructions when NFC is enabled."},
+  "@nfcReady": {
+    "description": "Instructions when NFC is enabled."
+  },
   "nfcDisabled": "NFC is turned off. Enable it in device settings, then retry.",
-  "@nfcDisabled": {"description": "Instructions when NFC is disabled."},
+  "@nfcDisabled": {
+    "description": "Instructions when NFC is disabled."
+  },
   "nfcUnsupported": "NFC scanning is not available on this device.",
-  "@nfcUnsupported": {"description": "Device does not support NFC."},
-  "nfcCheckPrompt": "Check NFC availability to get started.",
-  "@nfcCheckPrompt": {"description": "Instructions before availability is known."},
+  "@nfcUnsupported": {
+    "description": "Device does not support NFC."
+  },
+  "nfcCheckPrompt": "Checking NFC availability…",
+  "@nfcCheckPrompt": {
+    "description": "Instructions before availability is known."
+  },
   "scanInProgress": "Ready to scan. Hold your device near the tag.",
-  "@scanInProgress": {"description": "Instructions during an active scan."},
+  "@scanInProgress": {
+    "description": "Instructions during an active scan."
+  },
   "cancelScan": "Cancel scan",
-  "@cancelScan": {"description": "Cancel button label."},
+  "@cancelScan": {
+    "description": "Cancel button label."
+  },
   "scanTag": "Scan NFC tag",
-  "@scanTag": {"description": "Start scanning button label."},
-  "checkAvailability": "Check NFC availability",
-  "@checkAvailability": {"description": "Refresh availability button label."},
-  "tagIdentifier": "Tag identifier",
-  "@tagIdentifier": {"description": "Label for the hexadecimal tag identifier."},
-  "scannedAt": "Scanned at {timestamp}",
-  "@scannedAt": {
-    "description": "Scan time, formatted in the current locale and local time zone.",
-    "placeholders": {"timestamp": {"type": "String"}}
+  "@scanTag": {
+    "description": "Start scanning button label."
   },
   "readerPrompt": "Hold your iPhone near the NW Pad tag.",
-  "@readerPrompt": {"description": "Instructions in the native iOS NFC sheet."},
+  "@readerPrompt": {
+    "description": "Instructions in the native iOS NFC sheet."
+  },
   "availabilityFailed": "Unable to check NFC. Please retry.",
-  "@availabilityFailed": {"description": "Availability check failed."},
+  "@availabilityFailed": {
+    "description": "Availability check failed."
+  },
   "scanSucceeded": "Tag scanned successfully.",
-  "@scanSucceeded": {"description": "Successful scan feedback."},
+  "@scanSucceeded": {
+    "description": "Successful scan feedback."
+  },
   "scanCancelled": "Scan cancelled.",
-  "@scanCancelled": {"description": "Cancelled scan feedback."},
+  "@scanCancelled": {
+    "description": "Cancelled scan feedback."
+  },
   "scanFailed": "Unable to scan. Check NFC settings and try again.",
-  "@scanFailed": {"description": "Unexpected scanner error."},
+  "@scanFailed": {
+    "description": "Unexpected scanner error."
+  },
   "alreadyScanning": "A scan is already in progress.",
-  "@alreadyScanning": {"description": "A duplicate session was requested."},
+  "@alreadyScanning": {
+    "description": "A duplicate session was requested."
+  },
   "scanTimedOut": "Scan timed out. Try again.",
-  "@scanTimedOut": {"description": "No result arrived before the timeout."},
+  "@scanTimedOut": {
+    "description": "No result arrived before the timeout."
+  },
   "sessionEnded": "The NFC session ended. Please try again.",
-  "@sessionEnded": {"description": "The native NFC session ended unexpectedly."},
+  "@sessionEnded": {
+    "description": "The native NFC session ended unexpectedly."
+  },
   "missingIdentifier": "This tag has no supported identifier.",
-  "@missingIdentifier": {"description": "Tag identifier is unavailable."},
+  "@missingIdentifier": {
+    "description": "Tag identifier is unavailable."
+  },
   "readFailed": "Unable to read this tag. Try again.",
-  "@readFailed": {"description": "Tag read failed."},
+  "@readFailed": {
+    "description": "Tag read failed."
+  },
   "welcome": "Welcome to NW Pad",
-  "@welcome": {"description": "Login brand heading."},
+  "@welcome": {
+    "description": "Login brand heading."
+  },
   "signIn": "Sign In",
-  "@signIn": {"description": "Login title and submit button."},
+  "@signIn": {
+    "description": "Login title and submit button."
+  },
   "signingIn": "Signing in...",
-  "@signingIn": {"description": "Login progress label."},
+  "@signingIn": {
+    "description": "Login progress label."
+  },
   "username": "Username",
-  "@username": {"description": "Username field label."},
+  "@username": {
+    "description": "Username field label."
+  },
   "usernameHint": "Enter your username",
-  "@usernameHint": {"description": "Username placeholder."},
+  "@usernameHint": {
+    "description": "Username placeholder."
+  },
   "password": "Password",
-  "@password": {"description": "Password field label."},
+  "@password": {
+    "description": "Password field label."
+  },
   "passwordHint": "Enter your password",
-  "@passwordHint": {"description": "Login password placeholder."},
+  "@passwordHint": {
+    "description": "Login password placeholder."
+  },
   "usernameRequired": "Enter your username.",
-  "@usernameRequired": {"description": "Required username validation."},
+  "@usernameRequired": {
+    "description": "Required username validation."
+  },
   "passwordRequired": "Enter your password.",
-  "@passwordRequired": {"description": "Required login password validation."},
+  "@passwordRequired": {
+    "description": "Required login password validation."
+  },
   "showPassword": "Show password",
-  "@showPassword": {"description": "Reveal password button tooltip."},
+  "@showPassword": {
+    "description": "Reveal password button tooltip."
+  },
   "hidePassword": "Hide password",
-  "@hidePassword": {"description": "Hide password button tooltip."},
+  "@hidePassword": {
+    "description": "Hide password button tooltip."
+  },
   "changePassword": "Change password",
-  "@changePassword": {"description": "Password change title, action and menu label."},
+  "@changePassword": {
+    "description": "Password change title, action and menu label."
+  },
   "currentPassword": "Current password",
-  "@currentPassword": {"description": "Current password field label."},
+  "@currentPassword": {
+    "description": "Current password field label."
+  },
   "currentPasswordHint": "Enter your current password",
-  "@currentPasswordHint": {"description": "Current password placeholder."},
+  "@currentPasswordHint": {
+    "description": "Current password placeholder."
+  },
   "newPassword": "New password",
-  "@newPassword": {"description": "New password field label."},
+  "@newPassword": {
+    "description": "New password field label."
+  },
   "newPasswordHint": "Enter a new password",
-  "@newPasswordHint": {"description": "New password placeholder."},
+  "@newPasswordHint": {
+    "description": "New password placeholder."
+  },
   "currentPasswordRequired": "Enter your current password.",
-  "@currentPasswordRequired": {"description": "Required current password validation."},
+  "@currentPasswordRequired": {
+    "description": "Required current password validation."
+  },
   "newPasswordRequired": "Enter a new password.",
-  "@newPasswordRequired": {"description": "Required new password validation."},
+  "@newPasswordRequired": {
+    "description": "Required new password validation."
+  },
   "passwordChangeDescription": "Enter your current password and choose a new password.",
-  "@passwordChangeDescription": {"description": "Optional password change instructions."},
+  "@passwordChangeDescription": {
+    "description": "Optional password change instructions."
+  },
   "passwordChangeRequiredDescription": "Change your initial password before continuing to NW Pad.",
-  "@passwordChangeRequiredDescription": {"description": "Mandatory password change instructions."},
+  "@passwordChangeRequiredDescription": {
+    "description": "Mandatory password change instructions."
+  },
   "passwordFinishingDescription": "Your password has changed. Finish setting up your session to continue.",
-  "@passwordFinishingDescription": {"description": "Recovery instructions after password change succeeded."},
+  "@passwordFinishingDescription": {
+    "description": "Recovery instructions after password change succeeded."
+  },
   "finishSessionSetup": "Finish session setup",
-  "@finishSessionSetup": {"description": "Retry only session setup, without changing the password again."},
+  "@finishSessionSetup": {
+    "description": "Retry only session setup, without changing the password again."
+  },
   "pleaseWait": "Please wait...",
-  "@pleaseWait": {"description": "Password change and session setup progress."},
+  "@pleaseWait": {
+    "description": "Password change and session setup progress."
+  },
   "backToScanner": "Back to scanner",
-  "@backToScanner": {"description": "Cancel optional password change."},
+  "@backToScanner": {
+    "description": "Cancel optional password change."
+  },
   "backToSignIn": "Back to sign in",
-  "@backToSignIn": {"description": "Sign out from password change screen."},
+  "@backToSignIn": {
+    "description": "Sign out from password change screen."
+  },
   "logout": "Logout",
-  "@logout": {"description": "Account menu logout action."},
-  "accountMenu": "Account",
-  "@accountMenu": {"description": "Account menu tooltip."},
+  "@logout": {
+    "description": "Account menu logout action."
+  },
   "restoringSession": "Checking your session...",
-  "@restoringSession": {"description": "Initial secure session restoration progress."},
+  "@restoringSession": {
+    "description": "Initial secure session restoration progress."
+  },
   "authCredentialsError": "Unable to sign in. Check your username and password and try again.",
-  "@authCredentialsError": {"description": "Invalid login credentials fallback."},
+  "@authCredentialsError": {
+    "description": "Invalid login credentials fallback."
+  },
   "passwordCredentialsError": "Your current password could not be verified.",
-  "@passwordCredentialsError": {"description": "Wrong current password fallback."},
+  "@passwordCredentialsError": {
+    "description": "Wrong current password fallback."
+  },
   "authValidationError": "Review the highlighted fields and try again.",
-  "@authValidationError": {"description": "Server validation failure fallback."},
+  "@authValidationError": {
+    "description": "Server validation failure fallback."
+  },
   "authAccessError": "Your account cannot access this application. Contact your administrator.",
-  "@authAccessError": {"description": "Disabled account or wrong application channel."},
+  "@authAccessError": {
+    "description": "Disabled account or wrong application channel."
+  },
   "authNetworkError": "Check your connection and try again.",
-  "@authNetworkError": {"description": "Login or session restoration network failure."},
+  "@authNetworkError": {
+    "description": "Login or session restoration network failure."
+  },
   "passwordNetworkError": "Check your connection and try again. If your password was already changed, sign in with your new password.",
-  "@passwordNetworkError": {"description": "Network failure including ambiguous password change result."},
+  "@passwordNetworkError": {
+    "description": "Network failure including ambiguous password change result."
+  },
   "authInvalidResponseError": "The service returned an unexpected response. Please try again.",
-  "@authInvalidResponseError": {"description": "Malformed successful API response."},
+  "@authInvalidResponseError": {
+    "description": "Malformed successful API response."
+  },
   "authUnchangedError": "The service did not confirm a password change. Review your details and try again.",
-  "@authUnchangedError": {"description": "Password change returned changed false."},
+  "@authUnchangedError": {
+    "description": "Password change returned changed false."
+  },
   "authSessionExpiredError": "Your session has expired. Sign in again to continue.",
-  "@authSessionExpiredError": {"description": "Expired or revoked session."},
+  "@authSessionExpiredError": {
+    "description": "Expired or revoked session."
+  },
   "authStorageError": "Secure session storage is unavailable. Please try again before closing the app.",
-  "@authStorageError": {"description": "Secure session read, write or sign-out cleanup failed."},
+  "@authStorageError": {
+    "description": "Secure session read, write or sign-out cleanup failed."
+  },
   "authConfigurationError": "The sign-in service is not available. Contact your administrator.",
-  "@authConfigurationError": {"description": "Missing or invalid deployment API configuration."},
+  "@authConfigurationError": {
+    "description": "Missing or invalid deployment API configuration."
+  },
   "authRequestError": "The request could not be completed. Please try again.",
-  "@authRequestError": {"description": "Generic server request failure."},
+  "@authRequestError": {
+    "description": "Generic server request failure."
+  },
   "applicationChannelError": "Application channel: {message}",
-  "@applicationChannelError": {"description": "Backend clientType field validation.",
-    "placeholders": {"message": {"type": "String"}}}
+  "@applicationChannelError": {
+    "description": "Backend clientType field validation.",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "myStyles": "My styles",
+  "@myStyles": {
+    "description": "myStyles interface text."
+  },
+  "stylesDescription": "Select a style to view lots and perform actions.",
+  "@stylesDescription": {
+    "description": "stylesDescription interface text."
+  },
+  "searchStyles": "Search styles",
+  "@searchStyles": {
+    "description": "searchStyles interface text."
+  },
+  "searchingStyles": "Searching styles",
+  "@searchingStyles": {
+    "description": "searchingStyles interface text."
+  },
+  "loadingStyles": "Loading styles",
+  "@loadingStyles": {
+    "description": "loadingStyles interface text."
+  },
+  "noStyles": "No styles available.",
+  "@noStyles": {
+    "description": "noStyles interface text."
+  },
+  "noStylesMatch": "No styles match your search.",
+  "@noStylesMatch": {
+    "description": "noStylesMatch interface text."
+  },
+  "selectStyle": "Select style",
+  "@selectStyle": {
+    "description": "selectStyle interface text."
+  },
+  "closeStyleFilter": "Close style filter",
+  "@closeStyleFilter": {
+    "description": "closeStyleFilter interface text."
+  },
+  "searchLots": "Search lots",
+  "@searchLots": {
+    "description": "searchLots interface text."
+  },
+  "searchingLots": "Searching lots",
+  "@searchingLots": {
+    "description": "searchingLots interface text."
+  },
+  "loadingLots": "Loading lots",
+  "@loadingLots": {
+    "description": "loadingLots interface text."
+  },
+  "unlinkedLotsDescription": "Lots not linked to a trolley",
+  "@unlinkedLotsDescription": {
+    "description": "unlinkedLotsDescription interface text."
+  },
+  "noUnlinkedLots": "No unlinked lots available for this style.",
+  "@noUnlinkedLots": {
+    "description": "noUnlinkedLots interface text."
+  },
+  "noUnlinkedLotsMatch": "No unlinked lots match your search.",
+  "@noUnlinkedLotsMatch": {
+    "description": "noUnlinkedLotsMatch interface text."
+  },
+  "loadStylesFailed": "Unable to load styles. Please retry.",
+  "@loadStylesFailed": {
+    "description": "loadStylesFailed interface text."
+  },
+  "loadMoreStylesFailed": "Unable to load more styles. Please retry.",
+  "@loadMoreStylesFailed": {
+    "description": "loadMoreStylesFailed interface text."
+  },
+  "loadLotsFailed": "Unable to load lots. Please retry.",
+  "@loadLotsFailed": {
+    "description": "loadLotsFailed interface text."
+  },
+  "loadMoreLotsFailed": "Unable to load more lots. Please retry.",
+  "@loadMoreLotsFailed": {
+    "description": "loadMoreLotsFailed interface text."
+  },
+  "closeScanner": "Close scanner",
+  "@closeScanner": {
+    "description": "closeScanner interface text."
+  },
+  "processingTag": "Processing tag…",
+  "@processingTag": {
+    "description": "processingTag interface text."
+  },
+  "linkingTrolley": "Linking trolley…",
+  "@linkingTrolley": {
+    "description": "linkingTrolley interface text."
+  },
+  "trolleyLinkSucceeded": "Trolley linked successfully.",
+  "@trolleyLinkSucceeded": {
+    "description": "trolleyLinkSucceeded interface text."
+  },
+  "tagNotFound": "Tag not found in the system.",
+  "@tagNotFound": {
+    "description": "tagNotFound interface text."
+  },
+  "tagNotTrolley": "Tag is not associated to a trolley.",
+  "@tagNotTrolley": {
+    "description": "tagNotTrolley interface text."
+  },
+  "tagInactive": "Tag is inactive and cannot be used.",
+  "@tagInactive": {
+    "description": "tagInactive interface text."
+  },
+  "trolleyOccupied": "Trolley is already linked to another lot.",
+  "@trolleyOccupied": {
+    "description": "trolleyOccupied interface text."
+  },
+  "lotAlreadyLinked": "This lot already has a linked trolley. Refresh the lot.",
+  "@lotAlreadyLinked": {
+    "description": "lotAlreadyLinked interface text."
+  },
+  "trolleyLinkAccess": "You do not have permission to link a trolley.",
+  "@trolleyLinkAccess": {
+    "description": "trolleyLinkAccess interface text."
+  },
+  "trolleyLinkNetwork": "Unable to reach the server. Check your connection and scan again.",
+  "@trolleyLinkNetwork": {
+    "description": "trolleyLinkNetwork interface text."
+  },
+  "trolleyLinkUnconfirmed": "Unable to confirm the trolley link. Refresh the lot before retrying.",
+  "@trolleyLinkUnconfirmed": {
+    "description": "trolleyLinkUnconfirmed interface text."
+  },
+  "trolleyLinkFailed": "Unable to link the trolley. Refresh the lot before retrying.",
+  "@trolleyLinkFailed": {
+    "description": "trolleyLinkFailed interface text."
+  },
+  "linkTrolley": "Link trolley",
+  "@linkTrolley": {
+    "description": "linkTrolley interface text."
+  },
+  "notProvided": "Not provided",
+  "@notProvided": {
+    "description": "notProvided interface text."
+  },
+  "viewLots": "View lots",
+  "@viewLots": {
+    "description": "viewLots interface text."
+  },
+  "plannedLots": "Planned lots",
+  "@plannedLots": {
+    "description": "plannedLots interface text."
+  },
+  "quantityPerLot": "Qty per lot",
+  "@quantityPerLot": {
+    "description": "quantityPerLot interface text."
+  },
+  "notReleased": "Not released",
+  "@notReleased": {
+    "description": "notReleased interface text."
+  },
+  "releaseDateUnavailable": "Release date unavailable",
+  "@releaseDateUnavailable": {
+    "description": "releaseDateUnavailable interface text."
+  },
+  "retry": "Retry",
+  "@retry": {
+    "description": "retry interface text."
+  },
+  "clearSearch": "Clear search",
+  "@clearSearch": {
+    "description": "clearSearch interface text."
+  },
+  "refresh": "Refresh",
+  "@refresh": {
+    "description": "refresh interface text."
+  },
+  "scrollToTop": "Scroll to top",
+  "@scrollToTop": {
+    "description": "scrollToTop interface text."
+  },
+  "backToStyles": "Back to styles",
+  "@backToStyles": {
+    "description": "backToStyles interface text."
+  },
+  "logOutAction": "Log out",
+  "@logOutAction": {
+    "description": "logOutAction interface text."
+  },
+  "loadingMoreItems": "Loading more items",
+  "@loadingMoreItems": {
+    "description": "loadingMoreItems interface text."
+  },
+  "unknownStatus": "Unknown",
+  "@unknownStatus": {
+    "description": "unknownStatus interface text."
+  },
+  "lotsTitle": "{styleNumber} lots",
+  "@lotsTitle": {
+    "description": "lotsTitle interface text.",
+    "placeholders": {
+      "styleNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "filterStyles": "Filter styles: {styleNumber}",
+  "@filterStyles": {
+    "description": "filterStyles interface text.",
+    "placeholders": {
+      "styleNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "linkTrolleyTo": "Link trolley to {lotNumber}",
+  "@linkTrolleyTo": {
+    "description": "linkTrolleyTo interface text.",
+    "placeholders": {
+      "lotNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "quantityLabel": "Quantity: {quantity}",
+  "@quantityLabel": {
+    "description": "quantityLabel interface text.",
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "statusLabel": "Status: {status}",
+  "@statusLabel": {
+    "description": "statusLabel interface text.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "locationLabel": "Current location: {location}",
+  "@locationLabel": {
+    "description": "locationLabel interface text.",
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "releasedDate": "Released {date}",
+  "@releasedDate": {
+    "description": "releasedDate interface text.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshingTitle": "Refreshing {title}",
+  "@refreshingTitle": {
+    "description": "refreshingTitle interface text.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "statusReady": "Ready",
+  "@statusReady": {
+    "description": "Display label for READY."
+  },
+  "statusAtStation": "At Station",
+  "@statusAtStation": {
+    "description": "Display label for AT_STATION."
+  },
+  "statusReadyForDispatch": "Ready For Dispatch",
+  "@statusReadyForDispatch": {
+    "description": "Display label for READY_FOR_DISPATCH."
+  },
+  "statusCompleted": "Completed",
+  "@statusCompleted": {
+    "description": "Display label for COMPLETED."
+  },
+  "statusCancelled": "Cancelled",
+  "@statusCancelled": {
+    "description": "Display label for CANCELLED."
+  },
+  "statusDraft": "Draft",
+  "@statusDraft": {
+    "description": "Display label for DRAFT."
+  },
+  "statusReleased": "Released",
+  "@statusReleased": {
+    "description": "Display label for RELEASED."
+  },
+  "statusInProduction": "In Production",
+  "@statusInProduction": {
+    "description": "Display label for IN_PRODUCTION."
+  },
+  "statusPending": "Pending",
+  "@statusPending": {
+    "description": "Display label for PENDING."
+  },
+  "statusInProgress": "In Progress",
+  "@statusInProgress": {
+    "description": "Display label for IN_PROGRESS."
+  },
+  "statusStorage": "Storage",
+  "@statusStorage": {
+    "description": "Display label for STORAGE."
+  },
+  "statusProcessArea": "Process Area",
+  "@statusProcessArea": {
+    "description": "Display label for PROCESS_AREA."
+  },
+  "statusTrolley": "Trolley",
+  "@statusTrolley": {
+    "description": "Display label for TROLLEY."
+  },
+  "statusInStorage": "In Storage",
+  "@statusInStorage": {
+    "description": "Display label for IN_STORAGE."
+  }
 }

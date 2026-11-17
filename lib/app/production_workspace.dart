@@ -1,5 +1,13 @@
+import '../l10n/generated/app_localizations.dart';
+import '../features/nfc/presentation/nfc_sheet_route.dart';
+import '../core/network/authenticated_api_client.dart';
+import '../features/styles/domain/production_style.dart';
+import '../features/lots/domain/lot.dart';
+
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+
 import 'app_settings.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/styles/data/styles_repository.dart';
@@ -10,12 +18,23 @@ import 'app_theme.dart';
 import '../features/lots/data/lots_repository.dart';
 import '../features/lots/presentation/lots_controller.dart';
 import '../features/lots/presentation/lots_page.dart';
+import '../features/lots/data/trolley_link_repository.dart';
+import '../features/lots/presentation/trolley_scan_sheet.dart';
+import '../features/nfc/domain/nfc_service.dart';
 
 /// Composes the two features and owns their controller lifetimes and navigation.
 class ProductionWorkspace extends StatefulWidget {
-  const ProductionWorkspace({required this.auth, this.settings, super.key});
+  const ProductionWorkspace({
+    required this.auth,
+    required this.client,
+    this.settings = const AppSettings(),
+    this.nfcService,
+    super.key,
+  });
   final AuthController auth;
-  final AppSettings? settings;
+  final AuthenticatedApiClient client;
+  final AppSettings settings;
+  final NfcService? nfcService;
 
   @override
   State<ProductionWorkspace> createState() => _ProductionWorkspaceState();
@@ -24,27 +43,28 @@ class ProductionWorkspace extends StatefulWidget {
 class _ProductionWorkspaceState extends State<ProductionWorkspace> {
   late final StylesController _styles;
   LotsController? _lots;
-  ModalBottomSheetRoute<Map<String, Object?>>? _stylePickerRoute;
+  ModalBottomSheetRoute<ProductionStyle>? _stylePickerRoute;
   StylesController? _stylePickerController;
+  ModalBottomSheetRoute<Lot>? _trolleyLinkRoute;
 
   @override
   void initState() {
     super.initState();
     _styles = StylesController(
-      repository: StylesRepository(widget.auth.lotRequest),
-      pageSize: (widget.settings ?? const AppSettings()).stylePageSize,
+      repository: StylesRepository(widget.client.get),
+      pageSize: widget.settings.stylePageSize,
     );
     unawaited(_styles.refresh());
   }
 
-  void _viewLots(Map<String, Object?> style) {
-    if (_lots?.styleId == style['id']) return;
+  void _viewLots(ProductionStyle style) {
+    if (_lots?.styleId == style.id) return;
     FocusScope.of(context).unfocus();
     final controller = LotsController(
-      repository: LotsRepository(widget.auth.lotRequest),
-      styleId: style['id'] as String,
-      styleNumber: style['style_number']?.toString() ?? '—',
-      pageSize: (widget.settings ?? const AppSettings()).lotPageSize,
+      repository: LotsRepository(widget.client.get),
+      styleId: style.id,
+      styleNumber: style.number,
+      pageSize: widget.settings.lotPageSize,
     );
     final previous = _lots;
     setState(() => _lots = controller);
@@ -57,10 +77,10 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     if (lots == null || _stylePickerRoute != null) return;
     FocusScope.of(context).unfocus();
     final picker = StylesController(
-      repository: StylesRepository(widget.auth.lotRequest),
-      pageSize: (widget.settings ?? const AppSettings()).stylePageSize,
+      repository: StylesRepository(widget.client.get),
+      pageSize: widget.settings.stylePageSize,
     );
-    final route = ModalBottomSheetRoute<Map<String, Object?>>(
+    final route = ModalBottomSheetRoute<ProductionStyle>(
       builder: (_) =>
           StylePickerSheet(controller: picker, selectedStyleId: lots.styleId),
       isScrollControlled: true,
@@ -71,7 +91,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     _stylePickerController = picker;
     _stylePickerRoute = route;
     unawaited(picker.refresh());
-    Map<String, Object?>? selected;
+    ProductionStyle? selected;
     try {
       selected = await Navigator.of(context).push(route);
     } finally {
@@ -90,6 +110,62 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     previous?.dispose();
   }
 
+  Future<void> _linkTrolley(Lot lot) async {
+    final service = widget.nfcService;
+    final owner = _lots;
+    if (service == null || owner == null || _trolleyLinkRoute != null) return;
+    FocusScope.of(context).unfocus();
+    final route = nfcSheetRoute<Lot>(
+      builder: (_) => TrolleyScanSheet(
+        service: service,
+        repository: TrolleyLinkRepository(
+          (path, method, body) =>
+              widget.client.request(path, method: method, body: body),
+        ),
+        lotId: lot.id,
+        lotNumber: lot.number,
+      ),
+    );
+    _trolleyLinkRoute = route;
+    try {
+      final updated = await Navigator.of(context).push(route);
+      await route.completed;
+      if (mounted && identical(_lots, owner) && updated != null) {
+        unawaited(owner.updateLinkedLot(updated));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFF10663F),
+            shape: const RoundedRectangleBorder(borderRadius: AppTheme.radius),
+            content: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.check_circle,
+                  color: AppColors.paper,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    AppLocalizations.of(context).trolleyLinkSucceeded,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.paper,
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    } finally {
+      _trolleyLinkRoute = null;
+    }
+  }
+
   void _logout() => unawaited(widget.auth.logout());
 
   @override
@@ -102,6 +178,12 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
         if (pickerRoute.isActive) {
           pickerRoute.navigator?.removeRoute(pickerRoute);
         }
+      });
+    }
+    final linkRoute = _trolleyLinkRoute;
+    if (linkRoute != null && linkRoute.isActive) {
+      scheduleMicrotask(() {
+        if (linkRoute.isActive) linkRoute.navigator?.removeRoute(linkRoute);
       });
     }
     _styles.dispose();
@@ -131,6 +213,9 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
             onBack: _back,
             onLogout: _logout,
             onChangeStyle: () => unawaited(_chooseStyle()),
+            onLinkTrolley: widget.nfcService == null
+                ? null
+                : (lot) => unawaited(_linkTrolley(lot)),
           ),
       ],
     ),

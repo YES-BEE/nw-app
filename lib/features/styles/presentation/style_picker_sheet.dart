@@ -1,4 +1,7 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../../../app/app_theme.dart';
 import '../../../app/widgets/listing_widgets.dart';
 import '../../../app/widgets/infinite_scroll_view.dart';
@@ -49,13 +52,15 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Select style',
+                            AppLocalizations.of(context).selectStyle,
                             style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(color: AppColors.paper),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Close style filter',
+                          tooltip: AppLocalizations.of(
+                            context,
+                          ).closeStyleFilter,
                           color: AppColors.paper,
                           icon: const Icon(Icons.close),
                           onPressed: () => Navigator.pop(context),
@@ -65,8 +70,8 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                   ),
                   ListingSearchField(
                     controller: _search,
-                    hint: 'Search styles',
-                    loadingLabel: 'Searching styles',
+                    hint: AppLocalizations.of(context).searchStyles,
+                    loadingLabel: AppLocalizations.of(context).searchingStyles,
                     onChanged: state.searchStyles,
                     searching: state.loading == StylesLoading.search,
                   ),
@@ -75,6 +80,8 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                       child: Material(
                         color: AppColors.background,
                         child: InfiniteScrollView(
+                          // Prefetch a few compact rows before reaching the end.
+                          prefetchExtent: 160,
                           canLoadMore:
                               state.hasMore &&
                               !state.busy &&
@@ -83,18 +90,29 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                           onLoadMore: state.loadMore,
                           slivers: [
                             if (state.loading == StylesLoading.initial)
-                              const InitialListLoader(label: 'Loading styles'),
+                              InitialListLoader(
+                                label: AppLocalizations.of(
+                                  context,
+                                ).loadingStyles,
+                              ),
                             if (state.error != null)
                               SliverToBoxAdapter(
                                 child: Column(
                                   children: [
-                                    ListingMessage(state.error!, isError: true),
+                                    ListingMessage(
+                                      AppLocalizations.of(
+                                        context,
+                                      ).loadStylesFailed,
+                                      isError: true,
+                                    ),
                                     TextButton.icon(
                                       onPressed: state.busy
                                           ? null
                                           : state.refresh,
                                       icon: const Icon(Icons.refresh),
-                                      label: const Text('Retry'),
+                                      label: Text(
+                                        AppLocalizations.of(context).retry,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -102,9 +120,9 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                             if (!state.busy &&
                                 state.error == null &&
                                 styles.isEmpty)
-                              const SliverToBoxAdapter(
+                              SliverToBoxAdapter(
                                 child: ListingMessage(
-                                  'No styles match your search.',
+                                  AppLocalizations.of(context).noStylesMatch,
                                 ),
                               ),
                             SliverList.builder(
@@ -112,15 +130,13 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                               itemBuilder: (context, index) {
                                 final style = styles[index];
                                 final selected =
-                                    style['id'] == widget.selectedStyleId;
-                                final description =
-                                    style['description']?.toString().trim() ??
-                                    '';
+                                    style.id == widget.selectedStyleId;
+                                final description = style.description;
                                 return Semantics(
                                   selected: selected,
                                   child: ListTile(
                                     title: Text(
-                                      style['style_number']?.toString() ?? '—',
+                                      style.number,
                                       style: const TextStyle(
                                         color: AppColors.paper,
                                       ),
@@ -154,7 +170,11 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                                 child: ListingPaginationFooter(
                                   onRetry: state.busy ? null : state.loadMore,
                                   loading: state.loading == StylesLoading.more,
-                                  error: state.loadMoreError,
+                                  error: state.loadMoreError == null
+                                      ? null
+                                      : AppLocalizations.of(
+                                          context,
+                                        ).loadMoreStylesFailed,
                                 ),
                               ),
                             const SliverToBoxAdapter(

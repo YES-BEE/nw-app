@@ -1,9 +1,81 @@
+import 'package:nw_pad/features/lots/domain/lot.dart';
+
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nw_pad/features/lots/data/lots_repository.dart';
 import 'package:nw_pad/features/lots/presentation/lots_controller.dart';
 
 void main() {
+  test(
+    'linking repairs filtered page offsets without losing the loaded range',
+    () async {
+      final remaining = List.generate(5, (i) => {'id': 'lot-$i'});
+      final controller = LotsController(
+        repository: LotsRepository((path) async {
+          final query = Uri.parse(path).queryParameters;
+          expect(query['trolleyLinked'], 'false');
+          expect(query['search'], 'denim');
+          final page = int.parse(query['page']!);
+          return {
+            'items': remaining.skip(page * 2).take(2).toList(),
+            'totalElements': remaining.length,
+          };
+        }),
+        styleId: 'style-1',
+        styleNumber: 'STYLE-01',
+        pageSize: 2,
+      )..search = 'denim';
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      remaining.removeAt(0);
+      await controller.updateLinkedLot(
+        const Lot(id: 'lot-0', trolleyId: 'trolley'),
+      );
+      expect(controller.lots.map((lot) => lot.id), ['lot-1', 'lot-2']);
+      await controller.loadMore();
+      expect(controller.lots.map((lot) => lot.id), [
+        'lot-1',
+        'lot-2',
+        'lot-3',
+        'lot-4',
+      ]);
+      expect(controller.hasMore, isFalse);
+      expect(controller.search, 'denim');
+    },
+  );
+
+  test('linked rows are hidden without shortening server pagination', () async {
+    final controller = LotsController(
+      repository: LotsRepository(
+        (path) async => {
+          'items': [
+            if (path.contains('page=0'))
+              {'id': 'linked', 'trolley_id': 'trolley-1'}
+            else
+              {'id': 'unlinked', 'trolley_id': null},
+          ],
+          'totalElements': 2,
+        },
+      ),
+      styleId: 'style-1',
+      styleNumber: 'STYLE-01',
+      pageSize: 1,
+    );
+    addTearDown(controller.dispose);
+    await controller.refresh();
+    expect(controller.lots, isEmpty);
+    expect(controller.hasMore, isTrue);
+    await controller.loadMore();
+    expect(controller.lots.single.id, 'unlinked');
+    expect(controller.hasMore, isFalse);
+    controller.updateLinkedLot(
+      const Lot(id: 'unlinked', trolleyId: 'trolley-2'),
+    );
+    expect(controller.lots, isEmpty);
+    expect(controller.hasMore, isFalse);
+  });
+
   testWidgets('a late old page cannot replace newer search results', (
     tester,
   ) async {
@@ -34,7 +106,7 @@ void main() {
       'totalElements': 1,
     });
     await initial;
-    expect(controller.lots.single['id'], 'new');
+    expect(controller.lots.single.id, 'new');
     expect(controller.busy, isFalse);
   });
 
@@ -64,7 +136,7 @@ void main() {
       addTearDown(controller.dispose);
       await controller.refresh();
       await controller.loadMore();
-      expect(controller.lots.single['id'], 'lot-1');
+      expect(controller.lots.single.id, 'lot-1');
       expect(controller.loadMoreError, isNotNull);
       expect(controller.busy, isFalse);
       await controller.loadMore();
@@ -72,9 +144,9 @@ void main() {
       expect(controller.hasMore, isFalse);
       expect(controller.loadMoreError, isNull);
       expect(paths, [
-        'styles/style-1/lots?page=0&size=7',
-        'styles/style-1/lots?page=1&size=7',
-        'styles/style-1/lots?page=1&size=7',
+        'styles/style-1/lots?page=0&size=7&trolleyLinked=false',
+        'styles/style-1/lots?page=1&size=7&trolleyLinked=false',
+        'styles/style-1/lots?page=1&size=7&trolleyLinked=false',
       ]);
     },
   );
@@ -85,7 +157,10 @@ void main() {
     final controller = LotsController(
       repository: LotsRepository((path) {
         calls++;
-        expect(path, 'styles/owner-style/lots?page=0&size=10');
+        expect(
+          path,
+          'styles/owner-style/lots?page=0&size=10&trolleyLinked=false',
+        );
         return firstPage.future;
       }),
       styleId: 'owner-style',
@@ -131,7 +206,7 @@ void main() {
       await controller.refresh();
       fail = true;
       await controller.refresh();
-      expect(controller.lots.single['id'], 'lot-1');
+      expect(controller.lots.single.id, 'lot-1');
       expect(controller.busy, isFalse);
       expect(controller.error, isNotNull);
       fail = false;

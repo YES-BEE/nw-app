@@ -1,3 +1,5 @@
+import '../../../core/network/authenticated_api_client.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -8,7 +10,7 @@ import 'package:http/http.dart' as http;
 import '../domain/auth_api.dart';
 import '../domain/auth_models.dart';
 
-class HttpAuthApi implements AuthApi, LotApi {
+class HttpAuthApi implements AuthApi, ResourceApi {
   HttpAuthApi({
     required this.baseUrl,
     this.version = 'v1',
@@ -61,7 +63,7 @@ class HttpAuthApi implements AuthApi, LotApi {
         (base.scheme != 'https' &&
             !(base.scheme == 'http' && allowInsecure && kDebugMode)) ||
         !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(version)) {
-      throw const AuthFailure(AuthFailureKind.configuration);
+      throw const ApiFailure(ApiFailureKind.configuration);
     }
     return base.replace(
       path:
@@ -107,20 +109,20 @@ class HttpAuthApi implements AuthApi, LotApi {
       }
       if (emptyResponse) return const {};
       if (decoded is! Map<String, dynamic>) {
-        throw const AuthFailure(AuthFailureKind.invalidResponse);
+        throw const ApiFailure(ApiFailureKind.invalidResponse);
       }
       return Map<String, Object?>.from(decoded);
-    } on AuthFailure {
+    } on ApiFailure {
       rethrow;
     } on Exception {
-      throw const AuthFailure(AuthFailureKind.network);
+      throw const ApiFailure(ApiFailureKind.network);
     } finally {
       timeout.cancel();
     }
   }
 
   @override
-  Future<Map<String, Object?>> lotRequest(
+  Future<Map<String, Object?>> request(
     String token,
     String path, {
     String method = 'GET',
@@ -140,7 +142,7 @@ class HttpAuthApi implements AuthApi, LotApi {
     return text;
   }
 
-  static AuthFailure _failure(Object? decoded, int status) {
+  static ApiFailure _failure(Object? decoded, int status) {
     final problem = decoded is Map<String, dynamic>
         ? decoded
         : const <String, dynamic>{};
@@ -158,14 +160,14 @@ class HttpAuthApi implements AuthApi, LotApi {
         if (text != null) errors[field] = text;
       }
     }
-    return AuthFailure(
+    return ApiFailure(
       status == 401
-          ? AuthFailureKind.credentials
+          ? ApiFailureKind.credentials
           : status == 403
-          ? AuthFailureKind.access
+          ? ApiFailureKind.access
           : errors.isNotEmpty
-          ? AuthFailureKind.validation
-          : AuthFailureKind.request,
+          ? ApiFailureKind.validation
+          : ApiFailureKind.request,
       status: status,
       code: _safeText(problem['code']),
       message:
@@ -225,10 +227,10 @@ class HttpAuthApi implements AuthApi, LotApi {
       body: {'currentPassword': currentPassword, 'newPassword': newPassword},
     );
     if (response['changed'] is! bool) {
-      throw const AuthFailure(AuthFailureKind.invalidResponse);
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
     }
     if (response['changed'] != true) {
-      throw const AuthFailure(AuthFailureKind.unchanged);
+      throw const ApiFailure(ApiFailureKind.unchanged);
     }
   }
 

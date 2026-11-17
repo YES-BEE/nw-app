@@ -4,37 +4,37 @@ import '../../../app/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/auth_models.dart';
 
-extension LocalizedAuthFailure on AuthFailure {
+extension LocalizedApiFailure on ApiFailure {
   String localize(AppLocalizations strings, {bool changingPassword = false}) =>
       message ??
       switch (kind) {
-        AuthFailureKind.credentials =>
+        ApiFailureKind.credentials =>
           changingPassword
               ? strings.passwordCredentialsError
               : strings.authCredentialsError,
-        AuthFailureKind.validation => strings.authValidationError,
-        AuthFailureKind.access => strings.authAccessError,
-        AuthFailureKind.network =>
+        ApiFailureKind.validation => strings.authValidationError,
+        ApiFailureKind.access => strings.authAccessError,
+        ApiFailureKind.network =>
           changingPassword
               ? strings.passwordNetworkError
               : strings.authNetworkError,
-        AuthFailureKind.invalidResponse => strings.authInvalidResponseError,
-        AuthFailureKind.unchanged => strings.authUnchangedError,
-        AuthFailureKind.sessionExpired => strings.authSessionExpiredError,
-        AuthFailureKind.storage => strings.authStorageError,
-        AuthFailureKind.configuration => strings.authConfigurationError,
-        AuthFailureKind.request => strings.authRequestError,
+        ApiFailureKind.invalidResponse => strings.authInvalidResponseError,
+        ApiFailureKind.unchanged => strings.authUnchangedError,
+        ApiFailureKind.sessionExpired => strings.authSessionExpiredError,
+        ApiFailureKind.storage => strings.authStorageError,
+        ApiFailureKind.configuration => strings.authConfigurationError,
+        ApiFailureKind.request => strings.authRequestError,
       };
 }
 
-class AuthFailureView extends StatelessWidget {
-  const AuthFailureView({
+class ApiFailureView extends StatelessWidget {
+  const ApiFailureView({
     required this.failure,
     this.changingPassword = false,
     super.key,
   });
 
-  final AuthFailure failure;
+  final ApiFailure failure;
   final bool changingPassword;
 
   @override

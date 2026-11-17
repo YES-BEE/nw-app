@@ -1,18 +1,22 @@
+import '../../../../l10n/generated/app_localizations.dart';
+import '../../domain/lot.dart';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../app/app_theme.dart';
 import '../../../../app/formatters/status_label.dart';
 
 class LotListItem extends StatelessWidget {
-  const LotListItem({required this.lot, super.key});
+  const LotListItem({required this.lot, this.onLink, super.key});
 
-  final Map<String, Object?> lot;
+  final Lot lot;
+  final VoidCallback? onLink;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final linked = lot['trolley_id'] != null;
-    final number = lot['lot_number']?.toString() ?? '—';
-    final location = lot['current_location_type']?.toString().trim() ?? '';
+    final number = lot.number;
+    final location = lot.currentLocation;
     return Card(
       color: AppColors.paper,
       surfaceTintColor: Colors.transparent,
@@ -44,27 +48,34 @@ class LotListItem extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text('Quantity: ${lot['quantity'] ?? '—'}', style: text.bodyMedium),
-            const SizedBox(height: 4),
             Text(
-              'Status: ${statusLabel(lot['status'])}',
+              AppLocalizations.of(
+                context,
+              ).quantityLabel(lot.quantity?.toString() ?? '—'),
               style: text.bodyMedium,
             ),
             const SizedBox(height: 4),
             Text(
-              'Current location: ${location.isEmpty ? 'Not provided' : statusLabel(location)}',
+              AppLocalizations.of(context).statusLabel(
+                statusLabel(lot.status, AppLocalizations.of(context)),
+              ),
+              style: text.bodyMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              AppLocalizations.of(context).locationLabel(
+                location.isEmpty
+                    ? AppLocalizations.of(context).notProvided
+                    : statusLabel(location, AppLocalizations.of(context)),
+              ),
               style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
-            if (linked && lot['trolley_code'] != null) ...[
-              const SizedBox(height: 4),
-              Text('Trolley: ${lot['trolley_code']}', style: text.bodyMedium),
-            ],
             const SizedBox(height: 12),
             FilledButton.icon(
               style: AppTheme.navyButtonStyle,
-              onPressed: null,
-              icon: Icon(linked ? Icons.link : Icons.add_link),
-              label: Text(linked ? 'Trolley linked' : 'Link trolley'),
+              onPressed: lot.canLink ? onLink : null,
+              icon: const Icon(Icons.add_link),
+              label: Text(AppLocalizations.of(context).linkTrolley),
             ),
           ],
         ),

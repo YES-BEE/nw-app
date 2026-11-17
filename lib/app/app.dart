@@ -1,3 +1,5 @@
+import '../core/network/authenticated_api_client.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../features/nfc/domain/nfc_service.dart';
@@ -12,6 +14,7 @@ class NwPadApp extends StatelessWidget {
     required this.nfcService,
     required this.authController,
     this.locale,
+    required this.resourceClient,
     this.settings = const AppSettings(),
     super.key,
   });
@@ -19,7 +22,8 @@ class NwPadApp extends StatelessWidget {
   final NfcService nfcService;
   final AuthController authController;
   final Locale? locale;
-  final AppSettings? settings;
+  final AuthenticatedApiClient resourceClient;
+  final AppSettings settings;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -34,8 +38,9 @@ class NwPadApp extends StatelessWidget {
     theme: AppTheme.standard,
     home: AuthGate(
       controller: authController,
+      resourceClient: resourceClient,
       nfcService: nfcService,
-      settings: settings ?? const AppSettings(),
+      settings: settings,
     ),
   );
 }

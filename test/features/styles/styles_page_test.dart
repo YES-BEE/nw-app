@@ -1,9 +1,14 @@
+import '../../support/test_app.dart';
+import 'package:nw_pad/core/network/authenticated_api_client.dart';
+
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
 import 'package:nw_pad/app/app_theme.dart';
+
 import '../../support/auth_fakes.dart';
 import '../../support/production_api_fake.dart';
 
@@ -27,7 +32,12 @@ void main() {
       final auth = AuthController(api: api, store: MemorySessionStore());
       await auth.signIn('creator', 'secret');
       await tester.pumpWidget(
-        MaterialApp(home: ProductionWorkspace(auth: auth, settings: null)),
+        TestApp(
+          home: ProductionWorkspace(
+            client: AuthenticatedApiClient(transport: api, session: auth),
+            auth: auth,
+          ),
+        ),
       );
       await tester.pump();
       final spinner = find.byType(CircularProgressIndicator);
@@ -92,7 +102,14 @@ void main() {
       ..delayedSearch = Completer<Map<String, Object?>>();
     final auth = AuthController(api: api, store: MemorySessionStore());
     await auth.signIn('creator', 'secret');
-    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          client: AuthenticatedApiClient(transport: api, session: auth),
+          auth: auth,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Released 12 Nov 2026'), findsOneWidget);
     expect(
@@ -152,7 +169,14 @@ void main() {
       ..failNextPage = true;
     final auth = AuthController(api: api, store: MemorySessionStore());
     await auth.signIn('creator', 'secret');
-    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          client: AuthenticatedApiClient(transport: api, session: auth),
+          auth: auth,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(api.styleRequests, [
       'styles?page=0&size=10',
@@ -195,7 +219,12 @@ void main() {
       final auth = AuthController(api: api, store: MemorySessionStore());
       await auth.signIn('creator', 'secret');
       await tester.pumpWidget(
-        MaterialApp(home: ProductionWorkspace(auth: auth)),
+        TestApp(
+          home: ProductionWorkspace(
+            client: AuthenticatedApiClient(transport: api, session: auth),
+            auth: auth,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('My styles').hitTestable(), findsOneWidget);

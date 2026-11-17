@@ -19,12 +19,3 @@ abstract interface class SessionStore {
   Future<void> write(StoredSession session);
   Future<void> clear();
 }
-
-abstract interface class LotApi {
-  Future<Map<String, Object?>> lotRequest(
-    String token,
-    String path, {
-    String method = 'GET',
-    Map<String, Object?>? body,
-  });
-}

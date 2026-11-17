@@ -1,3 +1,5 @@
+import '../../../core/network/authenticated_api_client.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -15,7 +17,7 @@ enum AuthStage {
 
 class _Cancelled implements Exception {}
 
-class AuthController extends ChangeNotifier {
+class AuthController extends ChangeNotifier implements RequestAuthorizer {
   AuthController({required AuthApi api, required SessionStore store})
     : _api = api,
       _store = store;
@@ -33,7 +35,7 @@ class AuthController extends ChangeNotifier {
   bool _requestedPasswordChange = false;
 
   AuthStage stage = AuthStage.restoring;
-  AuthFailure? failure;
+  ApiFailure? failure;
   bool busy = false;
   bool get loggingOut => _loggingOut;
 
@@ -50,26 +52,15 @@ class AuthController extends ChangeNotifier {
 
   bool get isStyleConfigurator => _profile?.role == 'STYLE_CONFIGURATOR';
 
-  Future<Map<String, Object?>> lotRequest(
-    String path, {
-    String method = 'GET',
-    Map<String, Object?>? body,
-  }) async {
-    if (stage != AuthStage.authenticated || _api is! LotApi) {
-      throw const AuthFailure(AuthFailureKind.access);
+  @override
+  Future<T> authorize<T>(Future<T> Function(String token) operation) async {
+    if (stage != AuthStage.authenticated) {
+      throw const ApiFailure(ApiFailureKind.access);
     }
     try {
-      return await _authorized(
-        (token) => (_api as LotApi).lotRequest(
-          token,
-          path,
-          method: method,
-          body: body,
-        ),
-        _epoch,
-      );
-    } on AuthFailure catch (error) {
-      if (error.kind == AuthFailureKind.sessionExpired) await logout();
+      return await _authorized(operation, _epoch);
+    } on ApiFailure catch (error) {
+      if (error.kind == ApiFailureKind.sessionExpired) await logout();
       rethrow;
     }
   }
@@ -92,7 +83,7 @@ class AuthController extends ChangeNotifier {
           await _store.write(session);
         }
       } on Exception {
-        throw const AuthFailure(AuthFailureKind.storage);
+        throw const ApiFailure(ApiFailureKind.storage);
       }
       _check(epoch);
     });
@@ -129,13 +120,13 @@ class AuthController extends ChangeNotifier {
       // A newer operation or disposal owns the session now.
     } on Exception catch (error) {
       if (!_disposed && epoch == _epoch) {
-        failure = error is AuthFailure
+        failure = error is ApiFailure
             ? error
-            : const AuthFailure(AuthFailureKind.network);
-        if (clearOnError || failure?.kind == AuthFailureKind.sessionExpired) {
+            : const ApiFailure(ApiFailureKind.network);
+        if (clearOnError || failure?.kind == ApiFailureKind.sessionExpired) {
           try {
             await _forget(epoch);
-          } on AuthFailure catch (storageError) {
+          } on ApiFailure catch (storageError) {
             failure = storageError;
           } on _Cancelled {
             // A newer operation is already signing out.
@@ -170,7 +161,7 @@ class AuthController extends ChangeNotifier {
       } on _Cancelled {
         rethrow;
       } on Exception {
-        throw const AuthFailure(AuthFailureKind.storage);
+        throw const ApiFailure(ApiFailureKind.storage);
       }
       _check(epoch);
       if (_session == null) {
@@ -215,14 +206,14 @@ class AuthController extends ChangeNotifier {
     final current = _session;
     final refresh = current?.refresh;
     if (current == null || refresh == null || !refresh.isValid) {
-      throw const AuthFailure(AuthFailureKind.sessionExpired);
+      throw const ApiFailure(ApiFailureKind.sessionExpired);
     }
     AccessToken access;
     try {
       access = await _api.refresh(refresh.value);
-    } on AuthFailure catch (error) {
+    } on ApiFailure catch (error) {
       if (error.status == 401 || error.status == 403) {
-        throw const AuthFailure(AuthFailureKind.sessionExpired);
+        throw const ApiFailure(ApiFailureKind.sessionExpired);
       }
       rethrow;
     }
@@ -242,7 +233,7 @@ class AuthController extends ChangeNotifier {
   }) async {
     _check(epoch);
     if (_session == null) {
-      throw const AuthFailure(AuthFailureKind.sessionExpired);
+      throw const ApiFailure(ApiFailureKind.sessionExpired);
     }
     if (!_session!.access.expiresAt.isAfter(DateTime.now().toUtc())) {
       await _refreshAccess(epoch);
@@ -252,7 +243,7 @@ class AuthController extends ChangeNotifier {
       final response = await request(_session!.access.value);
       _check(epoch);
       return response;
-    } on AuthFailure catch (error) {
+    } on ApiFailure catch (error) {
       if (error.status != 401 ||
           (currentPasswordRequest && error.code == 'AUTHENTICATION_FAILED')) {
         rethrow;
@@ -263,9 +254,9 @@ class AuthController extends ChangeNotifier {
         final response = await request(_session!.access.value);
         _check(epoch);
         return response;
-      } on AuthFailure catch (retryError) {
+      } on ApiFailure catch (retryError) {
         if (retryError.status == 401) {
-          throw const AuthFailure(AuthFailureKind.sessionExpired);
+          throw const ApiFailure(ApiFailureKind.sessionExpired);
         }
         rethrow;
       }
@@ -308,7 +299,7 @@ class AuthController extends ChangeNotifier {
     _notify();
     try {
       await _persist(_session, epoch);
-    } on AuthFailure {
+    } on ApiFailure {
       // Remove any previously saved refresh token if saving recovery state fails.
       await _persist(null, epoch);
       rethrow;
@@ -335,7 +326,7 @@ class AuthController extends ChangeNotifier {
     final profile = await _authorized(_api.profile, epoch);
     _check(epoch);
     if (profile.mustChangePassword) {
-      throw const AuthFailure(AuthFailureKind.invalidResponse);
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
     }
     final completed = StoredSession(
       access: _session!.access,
@@ -364,7 +355,7 @@ class AuthController extends ChangeNotifier {
     _notify();
     try {
       await _persist(null, epoch);
-    } on AuthFailure catch (error) {
+    } on ApiFailure catch (error) {
       if (!_disposed && epoch == _epoch) failure = error;
     } on _Cancelled {
       // Disposal already removed the protected screen.

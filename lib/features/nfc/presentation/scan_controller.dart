@@ -1,3 +1,5 @@
+import 'scan_processing.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -5,13 +7,17 @@ import 'package:flutter/foundation.dart';
 import '../domain/nfc_service.dart';
 
 class ScanController extends ChangeNotifier {
-  ScanController(this._service);
+  ScanController(this._service, {ScanResultProcessor? processResult})
+    : _processResult = processResult;
 
   final NfcService _service;
+  final ScanResultProcessor? _processResult;
   NfcStatus? status;
   ScanResult? result;
   ScanMessage? message;
   bool busy = false;
+  bool processing = false;
+  String? feedback;
   bool _disposed = false;
   bool _cancelRequested = false;
 
@@ -26,6 +32,7 @@ class ScanController extends ChangeNotifier {
       if (_disposed || busy) return;
       status = availability;
       message = null;
+      feedback = null;
     } on Exception {
       if (_disposed || busy) return;
       status = null;
@@ -40,6 +47,7 @@ class ScanController extends ChangeNotifier {
     _cancelRequested = false;
     result = null;
     message = null;
+    feedback = null;
     _changed();
     try {
       status = await _service.availability();
@@ -47,20 +55,33 @@ class ScanController extends ChangeNotifier {
       if (_cancelRequested) throw const ScanCancelled();
       if (status != NfcStatus.enabled) return;
       result = await _service.scan(readerMessage: readerMessage);
+      if (_disposed) return;
+      if (_cancelRequested) throw const ScanCancelled();
+      if (_processResult case final process?) {
+        processing = true;
+        _changed();
+        feedback = await process(result!);
+        if (_disposed) return;
+      }
       message = ScanMessage.succeeded;
     } on ScanCancelled {
       message = ScanMessage.cancelled;
     } on ScanFailure catch (error) {
       message = error.code;
+    } on ScanProcessingFailure catch (error) {
+      feedback = error.message;
+      message = ScanMessage.failed;
     } on Exception {
       message = ScanMessage.failed;
     } finally {
       busy = false;
+      processing = false;
       _changed();
     }
   }
 
   Future<void> cancel() {
+    if (processing) return Future<void>.value();
     _cancelRequested = true;
     return _service.cancel();
   }

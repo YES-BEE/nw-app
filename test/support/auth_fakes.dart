@@ -46,8 +46,8 @@ class FakeAuthApi implements AuthApi {
   int issueFailures = 0;
   int profileFailures = 0;
   int changes = 0;
-  AuthFailure? loginFailure;
-  AuthFailure? changeFailure;
+  ApiFailure? loginFailure;
+  ApiFailure? changeFailure;
   Completer<AccessToken>? loginGate;
   final calls = <String>[];
 
@@ -63,7 +63,7 @@ class FakeAuthApi implements AuthApi {
     calls.add('me');
     if (profileFailures > 0) {
       profileFailures--;
-      throw const AuthFailure(AuthFailureKind.request, status: 503);
+      throw const ApiFailure(ApiFailureKind.request, status: 503);
     }
     return AuthProfile(
       username: 'operator',
@@ -77,7 +77,7 @@ class FakeAuthApi implements AuthApi {
     calls.add('refresh-tokens');
     if (issueFailures > 0) {
       issueFailures--;
-      throw const AuthFailure(AuthFailureKind.network);
+      throw const ApiFailure(ApiFailureKind.network);
     }
     return testRefresh();
   }
@@ -103,7 +103,7 @@ class FakeAuthApi implements AuthApi {
   @override
   Future<void> logout(String accessToken, String refreshToken) async {
     calls.add('logout');
-    if (failLogout) throw const AuthFailure(AuthFailureKind.network);
+    if (failLogout) throw const ApiFailure(ApiFailureKind.network);
   }
 
   @override

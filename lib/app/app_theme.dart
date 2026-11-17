@@ -3,11 +3,9 @@ import 'package:flutter/services.dart';
 
 abstract final class AppColors {
   static const primary = Color(0xFF0957F7);
-  static const primaryTint = Color(0x1F0957F7);
   static const cardSurface = paper;
   static const styleCardSurface = paper;
   static const styleCardBorder = Color(0xFF496D9E);
-  static const styleCardDivider = Color(0xFF29446D);
   static const styleCardLabel = Color(0xFFB5C7E6);
   static const styleCardAccent = Color(0xFF8DB9FF);
   static const primaryDark = Color(0xFF0045D4);

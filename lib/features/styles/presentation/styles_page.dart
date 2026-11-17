@@ -1,4 +1,8 @@
+import '../../../l10n/generated/app_localizations.dart';
+import '../domain/production_style.dart';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../../../app/app_theme.dart';
 import '../../../app/formatters/status_label.dart';
 import '../../../app/widgets/listing_widgets.dart';
@@ -17,7 +21,7 @@ class StylesPage extends StatefulWidget {
     super.key,
   });
   final StylesController controller;
-  final ValueChanged<Map<String, Object?>> onViewLots;
+  final ValueChanged<ProductionStyle> onViewLots;
   final VoidCallback onLogout;
   final bool active;
 
@@ -57,32 +61,36 @@ class _StylesPageState extends State<StylesPage> {
               child: Column(
                 children: [
                   ListingHeader(
-                    title: 'My styles',
-                    description:
-                        'Select a style to view lots and perform actions.',
+                    title: AppLocalizations.of(context).myStyles,
+                    description: AppLocalizations.of(context).stylesDescription,
                     onRefresh: state.busy ? null : state.refresh,
                     refreshing: state.loading == StylesLoading.refresh,
                   ),
                   ListingSearchField(
                     controller: _search,
-                    hint: 'Search styles',
-                    loadingLabel: 'Searching styles',
+                    hint: AppLocalizations.of(context).searchStyles,
+                    loadingLabel: AppLocalizations.of(context).searchingStyles,
                     onChanged: state.searchStyles,
                     searching: state.loading == StylesLoading.search,
                   ),
                   if (state.error != null)
-                    ListingMessage(state.error!, isError: true),
+                    ListingMessage(
+                      AppLocalizations.of(context).loadStylesFailed,
+                      isError: true,
+                    ),
                   if (!state.busy && state.error == null && styles.isEmpty)
                     ListingMessage(
                       state.search.isEmpty
-                          ? 'No styles available.'
-                          : 'No styles match your search.',
+                          ? AppLocalizations.of(context).noStyles
+                          : AppLocalizations.of(context).noStylesMatch,
                     ),
                 ],
               ),
             ),
             if (state.loading == StylesLoading.initial)
-              const InitialListLoader(label: 'Loading styles'),
+              InitialListLoader(
+                label: AppLocalizations.of(context).loadingStyles,
+              ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppTheme.listHorizontalPadding,
@@ -92,18 +100,22 @@ class _StylesPageState extends State<StylesPage> {
                 itemBuilder: (context, index) {
                   final style = styles[index];
                   return StyleOverviewCard(
-                    title: style['style_number']?.toString() ?? '—',
-                    releasedAt: style['released_at']?.toString(),
-                    description: style['description']?.toString().trim() ?? '',
-                    lotCount: style['lot_count']?.toString() ?? '—',
-                    quantityPerLot: style['lot_quantity']?.toString() ?? '—',
-                    status: statusLabel(style['status']),
+                    title: style.number,
+                    releasedAt: style.releasedAt,
+                    hasReleaseDate: style.hasReleaseDate,
+                    description: style.description,
+                    lotCount: style.lotCount?.toString() ?? '—',
+                    quantityPerLot: style.quantityPerLot?.toString() ?? '—',
+                    status: statusLabel(
+                      style.status,
+                      AppLocalizations.of(context),
+                    ),
                     statusColor:
                         {
                           'IN_PRODUCTION',
                           'READY',
                           'COMPLETED',
-                        }.contains(style['status'])
+                        }.contains(style.status)
                         ? const Color(0xFF256D32)
                         : AppColors.primary,
                     onTap: state.busy ? null : () => widget.onViewLots(style),
@@ -116,7 +128,9 @@ class _StylesPageState extends State<StylesPage> {
                 child: ListingPaginationFooter(
                   onRetry: state.busy ? null : state.loadMore,
                   loading: state.loading == StylesLoading.more,
-                  error: state.loadMoreError,
+                  error: state.loadMoreError == null
+                      ? null
+                      : AppLocalizations.of(context).loadMoreStylesFailed,
                 ),
               ),
             const SliverToBoxAdapter(

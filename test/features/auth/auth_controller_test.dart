@@ -118,14 +118,14 @@ void main() {
     () async {
       await controller.signIn('operator', 'old');
       controller.openPasswordChange();
-      api.changeFailure = const AuthFailure(
-        AuthFailureKind.credentials,
+      api.changeFailure = const ApiFailure(
+        ApiFailureKind.credentials,
         status: 401,
         code: 'AUTHENTICATION_FAILED',
       );
       await controller.changePassword('wrong', 'new');
       expect(controller.stage, AuthStage.changePassword);
-      expect(controller.failure?.kind, AuthFailureKind.credentials);
+      expect(controller.failure?.kind, ApiFailureKind.credentials);
       expect(api.calls, isNot(contains('refresh')));
       expect(store.value?.refresh, isNotNull);
       controller.cancelPasswordChange();
@@ -173,7 +173,7 @@ void main() {
     await controller.initialize();
     expect(api.calls, isEmpty);
     expect(controller.stage, AuthStage.signedOut);
-    expect(controller.failure?.kind, AuthFailureKind.sessionExpired);
+    expect(controller.failure?.kind, ApiFailureKind.sessionExpired);
     expect(store.value, isNull);
   });
 
@@ -181,7 +181,7 @@ void main() {
     store.failWrites = true;
     await controller.signIn('operator', 'secret');
     expect(controller.stage, AuthStage.signedOut);
-    expect(controller.failure?.kind, AuthFailureKind.storage);
+    expect(controller.failure?.kind, ApiFailureKind.storage);
     expect(store.value, isNull);
   });
 }

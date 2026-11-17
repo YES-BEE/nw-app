@@ -1,12 +1,17 @@
+import '../../../../l10n/generated/app_localizations.dart';
+
 import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../app/app_theme.dart';
 
 class StyleOverviewCard extends StatelessWidget {
   const StyleOverviewCard({
     required this.title,
     required this.releasedAt,
+    required this.hasReleaseDate,
     required this.description,
     required this.lotCount,
     required this.quantityPerLot,
@@ -17,7 +22,8 @@ class StyleOverviewCard extends StatelessWidget {
   });
 
   final String title;
-  final String? releasedAt;
+  final DateTime? releasedAt;
+  final bool hasReleaseDate;
   final String description;
   final String lotCount;
   final String quantityPerLot;
@@ -51,14 +57,16 @@ class StyleOverviewCard extends StatelessWidget {
       44.0,
       titleHeight + 3 + height(descriptionStyle) + 3 + descriptionHeight,
     );
-    final releaseDate = releasedAt == null
-        ? null
-        : DateTime.tryParse(releasedAt!);
-    final releaseLabel = releasedAt == null
-        ? 'Not released'
-        : releaseDate == null
-        ? 'Release date unavailable'
-        : 'Released ${DateFormat('dd MMM yyyy').format(releaseDate.toLocal())}';
+    final releaseLabel = !hasReleaseDate
+        ? AppLocalizations.of(context).notReleased
+        : releasedAt == null
+        ? AppLocalizations.of(context).releaseDateUnavailable
+        : AppLocalizations.of(context).releasedDate(
+            DateFormat(
+              'dd MMM yyyy',
+              Localizations.localeOf(context).toLanguageTag(),
+            ).format(releasedAt!.toLocal()),
+          );
 
     Widget badge(double maxWidth) => ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
@@ -253,7 +261,7 @@ class StyleOverviewCard extends StatelessWidget {
                       child: metric(
                         Icons.layers_outlined,
                         lotCount,
-                        'Planned lots',
+                        AppLocalizations.of(context).plannedLots,
                         AppColors.plannedLotsIcon,
                       ),
                     ),
@@ -266,7 +274,7 @@ class StyleOverviewCard extends StatelessWidget {
                       child: metric(
                         Icons.inventory_2_outlined,
                         quantityPerLot,
-                        'Qty per lot',
+                        AppLocalizations.of(context).quantityPerLot,
                         AppColors.quantityIcon,
                       ),
                     ),
@@ -300,7 +308,7 @@ class StyleOverviewCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'View lots',
+                            AppLocalizations.of(context).viewLots,
                             style: text.labelLarge?.copyWith(
                               color: AppColors.paper,
                             ),

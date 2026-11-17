@@ -1,4 +1,7 @@
+import '../../l10n/generated/app_localizations.dart';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../app_theme.dart';
 
 class ListingSearchField extends StatelessWidget {
@@ -58,7 +61,7 @@ class ListingSearchField extends StatelessWidget {
             : controller.text.trim().isEmpty
             ? null
             : IconButton(
-                tooltip: 'Clear search',
+                tooltip: AppLocalizations.of(context).clearSearch,
                 color: AppColors.styleCardLabel,
                 icon: const Icon(Icons.close),
                 onPressed: () {
@@ -92,10 +95,12 @@ class ListingPaginationFooter extends StatelessWidget {
             children: [
               if (error != null) ListingMessage(error!, isError: true),
               if (loading)
-                const Center(
+                Center(
                   child: Padding(
                     padding: EdgeInsets.all(12),
-                    child: ListLoadingIndicator(label: 'Loading more items'),
+                    child: ListLoadingIndicator(
+                      label: AppLocalizations.of(context).loadingMoreItems,
+                    ),
                   ),
                 ),
               if (error != null && !loading)
@@ -105,7 +110,7 @@ class ListingPaginationFooter extends StatelessWidget {
                     foregroundColor: AppColors.styleCardAccent,
                   ),
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Retry'),
+                  label: Text(AppLocalizations.of(context).retry),
                 ),
             ],
           ),
@@ -177,7 +182,7 @@ class ListingHeader extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Refresh',
+          tooltip: AppLocalizations.of(context).refresh,
           style: ButtonStyle(
             splashFactory: NoSplash.splashFactory,
             overlayColor: WidgetStateProperty.resolveWith(
@@ -191,7 +196,9 @@ class ListingHeader extends StatelessWidget {
           padding: const EdgeInsets.only(top: 2),
           onPressed: onRefresh,
           icon: refreshing
-              ? ListLoadingIndicator(label: 'Refreshing $title')
+              ? ListLoadingIndicator(
+                  label: AppLocalizations.of(context).refreshingTitle(title),
+                )
               : const Icon(Icons.refresh),
         ),
       ],

@@ -1,13 +1,60 @@
+import '../../support/test_app.dart';
+import 'package:nw_pad/core/network/authenticated_api_client.dart';
+
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
 import 'package:nw_pad/app/app_theme.dart';
+
 import '../../support/auth_fakes.dart';
 import '../../support/production_api_fake.dart';
 
 void main() {
+  testWidgets('paging continues when the first page contains only linked lots', (
+    tester,
+  ) async {
+    final api = ProductionApiFake()..paginateLots = true;
+    api.pendingResponses['styles/style-1/lots?page=0&size=10&trolleyLinked=false'] =
+        Completer<Map<String, Object?>>()..complete({
+          'items': [
+            {
+              'id': 'linked',
+              'lot_number': 'LINKED-LOT',
+              'trolley_id': 'trolley',
+            },
+          ],
+          'totalElements': 2,
+        });
+    final auth = AuthController(api: api, store: MemorySessionStore());
+    await auth.signIn('creator', 'secret');
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          client: AuthenticatedApiClient(transport: api, session: auth),
+          auth: auth,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View lots'));
+    await tester.pumpAndSettle();
+    expect(find.text('LINKED-LOT'), findsNothing);
+    expect(find.text('LOT-02'), findsOneWidget);
+    expect(
+      find.text('No unlinked lots available for this style.'),
+      findsNothing,
+    );
+    expect(api.resourceRequests.where((path) => path.contains('/lots')), [
+      'styles/style-1/lots?page=0&size=10&trolleyLinked=false',
+      'styles/style-1/lots?page=1&size=10&trolleyLinked=false',
+    ]);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
   testWidgets('lot search uses the selected style, pages results and clears', (
     tester,
   ) async {
@@ -18,14 +65,21 @@ void main() {
     final api = ProductionApiFake();
     final auth = AuthController(api: api, store: MemorySessionStore());
     await auth.signIn('creator', 'secret');
-    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          client: AuthenticatedApiClient(transport: api, session: auth),
+          auth: auth,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('View lots').first);
     await tester.pumpAndSettle();
     expect(find.text('Search lots'), findsOneWidget);
     final gate = Completer<Map<String, Object?>>();
     const searchPath =
-        'styles/style-1/lots?page=0&size=10&search=denim+%26+blue';
+        'styles/style-1/lots?page=0&size=10&trolleyLinked=false&search=denim+%26+blue';
     api.pendingResponses[searchPath] = gate;
     await tester.enterText(find.byType(TextField), ' denim & blue ');
     await tester.pump(const Duration(milliseconds: 400));
@@ -61,7 +115,7 @@ void main() {
 
     expect(
       api.resourceRequests.last,
-      'styles/style-1/lots?page=1&size=10&search=denim+%26+blue',
+      'styles/style-1/lots?page=1&size=10&trolleyLinked=false&search=denim+%26+blue',
     );
     expect(find.text('MATCH-0'), findsOneWidget);
     expect(find.text('MATCH-1'), findsOneWidget);
@@ -69,11 +123,14 @@ void main() {
     await tester.enterText(find.byType(TextField), 'missing');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(find.text('No lots match your search.'), findsOneWidget);
+    expect(find.text('No unlinked lots match your search.'), findsOneWidget);
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(api.resourceRequests.last, 'styles/style-1/lots?page=0&size=10');
+    expect(
+      api.resourceRequests.last,
+      'styles/style-1/lots?page=0&size=10&trolleyLinked=false',
+    );
     expect(find.text('LOT-01'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();
@@ -88,14 +145,17 @@ void main() {
     final auth = AuthController(api: api, store: MemorySessionStore());
     await auth.signIn('creator', 'secret');
     await tester.pumpWidget(
-      MaterialApp(
+      TestApp(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: const TextScaler.linear(1.5)),
           child: child!,
         ),
-        home: ProductionWorkspace(auth: auth),
+        home: ProductionWorkspace(
+          client: AuthenticatedApiClient(transport: api, session: auth),
+          auth: auth,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -116,19 +176,19 @@ void main() {
     }
     await tester.tap(find.text('STYLE-01'));
     await tester.pumpAndSettle();
-    expect(cards, findsNWidgets(3));
+    expect(cards, findsNWidgets(2));
     expect(
       cardSurface(cards.at(1)).top - cardSurface(cards.first).bottom,
       closeTo(styleGap, 0.01),
     );
     expect(styleGap, 24);
-    for (var index = 0; index < 3; index++) {
+    for (var index = 0; index < 2; index++) {
       expect(tester.widget<Card>(cards.at(index)).color, AppColors.paper);
     }
     expect(find.text('LOT-01'), findsOneWidget);
-    expect(find.text('LOT-02'), findsOneWidget);
+    expect(find.text('LOT-02'), findsNothing);
     expect(find.text('LOT-03'), findsOneWidget);
-    expect(find.text('Trolley: T-02'), findsOneWidget);
+    expect(find.text('Trolley: T-02'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();
@@ -141,7 +201,14 @@ void main() {
     final auth = AuthController(api: api, store: MemorySessionStore());
     await auth.signIn('creator', 'secret');
     expect(auth.isStyleConfigurator, isTrue);
-    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          client: AuthenticatedApiClient(transport: api, session: auth),
+          auth: auth,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Scan NFC'), findsNothing);
     expect(find.text('LOT-01'), findsNothing);
@@ -171,8 +238,8 @@ void main() {
     expect(find.text('Quantity: 50'), findsOneWidget);
     expect(find.text('Status: Ready'), findsNWidgets(2));
     expect(api.resourceRequests.where((path) => path.contains('/lots')), [
-      'styles/style-1/lots?page=0&size=10',
-      'styles/style-1/lots?page=1&size=10',
+      'styles/style-1/lots?page=0&size=10&trolleyLinked=false',
+      'styles/style-1/lots?page=1&size=10&trolleyLinked=false',
     ]);
     final requestCount = api.resourceRequests.length;
     final linkButton = find.widgetWithText(FilledButton, 'Link trolley').first;

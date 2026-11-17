@@ -159,12 +159,8 @@ void main() {
       await expectLater(
         api.changePassword('access', 'old', 'new'),
         throwsA(
-          isA<AuthFailure>()
-              .having(
-                (error) => error.kind,
-                'kind',
-                AuthFailureKind.credentials,
-              )
+          isA<ApiFailure>()
+              .having((error) => error.kind, 'kind', ApiFailureKind.credentials)
               .having((error) => error.code, 'code', 'AUTHENTICATION_FAILED')
               .having(
                 (error) => error.fieldErrors['currentPassword'],
@@ -190,7 +186,7 @@ void main() {
         addTearDown(api.close);
         await expectLater(
           api.changePassword('access', 'old', 'new'),
-          throwsA(isA<AuthFailure>()),
+          throwsA(isA<ApiFailure>()),
         );
       }
     },
@@ -207,7 +203,7 @@ void main() {
     await expectLater(
       api.login('operator', 'password'),
       throwsA(
-        isA<AuthFailure>().having((error) => error.message, 'message', isNull),
+        isA<ApiFailure>().having((error) => error.message, 'message', isNull),
       ),
     );
   });
@@ -228,10 +224,10 @@ void main() {
       await expectLater(
         api.login('operator', 'password'),
         throwsA(
-          isA<AuthFailure>().having(
+          isA<ApiFailure>().having(
             (error) => error.kind,
             'kind',
-            AuthFailureKind.configuration,
+            ApiFailureKind.configuration,
           ),
         ),
       );
@@ -258,10 +254,10 @@ void main() {
       expect(
         () => AuthProfile.fromResponse({...profileResponse(), ...overrides}),
         throwsA(
-          isA<AuthFailure>().having(
+          isA<ApiFailure>().having(
             (error) => error.kind,
             'kind',
-            AuthFailureKind.access,
+            ApiFailureKind.access,
           ),
         ),
       );

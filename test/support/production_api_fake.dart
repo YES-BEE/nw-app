@@ -1,10 +1,13 @@
+import 'package:nw_pad/core/network/authenticated_api_client.dart';
+
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nw_pad/features/auth/domain/auth_api.dart';
 import 'package:nw_pad/features/auth/domain/auth_models.dart';
+
 import 'auth_fakes.dart';
 
-class ProductionApiFake extends FakeAuthApi implements LotApi {
+class ProductionApiFake extends FakeAuthApi implements ResourceApi {
   bool paginateLots = false;
   bool variedCards = false;
   bool paginated = false;
@@ -21,7 +24,7 @@ class ProductionApiFake extends FakeAuthApi implements LotApi {
     role: 'STYLE_CONFIGURATOR',
   );
   @override
-  Future<Map<String, Object?>> lotRequest(
+  Future<Map<String, Object?>> request(
     String token,
     String path, {
     String method = 'GET',
@@ -101,7 +104,7 @@ class ProductionApiFake extends FakeAuthApi implements LotApi {
       };
     }
     if (RegExp(
-      r'^styles/(style-2|result-[01])/lots\?page=0&size=10$',
+      r'^styles/(style-2|result-[01])/lots\?page=0&size=10&trolleyLinked=false$',
     ).hasMatch(path)) {
       return {
         'items': [
@@ -115,7 +118,8 @@ class ProductionApiFake extends FakeAuthApi implements LotApi {
         'totalElements': 1,
       };
     }
-    if (path == 'styles/style-1/lots?page=1&size=10' && paginateLots) {
+    if (path == 'styles/style-1/lots?page=1&size=10&trolleyLinked=false' &&
+        paginateLots) {
       return {
         'items': [
           {
@@ -129,7 +133,7 @@ class ProductionApiFake extends FakeAuthApi implements LotApi {
         'totalElements': 2,
       };
     }
-    expect(path, 'styles/style-1/lots?page=0&size=10');
+    expect(path, 'styles/style-1/lots?page=0&size=10&trolleyLinked=false');
     return {
       'items': [
         {

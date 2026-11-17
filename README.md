@@ -32,21 +32,25 @@ PowerShell, use `.\.tools\flutter\bin\flutter.bat` and
 ```text
 lib/
   app/                         App composition and theme
+  core/                        Authenticated resource client, API failures and paging
   features/auth/
-    domain/                    Auth contracts, failures, profile and token models
+    domain/                    Auth contracts, profile and token models
     data/                      HTTP endpoints and app-run session storage
     presentation/              Auth gate, session controller and form screens
   features/nfc/
     domain/                    Plugin-independent service contract and models
     data/                      Native NFC adapter and session ownership
-    presentation/              ChangeNotifier controller and scanner page
+    presentation/              Scanner controller, bottom sheet and account launcher
   features/styles/
+    domain/                    Typed style model
     data/                      Paged style API requests and response mapping
     presentation/              Styles controller, search/list page and style card
   features/lots/
+    domain/                    Typed lot model and trolley-link failure codes
     data/                      Paged, searchable lots for a selected style
     presentation/              Lots controller, list page and lot item
 test/                          Controller and widget tests using fake services
+integration_test/              Device UI smoke test with simulated NFC/backend
 android/                       Official Flutter Kotlin/Gradle application template
 ios/                           Official Flutter Swift/Xcode application template
 .github/workflows/             Formatting, analysis, tests, and native build checks
@@ -64,8 +68,29 @@ forwards user events; API calls, paging, debounce, errors, and cancellation live
 in controllers and repositories. The styles page stays mounted when viewing
 lots, preserving its search, loaded pages, and scroll position when returning.
 Both lists share the header, loading widgets, and spacing in `AppTheme` (24px
-between cards and 16px of extra bottom space). Trolley-link buttons are currently
-disabled and do not call an API.
+between cards and 16px of extra bottom space). Trolley-link buttons are
+enabled for eligible unlinked lots. They open the NFC bottom sheet, validate
+the scanned trolley tag on the server, and remove the lot after linking. This uses the existing `POST /nfc/resolve` and
+`PUT /lots/{id}/trolley` endpoints. PAD Style Configurator access is scoped to
+these actions; the backend still enforces lot ownership and trolley availability.
+
+`AuthenticatedApiClient` receives its resource transport and session authorizer
+through dependency injection. `AuthController` owns session refresh and logout;
+feature repositories do not depend on it. API JSON is parsed into typed models
+at the repository boundary. Repositories return failure codes, while presentation
+maps those codes to localized messages in `lib/l10n/app_en.arb`.
+
+Lot requests include `trolleyLinked=false` on the existing style-lots endpoint.
+The backend filters active trolley assignments before search totals and paging.
+After linking, the controller reloads the previously loaded range when more
+pages remain, so shifted offsets cannot skip a lot. The selected style, search,
+and visible list remain in place while this happens. The optional backend filter
+does not change clients that omit it; a local visibility guard also prevents
+linked rows from appearing when using an older server.
+
+The scanner has one sheet presentation with shared visual widgets. Other PAD
+roles retain a landing screen with scan, logout and password-change actions;
+scanning from that screen also opens the sheet.
 
 The lot screen's Style selector opens a searchable, paged sheet of accessible
 styles. The picker has its own styles controller so it does not change the
@@ -344,9 +369,10 @@ emulator APK. `flutter install --debug` installs an existing APK; it does not
 rebuild it for the selected device.
 
 ```sh
-dart format --output=none --set-exit-if-changed lib test
+dart format --output=none --set-exit-if-changed lib test integration_test
 flutter analyze --fatal-infos
 flutter test --coverage
+flutter test integration_test/workspace_smoke_test.dart -d <device-id> --dart-define-from-file=config/development.json
 flutter build apk --debug
 # On macOS, without signing:
 flutter build ios --debug --no-codesign
@@ -357,15 +383,12 @@ NFC entitlements, provisioning, or real tag interoperability. Before release,
 verify successful reads, repeat scans, cancellation, timeout, disabled NFC,
 background/resume, and unsupported tags on Android and iPhone hardware.
 
-### Local scaffold validation status
-
-The official Flutter 3.50.0 SDK was downloaded, but Windows Application Control
-blocked Dart during Flutter tool bootstrap. Native directories were rendered from
-that SDK's official templates with the NFC configuration applied afterward.
-Formatting, dependency resolution for this app, analysis, tests, and native builds
-have not run locally. Run the validation commands on an approved Flutter setup,
-then commit the generated `pubspec.lock`. First run `dart format lib test` to
-normalize the source formatting. CI has been configured but has not run.
+The device smoke test exercises login, style-to-lot navigation, NFC failure and
+retry, successful trolley linking, and logout on the real Flutter/Android UI.
+Its backend and NFC reader are simulated, so it uses no real credentials and
+does not change factory data. Real tag interoperability still requires the
+hardware checks above. Use `scripts/Install-Phone.ps1` for subsequent phone
+installs, since emulator test builds use a different CPU architecture.
 
 ## References
 

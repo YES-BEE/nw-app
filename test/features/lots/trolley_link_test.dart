@@ -1,0 +1,259 @@
+import 'package:nw_pad/features/lots/domain/trolley_link_failure.dart';
+import '../../support/test_app.dart';
+import 'package:nw_pad/core/network/authenticated_api_client.dart';
+
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nw_pad/app/production_workspace.dart';
+import 'package:nw_pad/features/auth/domain/auth_models.dart';
+import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
+import 'package:nw_pad/features/lots/data/trolley_link_repository.dart';
+import 'package:nw_pad/features/lots/presentation/trolley_scan_sheet.dart';
+import 'package:nw_pad/features/nfc/domain/nfc_service.dart';
+
+import '../../support/auth_fakes.dart';
+import '../../support/production_api_fake.dart';
+
+class PendingNfc implements NfcService {
+  Completer<ScanResult>? pending;
+  int scanCalls = 0;
+  @override
+  Future<NfcStatus> availability() async => NfcStatus.enabled;
+  @override
+  Future<ScanResult> scan({required String readerMessage}) {
+    scanCalls++;
+    pending = Completer<ScanResult>();
+    return pending!.future;
+  }
+
+  void detect(String uid) => pending!.complete(
+    ScanResult(identifier: uid, scannedAt: DateTime.utc(2026, 11, 17)),
+  );
+  @override
+  Future<void> cancel() async {
+    if (pending != null && !pending!.isCompleted) {
+      pending!.completeError(const ScanCancelled());
+    }
+  }
+}
+
+Map<String, Object?> linkedLot() => {
+  'id': 'lot-1',
+  'lot_number': 'LOT-01',
+  'quantity': 100,
+  'status': 'READY',
+  'trolley_id': 'trolley-1',
+  'trolley_code': 'T-01',
+  'current_location_type': 'TROLLEY',
+};
+
+class LinkApi extends ProductionApiFake {
+  ApiFailure? linkFailure;
+  Completer<Map<String, Object?>>? linkGate;
+  int linkCalls = 0;
+  Map<String, Object?> resolvedTag = {
+    'uid': '04:AA:BB:CC',
+    'asset_type': 'TROLLEY',
+    'trolley_id': 'trolley-1',
+  };
+  @override
+  Future<Map<String, Object?>> request(
+    String token,
+    String path, {
+    String method = 'GET',
+    Map<String, Object?>? body,
+  }) async {
+    if (method == 'POST') {
+      expect(path, 'nfc/resolve');
+      expect(body, {'uid': '04:AA:BB:CC'});
+      if (linkFailure case final failure?) throw failure;
+      return resolvedTag;
+    }
+    if (method == 'PUT') {
+      expect(path, 'lots/lot-1/trolley');
+      expect(body, {'trolleyId': 'trolley-1'});
+      linkCalls++;
+      return linkGate == null ? linkedLot() : linkGate!.future;
+    }
+    return super.request(token, path, method: method, body: body);
+  }
+}
+
+Future<AuthController> openScanner(
+  WidgetTester tester,
+  LinkApi api,
+  PendingNfc nfc,
+) async {
+  tester.view.physicalSize = const Size(390, 1800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final auth = AuthController(api: api, store: MemorySessionStore());
+  await auth.signIn('creator', 'secret');
+  await tester.pumpWidget(
+    TestApp(
+      home: ProductionWorkspace(
+        client: AuthenticatedApiClient(transport: api, session: auth),
+        auth: auth,
+        nfcService: nfc,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('View lots'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Link trolley'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  expect(find.byType(TrolleyScanSheet), findsOneWidget);
+  expect(
+    find.ancestor(
+      of: find.byType(TrolleyScanSheet),
+      matching: find.byType(BottomSheet),
+    ),
+    findsOneWidget,
+  );
+  expect(tester.getTopLeft(find.byType(TrolleyScanSheet)).dy, greaterThan(0));
+  expect(find.text('Latest scan'), findsNothing);
+  expect(find.byTooltip('Close scanner'), findsOneWidget);
+  expect(nfc.scanCalls, 1);
+  return auth;
+}
+
+void main() {
+  testWidgets('successful NFC match removes the newly linked lot', (
+    tester,
+  ) async {
+    final api = LinkApi();
+    final nfc = PendingNfc();
+    final auth = await openScanner(tester, api, nfc);
+    nfc.detect('04:AA:BB:CC');
+    await tester.pumpAndSettle();
+    expect(api.linkCalls, 1);
+    expect(find.byType(TrolleyScanSheet), findsNothing);
+    expect(find.text('LOT-01'), findsNothing);
+    expect(
+      find.text('No unlinked lots available for this style.'),
+      findsOneWidget,
+    );
+    expect(find.text('Trolley linked successfully.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
+  for (final entry in {
+    'UNKNOWN_NFC': 'Tag not found in the system.',
+    'NFC_NOT_ASSIGNED': 'Tag is not associated to a trolley.',
+  }.entries) {
+    testWidgets('scanner displays ${entry.key} without returning to lots', (
+      tester,
+    ) async {
+      final api = LinkApi()
+        ..linkFailure = ApiFailure(
+          ApiFailureKind.request,
+          status: 409,
+          code: entry.key,
+        );
+      final nfc = PendingNfc();
+      final auth = await openScanner(tester, api, nfc);
+      nfc.detect('04:AA:BB:CC');
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value), findsOneWidget);
+      expect(find.byType(TrolleyScanSheet), findsOneWidget);
+      expect(api.linkCalls, 0);
+      await tester.tap(find.byTooltip('Close scanner'));
+      await tester.pumpAndSettle();
+      expect(find.text('Trolley: T-01'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      auth.dispose();
+    });
+  }
+
+  testWidgets('back cancels an NFC read without making a link request', (
+    tester,
+  ) async {
+    final api = LinkApi();
+    final nfc = PendingNfc();
+    final auth = await openScanner(tester, api, nfc);
+    await tester.tap(find.byTooltip('Close scanner'));
+    await tester.pumpAndSettle();
+    expect(api.linkCalls, 0);
+    expect(find.byType(TrolleyScanSheet), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
+  for (final mismatch in [false, true]) {
+    testWidgets(
+      mismatch ? 'different UID never links' : 'non-trolley tag never links',
+      (tester) async {
+        final api = LinkApi()
+          ..resolvedTag = {
+            'uid': mismatch ? 'FF:AA:BB:CC' : '04:AA:BB:CC',
+            'asset_type': mismatch ? 'TROLLEY' : 'STATION',
+            'trolley_id': mismatch ? 'trolley-1' : null,
+          };
+        final nfc = PendingNfc();
+        final auth = await openScanner(tester, api, nfc);
+        nfc.detect('04:AA:BB:CC');
+        await tester.pumpAndSettle();
+        expect(api.linkCalls, 0);
+        expect(
+          find.text(
+            mismatch
+                ? 'Tag not found in the system.'
+                : 'Tag is not associated to a trolley.',
+          ),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox());
+        auth.dispose();
+      },
+    );
+  }
+
+  testWidgets(
+    'link request cannot be interrupted or duplicated while pending',
+    (tester) async {
+      final gate = Completer<Map<String, Object?>>();
+      final api = LinkApi()..linkGate = gate;
+      final nfc = PendingNfc();
+      final auth = await openScanner(tester, api, nfc);
+      nfc.detect('04:AA:BB:CC');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(TrolleyScanSheet), findsOneWidget);
+      expect(api.linkCalls, 1);
+      expect(nfc.scanCalls, 1);
+      gate.complete(linkedLot());
+      await tester.pumpAndSettle();
+      expect(find.text('LOT-01'), findsNothing);
+      expect(find.text('Trolley linked successfully.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      auth.dispose();
+    },
+  );
+
+  test(
+    'backend connection failures are not reported as unregistered tags',
+    () async {
+      final repository = TrolleyLinkRepository(
+        (_, _, _) async => throw const ApiFailure(ApiFailureKind.network),
+      );
+      await expectLater(
+        repository.link(lotId: 'lot-1', uid: '04:AA:BB:CC'),
+        throwsA(
+          isA<TrolleyLinkFailure>().having(
+            (failure) => failure.kind,
+            'kind',
+            TrolleyLinkFailureKind.network,
+          ),
+        ),
+      );
+    },
+  );
+}

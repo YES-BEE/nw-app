@@ -1,31 +1,5 @@
-enum AuthFailureKind {
-  credentials,
-  validation,
-  access,
-  network,
-  invalidResponse,
-  unchanged,
-  sessionExpired,
-  storage,
-  configuration,
-  request,
-}
-
-class AuthFailure implements Exception {
-  const AuthFailure(
-    this.kind, {
-    this.status,
-    this.code,
-    this.message,
-    this.fieldErrors = const {},
-  });
-
-  final AuthFailureKind kind;
-  final int? status;
-  final String? code;
-  final String? message;
-  final Map<String, String> fieldErrors;
-}
+export '../../../core/network/api_failure.dart';
+import '../../../core/network/api_failure.dart';
 
 class AccessToken {
   const AccessToken(this.value, this.expiresAt);
@@ -45,7 +19,7 @@ class AccessToken {
         seconds > 315360000 ||
         json['username'] is! String ||
         (json['username'] as String).trim().isEmpty) {
-      throw const AuthFailure(AuthFailureKind.invalidResponse);
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
     }
     return AccessToken(
       token,
@@ -71,7 +45,7 @@ class RefreshToken {
         token.trim().isEmpty ||
         expiry == null ||
         !expiry.isAfter(DateTime.now().toUtc())) {
-      throw const AuthFailure(AuthFailureKind.invalidResponse);
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
     }
     return RefreshToken(token, expiry.toUtc());
   }
@@ -104,12 +78,12 @@ class AuthProfile {
         (initialExpiry != null &&
             (initialExpiry is! String ||
                 DateTime.tryParse(initialExpiry) == null))) {
-      throw const AuthFailure(AuthFailureKind.invalidResponse);
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
     }
     if (json['enabled'] != true ||
         json['status'] != 'ACTIVE' ||
         json['clientType'] != 'PAD') {
-      throw const AuthFailure(AuthFailureKind.access);
+      throw const ApiFailure(ApiFailureKind.access);
     }
     return AuthProfile(
       role: json['role'] as String? ?? '',

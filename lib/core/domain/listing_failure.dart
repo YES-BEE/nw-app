@@ -1,0 +1,1 @@
+enum ListingFailure { load, loadMore }

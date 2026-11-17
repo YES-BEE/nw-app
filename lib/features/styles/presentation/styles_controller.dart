@@ -1,5 +1,10 @@
+import '../../../core/domain/listing_failure.dart';
+import '../domain/production_style.dart';
+
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../data/styles_repository.dart';
 
 enum StylesLoading { initial, refresh, search, more }
@@ -12,14 +17,14 @@ class StylesController extends ChangeNotifier {
 
   final StylesRepository _repository;
   final int pageSize;
-  List<Map<String, Object?>> _styles = [];
-  List<Map<String, Object?>> get styles => List.unmodifiable(_styles);
+  List<ProductionStyle> _styles = [];
+  List<ProductionStyle> get styles => List.unmodifiable(_styles);
   StylesLoading? loading = StylesLoading.initial;
   bool get busy => loading != null;
   bool hasMore = false;
   String search = '';
-  String? error;
-  String? loadMoreError;
+  ListingFailure? error;
+  ListingFailure? loadMoreError;
   int _nextPage = 0;
   int _version = 0;
   bool _disposed = false;
@@ -46,12 +51,12 @@ class StylesController extends ChangeNotifier {
         search: search,
       );
       if (!_current(version)) return;
-      _styles = batch.items;
+      _styles = List.of(batch.items);
       _nextPage = 1;
       hasMore = batch.items.isNotEmpty && _styles.length < batch.total;
     } on Exception {
       if (!_current(version)) return;
-      error = 'Unable to load styles. Please retry.';
+      error = ListingFailure.load;
     } finally {
       if (_current(version)) {
         loading = null;
@@ -78,7 +83,7 @@ class StylesController extends ChangeNotifier {
       hasMore = batch.items.isNotEmpty && _styles.length < batch.total;
     } on Exception {
       if (!_current(version)) return;
-      loadMoreError = 'Unable to load more styles. Please retry.';
+      loadMoreError = ListingFailure.loadMore;
     } finally {
       if (_current(version)) {
         loading = null;

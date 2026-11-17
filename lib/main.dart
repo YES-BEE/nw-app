@@ -1,3 +1,5 @@
+import 'core/network/authenticated_api_client.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -18,18 +20,18 @@ Future<void> main() async {
   });
   final api = await HttpAuthApi.fromConfiguration();
   final settings = await AppSettings.fromConfiguration();
+  final auth = AuthController(
+    api: api,
+    store: RunSessionStore(
+      previousStore: SecureSessionStore(scope: '${api.baseUrl}/${api.version}'),
+    ),
+  );
   runApp(
     NwPadApp(
       settings: settings,
       nfcService: PlatformNfcService(),
-      authController: AuthController(
-        api: api,
-        store: RunSessionStore(
-          previousStore: SecureSessionStore(
-            scope: '${api.baseUrl}/${api.version}',
-          ),
-        ),
-      ),
+      authController: auth,
+      resourceClient: AuthenticatedApiClient(transport: api, session: auth),
     ),
   );
 }

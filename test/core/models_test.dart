@@ -1,0 +1,39 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nw_pad/core/data/page.dart';
+import 'package:nw_pad/features/lots/domain/lot.dart';
+import 'package:nw_pad/features/nfc/domain/nfc_tag.dart';
+import 'package:nw_pad/features/styles/domain/production_style.dart';
+
+void main() {
+  test('malformed API data produces a catchable parsing error', () {
+    expect(() => Lot.fromJson({'id': null}), throwsFormatException);
+    expect(
+      () => ProductionStyle.fromJson({'id': 'style', 'lot_count': 'ten'}),
+      throwsFormatException,
+    );
+    expect(
+      () => Page<Lot>.fromJson({
+        'items': [null],
+        'totalElements': 1,
+      }, Lot.fromJson),
+      throwsFormatException,
+    );
+    expect(
+      () =>
+          Page<Lot>.fromJson({'items': [], 'totalElements': -1}, Lot.fromJson),
+      throwsFormatException,
+    );
+  });
+
+  test('tag matching preserves exact UID comparison across separators', () {
+    const tag = NfcTag(
+      uid: '04:AA:BB:CC',
+      assetType: 'TROLLEY',
+      trolleyId: 'trolley',
+    );
+    expect(tag.isTrolley, isTrue);
+    expect(tag.matches('04-aa-bb-cc'), isTrue);
+    expect(tag.matches('04AABB'), isFalse);
+    expect(tag.matches('CCBBAA04'), isFalse);
+  });
+}

@@ -1,30 +1,22 @@
-typedef LotsReader = Future<Map<String, Object?>> Function(String path);
+import '../../../core/data/page.dart';
+import '../domain/lot.dart';
 
-class LotsBatch {
-  const LotsBatch({required this.items, required this.total});
-  final List<Map<String, Object?>> items;
-  final int total;
-}
+typedef LotsReader = Future<Map<String, Object?>> Function(String path);
 
 class LotsRepository {
   const LotsRepository(this._read);
   final LotsReader _read;
 
-  Future<LotsBatch> fetchPage({
+  Future<Page<Lot>> fetchPage({
     required String styleId,
     required int page,
     required int size,
     String search = '',
   }) async {
     final response = await _read(
-      'styles/${Uri.encodeComponent(styleId)}/lots?page=$page&size=$size'
+      'styles/${Uri.encodeComponent(styleId)}/lots?page=$page&size=$size&trolleyLinked=false'
       '${search.isEmpty ? '' : '&search=${Uri.encodeQueryComponent(search)}'}',
     );
-    return LotsBatch(
-      items: (response['items'] as List)
-          .map((item) => Map<String, Object?>.from(item as Map))
-          .toList(),
-      total: (response['totalElements'] as num).toInt(),
-    );
+    return Page.fromJson(response, Lot.fromJson);
   }
 }

@@ -1,4 +1,8 @@
+import '../../../l10n/generated/app_localizations.dart';
+import '../domain/lot.dart';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../../../app/app_theme.dart';
 import '../../../app/widgets/listing_widgets.dart';
 import '../../../app/widgets/infinite_scroll_view.dart';
@@ -12,12 +16,14 @@ class LotsPage extends StatefulWidget {
     required this.onBack,
     required this.onLogout,
     required this.onChangeStyle,
+    this.onLinkTrolley,
     super.key,
   });
   final LotsController controller;
   final VoidCallback onBack;
   final VoidCallback onLogout;
   final VoidCallback onChangeStyle;
+  final ValueChanged<Lot>? onLinkTrolley;
 
   @override
   State<LotsPage> createState() => _LotsPageState();
@@ -55,8 +61,12 @@ class _LotsPageState extends State<LotsPage> {
               child: Column(
                 children: [
                   ListingHeader(
-                    title: '${state.styleNumber} lots',
-                    description: 'Lots for this style',
+                    title: AppLocalizations.of(
+                      context,
+                    ).lotsTitle(state.styleNumber),
+                    description: AppLocalizations.of(
+                      context,
+                    ).unlinkedLotsDescription,
                     onRefresh: state.busy ? null : state.refresh,
                     refreshing: state.loading == LotsLoading.refresh,
                   ),
@@ -67,8 +77,10 @@ class _LotsPageState extends State<LotsPage> {
                         Expanded(
                           child: ListingSearchField(
                             controller: _search,
-                            hint: 'Search lots',
-                            loadingLabel: 'Searching lots',
+                            hint: AppLocalizations.of(context).searchLots,
+                            loadingLabel: AppLocalizations.of(
+                              context,
+                            ).searchingLots,
                             onChanged: state.searchLots,
                             searching: state.loading == LotsLoading.search,
                             padding: EdgeInsets.zero,
@@ -78,7 +90,9 @@ class _LotsPageState extends State<LotsPage> {
                         SizedBox.square(
                           dimension: 56,
                           child: IconButton.outlined(
-                            tooltip: 'Filter styles: ${state.styleNumber}',
+                            tooltip: AppLocalizations.of(
+                              context,
+                            ).filterStyles(state.styleNumber),
                             style: AppTheme.navyButtonStyle.copyWith(
                               shape: const WidgetStatePropertyAll(
                                 RoundedRectangleBorder(
@@ -97,25 +111,38 @@ class _LotsPageState extends State<LotsPage> {
                     ),
                   ),
                   if (state.error != null)
-                    ListingMessage(state.error!, isError: true),
-                  if (!state.busy && state.error == null && lots.isEmpty)
+                    ListingMessage(
+                      AppLocalizations.of(context).loadLotsFailed,
+                      isError: true,
+                    ),
+                  if (!state.busy &&
+                      !state.hasMore &&
+                      state.error == null &&
+                      lots.isEmpty)
                     ListingMessage(
                       state.search.isEmpty
-                          ? 'No lots available for this style.'
-                          : 'No lots match your search.',
+                          ? AppLocalizations.of(context).noUnlinkedLots
+                          : AppLocalizations.of(context).noUnlinkedLotsMatch,
                     ),
                 ],
               ),
             ),
             if (state.initialLoading)
-              const InitialListLoader(label: 'Loading lots'),
+              InitialListLoader(
+                label: AppLocalizations.of(context).loadingLots,
+              ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppTheme.listHorizontalPadding,
               ),
               sliver: SliverList.builder(
                 itemCount: lots.length,
-                itemBuilder: (context, index) => LotListItem(lot: lots[index]),
+                itemBuilder: (context, index) => LotListItem(
+                  lot: lots[index],
+                  onLink: widget.onLinkTrolley == null
+                      ? null
+                      : () => widget.onLinkTrolley!(lots[index]),
+                ),
               ),
             ),
             if (state.hasMore)
@@ -123,7 +150,9 @@ class _LotsPageState extends State<LotsPage> {
                 child: ListingPaginationFooter(
                   onRetry: state.busy ? null : state.loadMore,
                   loading: state.loading == LotsLoading.more,
-                  error: state.loadMoreError,
+                  error: state.loadMoreError == null
+                      ? null
+                      : AppLocalizations.of(context).loadMoreLotsFailed,
                 ),
               ),
             const SliverToBoxAdapter(

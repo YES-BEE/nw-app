@@ -1,0 +1,32 @@
+import '../../../core/data/json_fields.dart';
+
+class Lot {
+  const Lot({
+    required this.id,
+    this.number = '—',
+    this.quantity,
+    this.status = '',
+    this.currentLocation = '',
+    this.trolleyId,
+  });
+
+  final String id;
+  final String number;
+  final int? quantity;
+  final String status;
+  final String currentLocation;
+  final String? trolleyId;
+  bool get linked => trolleyId != null;
+  bool get canLink =>
+      !linked &&
+      const {'READY', 'AT_STATION', 'READY_FOR_DISPATCH'}.contains(status);
+
+  factory Lot.fromJson(Map<String, Object?> json) => Lot(
+    id: jsonId(json),
+    number: jsonString(json, 'lot_number') ?? '—',
+    quantity: jsonInt(json, 'quantity'),
+    status: jsonString(json, 'status') ?? '',
+    currentLocation: (jsonString(json, 'current_location_type') ?? '').trim(),
+    trolleyId: jsonString(json, 'trolley_id'),
+  );
+}

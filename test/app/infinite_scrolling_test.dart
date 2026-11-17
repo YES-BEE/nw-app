@@ -1,9 +1,14 @@
+import '../support/test_app.dart';
+import 'package:nw_pad/core/network/authenticated_api_client.dart';
+
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
 import 'package:nw_pad/features/lots/presentation/lots_page.dart';
+
 import '../support/auth_fakes.dart';
 import '../support/production_api_fake.dart';
 
@@ -26,7 +31,7 @@ class InfiniteApi extends ProductionApiFake {
   };
 
   @override
-  Future<Map<String, Object?>> lotRequest(
+  Future<Map<String, Object?>> request(
     String token,
     String path, {
     String method = 'GET',
@@ -77,12 +82,17 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final auth = AuthController(
-      api: InfiniteApi(),
-      store: MemorySessionStore(),
-    );
+    final api = InfiniteApi();
+    final auth = AuthController(api: api, store: MemorySessionStore());
     await auth.signIn('creator', 'secret');
-    await tester.pumpWidget(MaterialApp(home: ProductionWorkspace(auth: auth)));
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          client: AuthenticatedApiClient(transport: api, session: auth),
+          auth: auth,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byTooltip('Scroll to top'), findsNothing);
     await reachEnd(tester);
@@ -132,7 +142,12 @@ void main() {
       final auth = AuthController(api: api, store: MemorySessionStore());
       await auth.signIn('creator', 'secret');
       await tester.pumpWidget(
-        MaterialApp(home: ProductionWorkspace(auth: auth)),
+        TestApp(
+          home: ProductionWorkspace(
+            client: AuthenticatedApiClient(transport: api, session: auth),
+            auth: auth,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       expect(api.styleRequests, ['styles?page=0&size=10']);
@@ -168,7 +183,12 @@ void main() {
       final auth = AuthController(api: api, store: MemorySessionStore());
       await auth.signIn('creator', 'secret');
       await tester.pumpWidget(
-        MaterialApp(home: ProductionWorkspace(auth: auth)),
+        TestApp(
+          home: ProductionWorkspace(
+            client: AuthenticatedApiClient(transport: api, session: auth),
+            auth: auth,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('View lots').first);
@@ -192,9 +212,9 @@ void main() {
       expect(lots.hasMore, isFalse);
       expect(api.styleRequests.length, 1);
       expect(api.resourceRequests.where((path) => path.contains('/lots')), [
-        'styles/style-0/lots?page=0&size=10',
-        'styles/style-0/lots?page=1&size=10',
-        'styles/style-0/lots?page=1&size=10',
+        'styles/style-0/lots?page=0&size=10&trolleyLinked=false',
+        'styles/style-0/lots?page=1&size=10&trolleyLinked=false',
+        'styles/style-0/lots?page=1&size=10&trolleyLinked=false',
       ]);
       expect(find.text('Retry'), findsNothing);
       await tester.pumpWidget(const SizedBox());

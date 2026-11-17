@@ -52,7 +52,7 @@ class _LoginPageState extends State<LoginPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (auth.failure case final failure?) ...[
-                AuthFailureView(failure: failure),
+                ApiFailureView(failure: failure),
                 const SizedBox(height: 20),
               ],
               AuthField(

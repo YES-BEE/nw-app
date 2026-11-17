@@ -1,5 +1,9 @@
+import '../../l10n/generated/app_localizations.dart';
+
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../app_theme.dart';
 
 /// Triggers paging from scroll position; controllers own requests and errors.
@@ -10,13 +14,15 @@ class InfiniteScrollView extends StatefulWidget {
     required this.onLoadMore,
     this.active = true,
     this.showScrollToTop = false,
+    this.prefetchExtent = 240,
     super.key,
-  });
+  }) : assert(prefetchExtent >= 0);
   final List<Widget> slivers;
   final bool canLoadMore;
   final Future<void> Function() onLoadMore;
   final bool active;
   final bool showScrollToTop;
+  final double prefetchExtent;
 
   @override
   State<InfiniteScrollView> createState() => _InfiniteScrollViewState();
@@ -62,7 +68,10 @@ class _InfiniteScrollViewState extends State<InfiniteScrollView> {
       return;
     }
     final position = _scroll.position;
-    if (!position.hasContentDimensions || position.extentAfter > 240) return;
+    if (!position.hasContentDimensions ||
+        position.extentAfter > widget.prefetchExtent) {
+      return;
+    }
     _requestInFlight = true;
     try {
       await widget.onLoadMore();
@@ -107,7 +116,7 @@ class _InfiniteScrollViewState extends State<InfiniteScrollView> {
             bottom: 16,
             child: FloatingActionButton(
               heroTag: null,
-              tooltip: 'Scroll to top',
+              tooltip: AppLocalizations.of(context).scrollToTop,
               backgroundColor: AppColors.secondaryActionBackground,
               foregroundColor: AppColors.paper,
               shape: const RoundedRectangleBorder(

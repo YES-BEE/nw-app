@@ -1,5 +1,10 @@
+import '../../../core/domain/listing_failure.dart';
+import '../domain/lot.dart';
+
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../data/lots_repository.dart';
 
 enum LotsLoading { initial, refresh, search, more }
@@ -17,20 +22,69 @@ class LotsController extends ChangeNotifier {
   final String styleNumber;
   final int pageSize;
   bool get initialLoading => loading == LotsLoading.initial;
-  List<Map<String, Object?>> _lots = [];
-  List<Map<String, Object?>> get lots => List.unmodifiable(_lots);
+  List<Lot> _lots = [];
+  // Keep fetched rows for server paging; linked rows do not appear in this view.
+  List<Lot> get lots => List.unmodifiable(_lots.where((lot) => !lot.linked));
   LotsLoading? loading = LotsLoading.initial;
   bool get busy => loading != null;
   bool hasMore = false;
   String search = '';
-  String? error;
-  String? loadMoreError;
+  ListingFailure? error;
+  ListingFailure? loadMoreError;
   int _nextPage = 0;
   int _version = 0;
   bool _disposed = false;
   Timer? _debounce;
 
   bool _current(int version) => !_disposed && version == _version;
+
+  Future<void> updateLinkedLot(Lot lot) async {
+    if (_disposed) return;
+    final index = _lots.indexWhere((item) => item.id == lot.id);
+    if (index < 0) return;
+    _lots[index] = lot;
+    notifyListeners();
+    if (!hasMore) return;
+    // Filtered page offsets shift after a successful assignment. Rebuild the
+    // loaded range so the next page does not skip a Lot, preserving the search.
+    final loadedPages = _nextPage;
+    final version = ++_version;
+    loading = LotsLoading.refresh;
+    notifyListeners();
+    try {
+      final refreshed = <Lot>[];
+      var total = 0;
+      var page = 0;
+      var hasItems = false;
+      do {
+        final batch = await _repository.fetchPage(
+          styleId: styleId,
+          page: page,
+          size: pageSize,
+          search: search,
+        );
+        if (!_current(version)) return;
+        refreshed.addAll(batch.items);
+        total = batch.total;
+        hasItems = batch.items.isNotEmpty;
+        page++;
+        if (batch.items.isEmpty) break;
+      } while (page < loadedPages && refreshed.length < total);
+      _lots = refreshed;
+      _nextPage = page;
+      hasMore = hasItems && refreshed.length < total;
+    } on Exception {
+      if (_current(version)) {
+        // Block paging until a refresh repairs the shifted server offsets.
+        error = ListingFailure.load;
+      }
+    } finally {
+      if (_current(version)) {
+        loading = null;
+        notifyListeners();
+      }
+    }
+  }
 
   Future<void> refresh({bool searching = false}) async {
     if (_disposed) return;
@@ -52,12 +106,12 @@ class LotsController extends ChangeNotifier {
         search: search,
       );
       if (!_current(version)) return;
-      _lots = batch.items;
+      _lots = List.of(batch.items);
       _nextPage = 1;
       hasMore = batch.items.isNotEmpty && _lots.length < batch.total;
     } on Exception {
       if (!_current(version)) return;
-      error = 'Unable to load lots. Please retry.';
+      error = ListingFailure.load;
     } finally {
       if (_current(version)) {
         loading = null;
@@ -85,7 +139,7 @@ class LotsController extends ChangeNotifier {
       hasMore = batch.items.isNotEmpty && _lots.length < batch.total;
     } on Exception {
       if (!_current(version)) return;
-      loadMoreError = 'Unable to load more lots. Please retry.';
+      loadMoreError = ListingFailure.loadMore;
     } finally {
       if (_current(version)) {
         loading = null;

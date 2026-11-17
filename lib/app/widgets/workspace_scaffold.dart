@@ -1,4 +1,7 @@
+import '../../l10n/generated/app_localizations.dart';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../app_theme.dart';
 
 class WorkspaceScaffold extends StatelessWidget {
@@ -22,7 +25,7 @@ class WorkspaceScaffold extends StatelessWidget {
         leading: onBack == null
             ? null
             : IconButton(
-                tooltip: 'Back to styles',
+                tooltip: AppLocalizations.of(context).backToStyles,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: onBack,
               ),
@@ -48,7 +51,7 @@ class WorkspaceScaffold extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            tooltip: 'Log out',
+            tooltip: AppLocalizations.of(context).logOutAction,
             icon: const Icon(Icons.logout),
             onPressed: onLogout,
           ),
