@@ -23,8 +23,10 @@ class LotsController extends ChangeNotifier {
   final int pageSize;
   bool get initialLoading => loading == LotsLoading.initial;
   List<Lot> _lots = [];
-  // Keep fetched rows for server paging; linked rows do not appear in this view.
-  List<Lot> get lots => List.unmodifiable(_lots.where((lot) => !lot.linked));
+  bool _trolleyLinked = false;
+  bool get trolleyLinked => _trolleyLinked;
+  List<Lot> get lots =>
+      List.unmodifiable(_lots.where((lot) => lot.linked == _trolleyLinked));
   LotsLoading? loading = LotsLoading.initial;
   bool get busy => loading != null;
   bool hasMore = false;
@@ -37,6 +39,14 @@ class LotsController extends ChangeNotifier {
   Timer? _debounce;
 
   bool _current(int version) => !_disposed && version == _version;
+
+  Future<void> setTrolleyLinked(bool value) async {
+    if (_disposed || value == _trolleyLinked) return;
+    _trolleyLinked = value;
+    _lots = [];
+    hasMore = false;
+    await refresh();
+  }
 
   Future<void> updateLinkedLot(Lot lot) async {
     if (_disposed) return;
@@ -62,6 +72,7 @@ class LotsController extends ChangeNotifier {
           page: page,
           size: pageSize,
           search: search,
+          trolleyLinked: _trolleyLinked,
         );
         if (!_current(version)) return;
         refreshed.addAll(batch.items);
@@ -104,6 +115,7 @@ class LotsController extends ChangeNotifier {
         page: 0,
         size: pageSize,
         search: search,
+        trolleyLinked: _trolleyLinked,
       );
       if (!_current(version)) return;
       _lots = List.of(batch.items);
@@ -132,6 +144,7 @@ class LotsController extends ChangeNotifier {
         page: _nextPage,
         size: pageSize,
         search: search,
+        trolleyLinked: _trolleyLinked,
       );
       if (!_current(version)) return;
       _lots.addAll(batch.items);

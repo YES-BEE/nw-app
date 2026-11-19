@@ -313,6 +313,16 @@
   "@loadingLots": {
     "description": "loadingLots interface text."
   },
+  "linkedLotsFilter": "Linked",
+  "@linkedLotsFilter": {"description": "Filter chip for lots linked to a trolley."},
+  "unlinkedLotsFilter": "Unlinked",
+  "@unlinkedLotsFilter": {"description": "Filter chip for lots not linked to a trolley."},
+  "linkedLotsDescription": "Lots linked to a trolley",
+  "@linkedLotsDescription": {"description": "Description of the linked lots view."},
+  "noLinkedLots": "No linked lots available for this style.",
+  "@noLinkedLots": {"description": "Empty state for the linked lots view."},
+  "noLinkedLotsMatch": "No linked lots match your search.",
+  "@noLinkedLotsMatch": {"description": "Empty search state for the linked lots view."},
   "unlinkedLotsDescription": "Lots not linked to a trolley",
   "@unlinkedLotsDescription": {
     "description": "unlinkedLotsDescription interface text."
@@ -392,6 +402,10 @@
   "trolleyLinkFailed": "Unable to link the trolley. Refresh the lot before retrying.",
   "@trolleyLinkFailed": {
     "description": "trolleyLinkFailed interface text."
+  },
+  "trolleyAlreadyLinkedLabel": "Linked",
+  "@trolleyAlreadyLinkedLabel": {
+    "description": "Disabled button label for a lot that already has a trolley."
   },
   "linkTrolley": "Link trolley",
   "@linkTrolley": {

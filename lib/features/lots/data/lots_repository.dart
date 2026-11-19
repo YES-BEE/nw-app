@@ -12,9 +12,10 @@ class LotsRepository {
     required int page,
     required int size,
     String search = '',
+    bool trolleyLinked = false,
   }) async {
     final response = await _read(
-      'styles/${Uri.encodeComponent(styleId)}/lots?page=$page&size=$size&trolleyLinked=false'
+      'styles/${Uri.encodeComponent(styleId)}/lots?page=$page&size=$size&trolleyLinked=$trolleyLinked'
       '${search.isEmpty ? '' : '&search=${Uri.encodeQueryComponent(search)}'}',
     );
     return Page.fromJson(response, Lot.fromJson);

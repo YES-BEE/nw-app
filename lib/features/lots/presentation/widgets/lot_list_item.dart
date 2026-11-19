@@ -74,8 +74,12 @@ class LotListItem extends StatelessWidget {
             FilledButton.icon(
               style: AppTheme.navyButtonStyle,
               onPressed: lot.canLink ? onLink : null,
-              icon: const Icon(Icons.add_link),
-              label: Text(AppLocalizations.of(context).linkTrolley),
+              icon: Icon(lot.linked ? Icons.link : Icons.add_link),
+              label: Text(
+                lot.linked
+                    ? AppLocalizations.of(context).trolleyAlreadyLinkedLabel
+                    : AppLocalizations.of(context).linkTrolley,
+              ),
             ),
           ],
         ),

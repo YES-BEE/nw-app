@@ -7,6 +7,45 @@ import 'package:nw_pad/features/lots/data/lots_repository.dart';
 import 'package:nw_pad/features/lots/presentation/lots_controller.dart';
 
 void main() {
+  test('switching link filters resets pagination and preserves search', () async {
+    final requests = <Map<String, String>>[];
+    final controller = LotsController(
+      repository: LotsRepository((path) async {
+        final query = Uri.parse(path).queryParameters;
+        requests.add(query);
+        final linked = query['trolleyLinked'] == 'true';
+        return {
+          'items': [
+            {
+              'id': '${linked ? 'linked' : 'unlinked'}-${query['page']}',
+              if (linked) 'trolley_id': 'trolley-1',
+            },
+          ],
+          'totalElements': 2,
+        };
+      }),
+      styleId: 'style-1',
+      styleNumber: 'STYLE-01',
+      pageSize: 1,
+    )..search = 'denim';
+    addTearDown(controller.dispose);
+
+    await controller.refresh();
+    await controller.setTrolleyLinked(true);
+    await controller.loadMore();
+    expect(controller.lots.map((lot) => lot.id), ['linked-0', 'linked-1']);
+    await controller.setTrolleyLinked(false);
+    expect(controller.lots.map((lot) => lot.id), ['unlinked-0']);
+    expect(requests.map((query) => query['page']), ['0', '0', '1', '0']);
+    expect(requests.map((query) => query['trolleyLinked']), [
+      'false',
+      'true',
+      'true',
+      'false',
+    ]);
+    expect(requests.map((query) => query['search']), everyElement('denim'));
+  });
+
   test(
     'linking repairs filtered page offsets without losing the loaded range',
     () async {

@@ -44,6 +44,21 @@ class _LotsPageState extends State<LotsPage> {
     builder: (context, _) {
       final state = widget.controller;
       final lots = state.lots;
+      final labels = AppLocalizations.of(context);
+      ChoiceChip linkFilterChip(String label, bool trolleyLinked) => ChoiceChip(
+        label: Text(label),
+        selected: state.trolleyLinked == trolleyLinked,
+        onSelected: (_) => state.setTrolleyLinked(trolleyLinked),
+        visualDensity: VisualDensity.compact,
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        backgroundColor: AppColors.secondaryActionBackground,
+        selectedColor: AppColors.styleCardBorder,
+        labelStyle: const TextStyle(color: AppColors.paper),
+        checkmarkColor: AppColors.paper,
+        side: const BorderSide(color: AppColors.styleCardBorder),
+      );
+
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
         onBack: widget.onBack,
@@ -64,14 +79,14 @@ class _LotsPageState extends State<LotsPage> {
                     title: AppLocalizations.of(
                       context,
                     ).lotsTitle(state.styleNumber),
-                    description: AppLocalizations.of(
-                      context,
-                    ).unlinkedLotsDescription,
+                    description: state.trolleyLinked
+                        ? labels.linkedLotsDescription
+                        : labels.unlinkedLotsDescription,
                     onRefresh: state.busy ? null : state.refresh,
                     refreshing: state.loading == LotsLoading.refresh,
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                     child: Row(
                       children: [
                         Expanded(
@@ -110,6 +125,19 @@ class _LotsPageState extends State<LotsPage> {
                       ],
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          linkFilterChip(labels.unlinkedLotsFilter, false),
+                          linkFilterChip(labels.linkedLotsFilter, true),
+                        ],
+                      ),
+                    ),
+                  ),
                   if (state.error != null)
                     ListingMessage(
                       AppLocalizations.of(context).loadLotsFailed,
@@ -120,9 +148,13 @@ class _LotsPageState extends State<LotsPage> {
                       state.error == null &&
                       lots.isEmpty)
                     ListingMessage(
-                      state.search.isEmpty
-                          ? AppLocalizations.of(context).noUnlinkedLots
-                          : AppLocalizations.of(context).noUnlinkedLotsMatch,
+                      state.trolleyLinked
+                          ? (state.search.isEmpty
+                                ? labels.noLinkedLots
+                                : labels.noLinkedLotsMatch)
+                          : (state.search.isEmpty
+                                ? labels.noUnlinkedLots
+                                : labels.noUnlinkedLotsMatch),
                     ),
                 ],
               ),
