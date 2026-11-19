@@ -403,6 +403,14 @@
   "@trolleyLinkFailed": {
     "description": "trolleyLinkFailed interface text."
   },
+  "delinkTrolley": "Delink",
+  "@delinkTrolley": {"description": "Button to remove a trolley from a lot."},
+  "trolleyDelinkSucceeded": "Trolley delinked.",
+  "@trolleyDelinkSucceeded": {"description": "Confirms trolley removal."},
+  "trolleyDelinkFailed": "Unable to confirm delinking. Refresh the lot before retrying.",
+  "@trolleyDelinkFailed": {"description": "Trolley removal error."},
+  "trolleyDelinkNotAllowed": "This lot is no longer eligible for delinking.",
+  "@trolleyDelinkNotAllowed": {"description": "The lot status no longer permits delinking."},
   "trolleyAlreadyLinkedLabel": "Linked",
   "@trolleyAlreadyLinkedLabel": {
     "description": "Disabled button label for a lot that already has a trolley."

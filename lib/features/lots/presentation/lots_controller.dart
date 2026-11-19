@@ -40,12 +40,10 @@ class LotsController extends ChangeNotifier {
 
   bool _current(int version) => !_disposed && version == _version;
 
-  Future<void> setTrolleyLinked(bool value) async {
+  void setTrolleyLinked(bool value) {
     if (_disposed || value == _trolleyLinked) return;
     _trolleyLinked = value;
-    _lots = [];
-    hasMore = false;
-    await refresh();
+    notifyListeners();
   }
 
   Future<void> updateLinkedLot(Lot lot) async {
@@ -54,47 +52,6 @@ class LotsController extends ChangeNotifier {
     if (index < 0) return;
     _lots[index] = lot;
     notifyListeners();
-    if (!hasMore) return;
-    // Filtered page offsets shift after a successful assignment. Rebuild the
-    // loaded range so the next page does not skip a Lot, preserving the search.
-    final loadedPages = _nextPage;
-    final version = ++_version;
-    loading = LotsLoading.refresh;
-    notifyListeners();
-    try {
-      final refreshed = <Lot>[];
-      var total = 0;
-      var page = 0;
-      var hasItems = false;
-      do {
-        final batch = await _repository.fetchPage(
-          styleId: styleId,
-          page: page,
-          size: pageSize,
-          search: search,
-          trolleyLinked: _trolleyLinked,
-        );
-        if (!_current(version)) return;
-        refreshed.addAll(batch.items);
-        total = batch.total;
-        hasItems = batch.items.isNotEmpty;
-        page++;
-        if (batch.items.isEmpty) break;
-      } while (page < loadedPages && refreshed.length < total);
-      _lots = refreshed;
-      _nextPage = page;
-      hasMore = hasItems && refreshed.length < total;
-    } on Exception {
-      if (_current(version)) {
-        // Block paging until a refresh repairs the shifted server offsets.
-        error = ListingFailure.load;
-      }
-    } finally {
-      if (_current(version)) {
-        loading = null;
-        notifyListeners();
-      }
-    }
   }
 
   Future<void> refresh({bool searching = false}) async {
@@ -115,7 +72,6 @@ class LotsController extends ChangeNotifier {
         page: 0,
         size: pageSize,
         search: search,
-        trolleyLinked: _trolleyLinked,
       );
       if (!_current(version)) return;
       _lots = List.of(batch.items);
@@ -144,7 +100,6 @@ class LotsController extends ChangeNotifier {
         page: _nextPage,
         size: pageSize,
         search: search,
-        trolleyLinked: _trolleyLinked,
       );
       if (!_current(version)) return;
       _lots.addAll(batch.items);

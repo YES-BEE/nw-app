@@ -7,16 +7,18 @@ import '../../../../app/app_theme.dart';
 import '../../../../app/formatters/status_label.dart';
 
 class LotListItem extends StatelessWidget {
-  const LotListItem({required this.lot, this.onLink, super.key});
+  const LotListItem({required this.lot, this.onLink, this.onDelink, super.key});
 
   final Lot lot;
   final VoidCallback? onLink;
+  final VoidCallback? onDelink;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final number = lot.number;
     final location = lot.currentLocation;
+    const linkedColor = AppColors.plannedLotsIcon;
     return Card(
       color: AppColors.paper,
       surfaceTintColor: Colors.transparent,
@@ -45,6 +47,46 @@ class LotListItem extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (lot.linked) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Color.alphaBlend(
+                        linkedColor.withValues(alpha: 0.16),
+                        AppColors.paper,
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 5,
+                          height: 5,
+                          decoration: const BoxDecoration(
+                            color: linkedColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          AppLocalizations.of(
+                            context,
+                          ).trolleyAlreadyLinkedLabel,
+                          style: text.labelSmall?.copyWith(
+                            color: linkedColor,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
@@ -70,17 +112,21 @@ class LotListItem extends StatelessWidget {
               ),
               style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              style: AppTheme.navyButtonStyle,
-              onPressed: lot.canLink ? onLink : null,
-              icon: Icon(lot.linked ? Icons.link : Icons.add_link),
-              label: Text(
-                lot.linked
-                    ? AppLocalizations.of(context).trolleyAlreadyLinkedLabel
-                    : AppLocalizations.of(context).linkTrolley,
+            if (!lot.linked || lot.canDelink) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                style: AppTheme.navyButtonStyle,
+                onPressed: lot.linked
+                    ? onDelink
+                    : (lot.canLink ? onLink : null),
+                icon: Icon(lot.linked ? Icons.link_off : Icons.add_link),
+                label: Text(
+                  lot.linked
+                      ? AppLocalizations.of(context).delinkTrolley
+                      : AppLocalizations.of(context).linkTrolley,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

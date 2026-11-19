@@ -17,9 +17,10 @@ class Lot {
   final String currentLocation;
   final String? trolleyId;
   bool get linked => trolleyId != null;
-  bool get canLink =>
-      !linked &&
+  bool get _canChangeTrolley =>
       const {'READY', 'AT_STATION', 'READY_FOR_DISPATCH'}.contains(status);
+  bool get canLink => !linked && _canChangeTrolley;
+  bool get canDelink => linked && _canChangeTrolley;
 
   factory Lot.fromJson(Map<String, Object?> json) => Lot(
     id: jsonId(json),

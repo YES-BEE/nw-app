@@ -57,7 +57,7 @@ void main() {
     );
     expect(
       api.resourceRequests.last,
-      'styles/style-2/lots?page=0&size=10&trolleyLinked=false',
+      'styles/style-2/lots?page=0&size=10',
     );
     await tester.tap(find.byTooltip('Back to styles'));
     await tester.pumpAndSettle();
@@ -105,7 +105,7 @@ void main() {
     expect(find.byTooltip('Filter styles: FOUND-1'), findsOneWidget);
     expect(
       api.resourceRequests.last,
-      'styles/result-1/lots?page=0&size=10&trolleyLinked=false',
+      'styles/result-1/lots?page=0&size=10',
     );
     await tester.tap(find.byTooltip('Back to styles'));
     await tester.pumpAndSettle();

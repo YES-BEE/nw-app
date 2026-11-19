@@ -7,53 +7,72 @@ import 'package:nw_pad/features/lots/data/lots_repository.dart';
 import 'package:nw_pad/features/lots/presentation/lots_controller.dart';
 
 void main() {
-  test('switching link filters resets pagination and preserves search', () async {
-    final requests = <Map<String, String>>[];
-    final controller = LotsController(
-      repository: LotsRepository((path) async {
-        final query = Uri.parse(path).queryParameters;
-        requests.add(query);
-        final linked = query['trolleyLinked'] == 'true';
-        return {
-          'items': [
-            {
-              'id': '${linked ? 'linked' : 'unlinked'}-${query['page']}',
-              if (linked) 'trolley_id': 'trolley-1',
-            },
-          ],
-          'totalElements': 2,
-        };
-      }),
-      styleId: 'style-1',
-      styleNumber: 'STYLE-01',
-      pageSize: 1,
-    )..search = 'denim';
-    addTearDown(controller.dispose);
-
-    await controller.refresh();
-    await controller.setTrolleyLinked(true);
-    await controller.loadMore();
-    expect(controller.lots.map((lot) => lot.id), ['linked-0', 'linked-1']);
-    await controller.setTrolleyLinked(false);
-    expect(controller.lots.map((lot) => lot.id), ['unlinked-0']);
-    expect(requests.map((query) => query['page']), ['0', '0', '1', '0']);
-    expect(requests.map((query) => query['trolleyLinked']), [
-      'false',
-      'true',
-      'true',
-      'false',
-    ]);
-    expect(requests.map((query) => query['search']), everyElement('denim'));
+  test('only linked lots in editable statuses can be delinked', () {
+    for (final status in ['READY', 'AT_STATION', 'READY_FOR_DISPATCH']) {
+      expect(
+        Lot(id: 'lot', status: status, trolleyId: 'trolley').canDelink,
+        isTrue,
+      );
+      expect(Lot(id: 'lot', status: status).canDelink, isFalse);
+    }
+    for (final status in [
+      'DISPATCHED',
+      'IN_PROCESS',
+      'IN_STORAGE',
+      'COMPLETED',
+    ]) {
+      expect(
+        Lot(id: 'lot', status: status, trolleyId: 'trolley').canDelink,
+        isFalse,
+      );
+    }
   });
 
   test(
-    'linking repairs filtered page offsets without losing the loaded range',
+    'switching link filters reuses loaded pages and preserves search',
+    () async {
+      final requests = <Map<String, String>>[];
+      final controller = LotsController(
+        repository: LotsRepository((path) async {
+          final query = Uri.parse(path).queryParameters;
+          requests.add(query);
+          final linked = query['page'] == '1';
+          return {
+            'items': [
+              {
+                'id': '${linked ? 'linked' : 'unlinked'}-${query['page']}',
+                if (linked) 'trolley_id': 'trolley-1',
+              },
+            ],
+            'totalElements': 2,
+          };
+        }),
+        styleId: 'style-1',
+        styleNumber: 'STYLE-01',
+        pageSize: 1,
+      )..search = 'denim';
+      addTearDown(controller.dispose);
+
+      await controller.refresh();
+      controller.setTrolleyLinked(true);
+      expect(controller.lots, isEmpty);
+      await controller.loadMore();
+      expect(controller.lots.map((lot) => lot.id), ['linked-1']);
+      controller.setTrolleyLinked(false);
+      expect(controller.lots.map((lot) => lot.id), ['unlinked-0']);
+      expect(requests.map((query) => query['page']), ['0', '1']);
+      expect(requests, everyElement(isNot(contains('trolleyLinked'))));
+      expect(requests.map((query) => query['search']), everyElement('denim'));
+    },
+  );
+
+  test(
+    'linking updates visible rows without changing page offsets',
     () async {
       final remaining = List.generate(5, (i) => {'id': 'lot-$i'});
       final controller = LotsController(
         repository: LotsRepository((path) async {
           final query = Uri.parse(path).queryParameters;
-          expect(query['trolleyLinked'], 'false');
           expect(query['search'], 'denim');
           final page = int.parse(query['page']!);
           return {
@@ -67,11 +86,12 @@ void main() {
       )..search = 'denim';
       addTearDown(controller.dispose);
       await controller.refresh();
-      remaining.removeAt(0);
       await controller.updateLinkedLot(
         const Lot(id: 'lot-0', trolleyId: 'trolley'),
       );
-      expect(controller.lots.map((lot) => lot.id), ['lot-1', 'lot-2']);
+      expect(controller.lots.map((lot) => lot.id), ['lot-1']);
+      await controller.loadMore();
+      expect(controller.hasMore, isTrue);
       await controller.loadMore();
       expect(controller.lots.map((lot) => lot.id), [
         'lot-1',
@@ -183,9 +203,9 @@ void main() {
       expect(controller.hasMore, isFalse);
       expect(controller.loadMoreError, isNull);
       expect(paths, [
-        'styles/style-1/lots?page=0&size=7&trolleyLinked=false',
-        'styles/style-1/lots?page=1&size=7&trolleyLinked=false',
-        'styles/style-1/lots?page=1&size=7&trolleyLinked=false',
+        'styles/style-1/lots?page=0&size=7',
+        'styles/style-1/lots?page=1&size=7',
+        'styles/style-1/lots?page=1&size=7',
       ]);
     },
   );
@@ -198,7 +218,7 @@ void main() {
         calls++;
         expect(
           path,
-          'styles/owner-style/lots?page=0&size=10&trolleyLinked=false',
+          'styles/owner-style/lots?page=0&size=10',
         );
         return firstPage.future;
       }),

@@ -17,6 +17,7 @@ class LotsPage extends StatefulWidget {
     required this.onLogout,
     required this.onChangeStyle,
     this.onLinkTrolley,
+    this.onDelinkTrolley,
     super.key,
   });
   final LotsController controller;
@@ -24,6 +25,7 @@ class LotsPage extends StatefulWidget {
   final VoidCallback onLogout;
   final VoidCallback onChangeStyle;
   final ValueChanged<Lot>? onLinkTrolley;
+  final ValueChanged<Lot>? onDelinkTrolley;
 
   @override
   State<LotsPage> createState() => _LotsPageState();
@@ -174,6 +176,9 @@ class _LotsPageState extends State<LotsPage> {
                   onLink: widget.onLinkTrolley == null
                       ? null
                       : () => widget.onLinkTrolley!(lots[index]),
+                  onDelink: widget.onDelinkTrolley == null
+                      ? null
+                      : () => widget.onDelinkTrolley!(lots[index]),
                 ),
               ),
             ),

@@ -104,7 +104,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
       };
     }
     if (RegExp(
-      r'^styles/(style-2|result-[01])/lots\?page=0&size=10&trolleyLinked=false$',
+      r'^styles/(style-2|result-[01])/lots\?page=0&size=10$',
     ).hasMatch(path)) {
       return {
         'items': [
@@ -118,7 +118,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
         'totalElements': 1,
       };
     }
-    if (path == 'styles/style-1/lots?page=1&size=10&trolleyLinked=false' &&
+    if (path == 'styles/style-1/lots?page=1&size=10' &&
         paginateLots) {
       return {
         'items': [
@@ -133,7 +133,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
         'totalElements': 2,
       };
     }
-    expect(path, 'styles/style-1/lots?page=0&size=10&trolleyLinked=false');
+    expect(path, 'styles/style-1/lots?page=0&size=10');
     return {
       'items': [
         {

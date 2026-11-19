@@ -1,6 +1,7 @@
 import '../l10n/generated/app_localizations.dart';
 import '../features/nfc/presentation/nfc_sheet_route.dart';
 import '../core/network/authenticated_api_client.dart';
+import '../core/network/api_failure.dart';
 import '../features/styles/domain/production_style.dart';
 import '../features/lots/domain/lot.dart';
 
@@ -46,6 +47,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
   ModalBottomSheetRoute<ProductionStyle>? _stylePickerRoute;
   StylesController? _stylePickerController;
   ModalBottomSheetRoute<Lot>? _trolleyLinkRoute;
+  bool _delinkingTrolley = false;
 
   @override
   void initState() {
@@ -132,38 +134,75 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
       await route.completed;
       if (mounted && identical(_lots, owner) && updated != null) {
         unawaited(owner.updateLinkedLot(updated));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFF10663F),
-            shape: const RoundedRectangleBorder(borderRadius: AppTheme.radius),
-            content: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.check_circle,
-                  color: AppColors.paper,
-                  size: 24,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    AppLocalizations.of(context).trolleyLinkSucceeded,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.paper,
-                      fontWeight: FontWeight.w600,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
+        _showTrolleySuccess(AppLocalizations.of(context).trolleyLinkSucceeded);
       }
     } finally {
       _trolleyLinkRoute = null;
     }
+  }
+
+  Future<void> _delinkTrolley(Lot lot) async {
+    final owner = _lots;
+    if (owner == null || !lot.canDelink || _delinkingTrolley) return;
+    final labels = AppLocalizations.of(context);
+    setState(() => _delinkingTrolley = true);
+    var message = labels.trolleyDelinkSucceeded;
+    try {
+      final response = await widget.client.request(
+        'lots/${Uri.encodeComponent(lot.id)}/trolley',
+        method: 'DELETE',
+      );
+      final updated = Lot.fromJson(response);
+      if (updated.id != lot.id || updated.linked) {
+        message = labels.trolleyDelinkFailed;
+      }
+      if (mounted && identical(_lots, owner)) await owner.refresh();
+    } on ApiFailure catch (error) {
+      if (error.code == 'TROLLEY_MAPPING_NOT_ALLOWED') {
+        message = labels.trolleyDelinkNotAllowed;
+        if (mounted && identical(_lots, owner)) await owner.refresh();
+      } else {
+        message = labels.trolleyDelinkFailed;
+      }
+    } on Exception {
+      message = labels.trolleyDelinkFailed;
+    } finally {
+      if (mounted) setState(() => _delinkingTrolley = false);
+    }
+    if (mounted && identical(_lots, owner)) {
+      if (message == labels.trolleyDelinkSucceeded) {
+        _showTrolleySuccess(message);
+      } else {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
+  }
+
+  void _showTrolleySuccess(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.secondaryActionBackground,
+        shape: const RoundedRectangleBorder(borderRadius: AppTheme.cardRadius),
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle, color: AppColors.paper),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.paper,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _logout() => unawaited(widget.auth.logout());
@@ -216,6 +255,9 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
             onLinkTrolley: widget.nfcService == null
                 ? null
                 : (lot) => unawaited(_linkTrolley(lot)),
+            onDelinkTrolley: _delinkingTrolley
+                ? null
+                : (lot) => unawaited(_delinkTrolley(lot)),
           ),
       ],
     ),
