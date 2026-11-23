@@ -12,11 +12,19 @@ val releaseKeys = Properties().apply {
         releaseKeyFile.inputStream().use { load(it) }
     }
 }
+val ciKeystore = providers.environmentVariable("NW_PAD_ANDROID_KEYSTORE").orNull
+val hasReleaseSigning = releaseKeyFile.isFile || ciKeystore != null
 
-fun signingProperty(name: String): String =
-    requireNotNull(releaseKeys.getProperty(name)?.takeIf { it.isNotBlank() }) {
-        "Missing '$name' in android/key.properties. Configure Android release signing."
+fun signingProperty(name: String, environmentVariable: String): String {
+    val value = if (ciKeystore == null) {
+        releaseKeys.getProperty(name)
+    } else {
+        providers.environmentVariable(environmentVariable).orNull
     }
+    return requireNotNull(value?.takeIf { it.isNotBlank() }) {
+        "Missing Android release signing setting '$name'."
+    }
+}
 
 android {
     namespace = "com.nw.nwpad"
@@ -43,19 +51,19 @@ android {
     }
 
     signingConfigs {
-        if (releaseKeyFile.isFile) {
+        if (hasReleaseSigning) {
             create("release") {
-                storeFile = rootProject.file(signingProperty("storeFile"))
-                storePassword = signingProperty("storePassword")
-                keyAlias = signingProperty("keyAlias")
-                keyPassword = signingProperty("keyPassword")
+                storeFile = rootProject.file(signingProperty("storeFile", "NW_PAD_ANDROID_KEYSTORE"))
+                storePassword = signingProperty("storePassword", "NW_PAD_ANDROID_STORE_PASSWORD")
+                keyAlias = signingProperty("keyAlias", "NW_PAD_ANDROID_KEY_ALIAS")
+                keyPassword = signingProperty("keyPassword", "NW_PAD_ANDROID_KEY_PASSWORD")
             }
         }
     }
 
     buildTypes {
         getByName("release") {
-            if (releaseKeyFile.isFile) {
+            if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
@@ -66,9 +74,9 @@ android {
 // Release builds must never silently produce an unsigned APK.
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     doFirst {
-        check(releaseKeyFile.isFile) {
-            "Release signing is required. Create android/key.properties using " +
-                "android/key.properties.example and your signing keystore."
+        check(hasReleaseSigning) {
+            "Release signing is required. Configure android/key.properties " +
+                "or provide the Android signing environment variables."
         }
     }
 }
