@@ -14,7 +14,7 @@ class StyleOverviewCard extends StatelessWidget {
     required this.hasReleaseDate,
     required this.description,
     required this.lotCount,
-    required this.quantityPerLot,
+    required this.totalQuantity,
     required this.status,
     required this.statusColor,
     this.onTap,
@@ -26,7 +26,7 @@ class StyleOverviewCard extends StatelessWidget {
   final bool hasReleaseDate;
   final String description;
   final String lotCount;
-  final String quantityPerLot;
+  final String totalQuantity;
   final String status;
   final Color statusColor;
   final VoidCallback? onTap;
@@ -273,8 +273,8 @@ class StyleOverviewCard extends StatelessWidget {
                     Expanded(
                       child: metric(
                         Icons.inventory_2_outlined,
-                        quantityPerLot,
-                        AppLocalizations.of(context).quantityPerLot,
+                        totalQuantity,
+                        AppLocalizations.of(context).totalQuantity,
                         AppColors.quantityIcon,
                       ),
                     ),

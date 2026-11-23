@@ -457,9 +457,9 @@
   "@plannedLots": {
     "description": "plannedLots interface text."
   },
-  "quantityPerLot": "Qty per lot",
-  "@quantityPerLot": {
-    "description": "quantityPerLot interface text."
+  "totalQuantity": "Total quantity",
+  "@totalQuantity": {
+    "description": "Total style quantity returned by the backend."
   },
   "notReleased": "Not released",
   "@notReleased": {

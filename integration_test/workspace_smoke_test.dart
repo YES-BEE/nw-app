@@ -57,6 +57,7 @@ class SmokeApi extends FakeAuthApi implements ResourceApi {
           {
             'id': 'style-1',
             'style_number': 'STYLE-01',
+            'total_quantity': 100,
             'status': 'RELEASED',
             'lot_count': 1,
             'lot_quantity': 100,

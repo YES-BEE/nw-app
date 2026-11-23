@@ -5,6 +5,34 @@ import 'package:nw_pad/features/nfc/domain/nfc_tag.dart';
 import 'package:nw_pad/features/styles/domain/production_style.dart';
 
 void main() {
+  test(
+    'style quantity uses the backend total without deriving it from lots',
+    () {
+      final style = ProductionStyle.fromJson({
+        'id': 'style',
+        'lot_count': 20,
+        'lot_quantity': 100,
+        'total_quantity': 1775,
+      });
+      expect(style.totalQuantity, 1775);
+      expect(
+        ProductionStyle.fromJson({
+          'id': 'style',
+          'total_quantity': 0,
+        }).totalQuantity,
+        0,
+      );
+      expect(
+        ProductionStyle.fromJson({
+          'id': 'style',
+          'lot_count': 20,
+          'lot_quantity': 100,
+        }).totalQuantity,
+        isNull,
+      );
+    },
+  );
+
   test('malformed API data produces a catchable parsing error', () {
     expect(() => Lot.fromJson({'id': null}), throwsFormatException);
     expect(

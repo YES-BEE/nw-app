@@ -9,7 +9,7 @@ class ProductionStyle {
     this.releasedAt,
     this.hasReleaseDate = false,
     this.lotCount,
-    this.quantityPerLot,
+    this.totalQuantity,
   });
 
   final String id;
@@ -19,7 +19,18 @@ class ProductionStyle {
   final DateTime? releasedAt;
   final bool hasReleaseDate;
   final int? lotCount;
-  final int? quantityPerLot;
+  final int? totalQuantity;
+
+  ProductionStyle withTotalQuantity(int? value) => ProductionStyle(
+    id: id,
+    number: number,
+    description: description,
+    status: status,
+    releasedAt: releasedAt,
+    hasReleaseDate: hasReleaseDate,
+    lotCount: lotCount,
+    totalQuantity: value,
+  );
 
   factory ProductionStyle.fromJson(Map<String, Object?> json) =>
       ProductionStyle(
@@ -30,6 +41,6 @@ class ProductionStyle {
         releasedAt: DateTime.tryParse(jsonString(json, 'released_at') ?? ''),
         hasReleaseDate: json['released_at'] != null,
         lotCount: jsonInt(json, 'lot_count'),
-        quantityPerLot: jsonInt(json, 'lot_quantity'),
+        totalQuantity: jsonInt(json, 'total_quantity'),
       );
 }

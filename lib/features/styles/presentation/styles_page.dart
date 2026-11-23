@@ -105,7 +105,7 @@ class _StylesPageState extends State<StylesPage> {
                     hasReleaseDate: style.hasReleaseDate,
                     description: style.description,
                     lotCount: style.lotCount?.toString() ?? '—',
-                    quantityPerLot: style.quantityPerLot?.toString() ?? '—',
+                    totalQuantity: style.totalQuantity?.toString() ?? '—',
                     status: statusLabel(
                       style.status,
                       AppLocalizations.of(context),

@@ -53,7 +53,10 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
   void initState() {
     super.initState();
     _styles = StylesController(
-      repository: StylesRepository(widget.client.get),
+      repository: StylesRepository(
+        widget.client.get,
+        resolveMissingTotals: true,
+      ),
       pageSize: widget.settings.stylePageSize,
     );
     unawaited(_styles.refresh());

@@ -25,6 +25,7 @@ class InfiniteApi extends ProductionApiFake {
         'status': 'READY',
         'lot_count': 11,
         'lot_quantity': 100,
+        'total_quantity': 1100,
       };
     }),
     'totalElements': 21,

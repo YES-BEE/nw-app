@@ -33,6 +33,9 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
     expect(token, 'test-access');
     expect(method, 'GET');
     resourceRequests.add(path);
+    if (!path.contains('?') && path.startsWith('styles/')) {
+      return {'id': path.substring('styles/'.length), 'total_quantity': 0};
+    }
     if (path.startsWith('styles?page=')) styleRequests.add(path);
     if (pendingResponses[path] case final pending?) return pending.future;
     final query = Uri.parse(path).queryParameters['search'];
@@ -74,6 +77,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'status': 'IN_PRODUCTION',
             'lot_count': 20,
             'lot_quantity': 100,
+            'total_quantity': 1775,
           },
           if (variedCards)
             {
@@ -118,8 +122,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
         'totalElements': 1,
       };
     }
-    if (path == 'styles/style-1/lots?page=1&size=10' &&
-        paginateLots) {
+    if (path == 'styles/style-1/lots?page=1&size=10' && paginateLots) {
       return {
         'items': [
           {

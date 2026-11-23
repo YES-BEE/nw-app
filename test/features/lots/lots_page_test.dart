@@ -13,47 +13,48 @@ import '../../support/auth_fakes.dart';
 import '../../support/production_api_fake.dart';
 
 void main() {
-  testWidgets('paging continues when the first page contains only linked lots', (
-    tester,
-  ) async {
-    final api = ProductionApiFake()..paginateLots = true;
-    api.pendingResponses['styles/style-1/lots?page=0&size=10'] =
-        Completer<Map<String, Object?>>()..complete({
-          'items': [
-            {
-              'id': 'linked',
-              'lot_number': 'LINKED-LOT',
-              'trolley_id': 'trolley',
-            },
-          ],
-          'totalElements': 2,
-        });
-    final auth = AuthController(api: api, store: MemorySessionStore());
-    await auth.signIn('creator', 'secret');
-    await tester.pumpWidget(
-      TestApp(
-        home: ProductionWorkspace(
-          client: AuthenticatedApiClient(transport: api, session: auth),
-          auth: auth,
+  testWidgets(
+    'paging continues when the first page contains only linked lots',
+    (tester) async {
+      final api = ProductionApiFake()..paginateLots = true;
+      api.pendingResponses['styles/style-1/lots?page=0&size=10'] =
+          Completer<Map<String, Object?>>()..complete({
+            'items': [
+              {
+                'id': 'linked',
+                'lot_number': 'LINKED-LOT',
+                'trolley_id': 'trolley',
+              },
+            ],
+            'totalElements': 2,
+          });
+      final auth = AuthController(api: api, store: MemorySessionStore());
+      await auth.signIn('creator', 'secret');
+      await tester.pumpWidget(
+        TestApp(
+          home: ProductionWorkspace(
+            client: AuthenticatedApiClient(transport: api, session: auth),
+            auth: auth,
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('View lots'));
-    await tester.pumpAndSettle();
-    expect(find.text('LINKED-LOT'), findsNothing);
-    expect(find.text('LOT-02'), findsOneWidget);
-    expect(
-      find.text('No unlinked lots available for this style.'),
-      findsNothing,
-    );
-    expect(api.resourceRequests.where((path) => path.contains('/lots')), [
-      'styles/style-1/lots?page=0&size=10',
-      'styles/style-1/lots?page=1&size=10',
-    ]);
-    await tester.pumpWidget(const SizedBox());
-    auth.dispose();
-  });
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View lots'));
+      await tester.pumpAndSettle();
+      expect(find.text('LINKED-LOT'), findsNothing);
+      expect(find.text('LOT-02'), findsOneWidget);
+      expect(
+        find.text('No unlinked lots available for this style.'),
+        findsNothing,
+      );
+      expect(api.resourceRequests.where((path) => path.contains('/lots')), [
+        'styles/style-1/lots?page=0&size=10',
+        'styles/style-1/lots?page=1&size=10',
+      ]);
+      await tester.pumpWidget(const SizedBox());
+      auth.dispose();
+    },
+  );
 
   testWidgets('lot search uses the selected style, pages results and clears', (
     tester,
@@ -127,10 +128,7 @@ void main() {
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(
-      api.resourceRequests.last,
-      'styles/style-1/lots?page=0&size=10',
-    );
+    expect(api.resourceRequests.last, 'styles/style-1/lots?page=0&size=10');
     expect(find.text('LOT-01'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();
@@ -217,8 +215,9 @@ void main() {
     expect(find.text('LOT-01'), findsNothing);
     expect(find.byIcon(Icons.style_outlined), findsOneWidget);
     expect(find.text('20'), findsOneWidget);
-    expect(find.text('100'), findsOneWidget);
-    expect(find.text('Qty per lot'), findsOneWidget);
+    expect(find.text('1775'), findsOneWidget);
+    expect(find.text('Total quantity'), findsOneWidget);
+    expect(find.text('Qty per lot'), findsNothing);
     expect(
       tester.getTopLeft(find.text('Planned lots')).dy,
       greaterThan(tester.getBottomLeft(find.text('STYLE-01')).dy),
