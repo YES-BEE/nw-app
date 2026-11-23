@@ -1,8 +1,18 @@
-name: Flutter checks
+name: Verify and build NW Pad
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      signed_android:
+        description: Build a signed Android APK using the android-release environment
+        type: boolean
+        default: false
+
+concurrency:
+  group: nw-pad-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.signed_android }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -24,6 +34,8 @@ jobs:
       - run: flutter test --coverage
 
   android:
+    name: Build Android debug APK
+    needs: quality
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +49,97 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build apk --debug
+      - name: Build debug APK
+        run: flutter build apk --debug --dart-define-from-file=config/development.json
+
+      - name: Verify ARM64 support and record checksum
+        working-directory: build/app/outputs/flutter-apk
+        run: |
+          unzip -tq app-debug.apk lib/arm64-v8a/libflutter.so
+          sha256sum app-debug.apk > app-debug.apk.sha256
+          {
+            printf '### NW Pad Android debug APK\n\n'
+            printf 'Commit: `%s`\n\n' "$GITHUB_SHA"
+            printf '    %s\n' "$(cat app-debug.apk.sha256)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Android debug APK
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nw-pad-android-debug-${{ github.sha }}
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  android-release:
+    name: Build signed Android APK
+    if: github.event_name == 'workflow_dispatch' && inputs.signed_android
+    needs: quality
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      - name: Build with the Android release key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          NW_PAD_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          NW_PAD_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          NW_PAD_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          API_VERSION: ${{ vars.API_VERSION || 'v1' }}
+        run: |
+          : "${ANDROID_KEYSTORE_BASE64:?Set the ANDROID_KEYSTORE_BASE64 secret}"
+          : "${NW_PAD_ANDROID_STORE_PASSWORD:?Set the ANDROID_STORE_PASSWORD secret}"
+          : "${NW_PAD_ANDROID_KEY_ALIAS:?Set the ANDROID_KEY_ALIAS secret}"
+          : "${NW_PAD_ANDROID_KEY_PASSWORD:?Set the ANDROID_KEY_PASSWORD secret}"
+          if [[ "$API_BASE_URL" != https://?* ]]; then
+            echo 'Set API_BASE_URL to the HTTPS API address in the android-release environment.' >&2
+            exit 1
+          fi
+          umask 077
+          export NW_PAD_ANDROID_KEYSTORE
+          NW_PAD_ANDROID_KEYSTORE="$(mktemp "$RUNNER_TEMP/nw-pad-XXXXXX.jks")"
+          trap 'rm -f -- "$NW_PAD_ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$NW_PAD_ANDROID_KEYSTORE"
+          unset ANDROID_KEYSTORE_BASE64
+          flutter build apk --release \
+            --dart-define="API_BASE_URL=$API_BASE_URL" \
+            --dart-define="API_VERSION=$API_VERSION"
+
+      - name: Verify APK signature and record checksum
+        working-directory: build/app/outputs/flutter-apk
+        run: |
+          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "${signer:?Android SDK apksigner is missing}" verify app-release.apk
+          unzip -tq app-release.apk lib/arm64-v8a/libflutter.so
+          sha256sum app-release.apk > app-release.apk.sha256
+
+      - name: Upload signed Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nw-pad-android-release-${{ github.sha }}
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/app-release.apk.sha256
+          if-no-files-found: error
+          retention-days: 90
 
   ios:
     runs-on: macos-latest
