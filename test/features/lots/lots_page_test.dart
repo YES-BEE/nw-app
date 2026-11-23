@@ -215,7 +215,7 @@ void main() {
     expect(find.text('LOT-01'), findsNothing);
     expect(find.byIcon(Icons.style_outlined), findsOneWidget);
     expect(find.text('20'), findsOneWidget);
-    expect(find.text('1775'), findsOneWidget);
+    expect(find.text('1775 kg'), findsOneWidget);
     expect(find.text('Total quantity'), findsOneWidget);
     expect(find.text('Qty per lot'), findsNothing);
     expect(
@@ -236,8 +236,8 @@ void main() {
     expect(find.text('Current location: Process Area'), findsOneWidget);
 
     expect(find.text('LOT-02'), findsOneWidget);
-    expect(find.text('Quantity: 100'), findsOneWidget);
-    expect(find.text('Quantity: 50'), findsOneWidget);
+    expect(find.text('Quantity: 100 kg'), findsOneWidget);
+    expect(find.text('Quantity: 50 kg'), findsOneWidget);
     expect(find.text('Status: Ready'), findsNWidgets(2));
     expect(api.resourceRequests.where((path) => path.contains('/lots')), [
       'styles/style-1/lots?page=0&size=10',

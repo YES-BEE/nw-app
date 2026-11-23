@@ -94,7 +94,7 @@ class LotListItem extends StatelessWidget {
             Text(
               AppLocalizations.of(
                 context,
-              ).quantityLabel(lot.quantity?.toString() ?? '—'),
+              ).quantityLabel(lot.quantity == null ? '—' : '${lot.quantity} kg'),
               style: text.bodyMedium,
             ),
             const SizedBox(height: 4),
