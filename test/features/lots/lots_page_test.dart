@@ -189,6 +189,9 @@ void main() {
     expect(find.text('LOT-02'), findsNothing);
     expect(find.text('LOT-03'), findsOneWidget);
     expect(find.text('Trolley: T-02'), findsNothing);
+    await tester.tap(find.text('Linked'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trolley: T-02'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();

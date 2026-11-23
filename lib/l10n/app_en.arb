@@ -152,7 +152,7 @@
   "@currentPassword": {
     "description": "Current password field label."
   },
-  "currentPasswordHint": "Enter your current password",
+  "currentPasswordHint": "Current password",
   "@currentPasswordHint": {
     "description": "Current password placeholder."
   },
@@ -160,7 +160,7 @@
   "@newPassword": {
     "description": "New password field label."
   },
-  "newPasswordHint": "Enter a new password",
+  "newPasswordHint": "New password",
   "@newPasswordHint": {
     "description": "New password placeholder."
   },
@@ -403,6 +403,32 @@
   "@trolleyLinkFailed": {
     "description": "trolleyLinkFailed interface text."
   },
+  "incomingLotsTitle": "Incoming lots",
+  "@incomingLotsTitle": {"description": "incomingLotsTitle receiving workflow text."},
+  "incomingLotsEmpty": "No incoming lot notifications.",
+  "@incomingLotsEmpty": {"description": "incomingLotsEmpty receiving workflow text."},
+  "incomingLotsFailed": "Unable to load incoming lots. Refresh to try again.",
+  "@incomingLotsFailed": {"description": "incomingLotsFailed receiving workflow text."},
+  "incomingLotsMore": "Load more",
+  "@incomingLotsMore": {"description": "incomingLotsMore receiving workflow text."},
+  "incomingLotsRefresh": "Refresh incoming lots",
+  "@incomingLotsRefresh": {"description": "incomingLotsRefresh receiving workflow text."},
+  "receiveAccept": "Accept and place",
+  "@receiveAccept": {"description": "receiveAccept receiving workflow text."},
+  "receiveScanTrolley": "Scan the trolley tag",
+  "@receiveScanTrolley": {"description": "receiveScanTrolley receiving workflow text."},
+  "receiveScanDestination": "Scan a process, device, or storage unit tag",
+  "@receiveScanDestination": {"description": "receiveScanDestination receiving workflow text."},
+  "receiveWrongTrolley": "Scan the trolley carrying this dispatched lot.",
+  "@receiveWrongTrolley": {"description": "receiveWrongTrolley receiving workflow text."},
+  "receiveWrongDestination": "This tag does not match an eligible destination for this lot.",
+  "@receiveWrongDestination": {"description": "receiveWrongDestination receiving workflow text."},
+  "receiveAccessDenied": "You are not authorized to receive this lot or use this destination.",
+  "@receiveAccessDenied": {"description": "receiveAccessDenied receiving workflow text."},
+  "receiveFailed": "Unable to confirm the scan or placement. Refresh and try again.",
+  "@receiveFailed": {"description": "receiveFailed receiving workflow text."},
+  "receiveSucceeded": "Lot received and trolley released.",
+  "@receiveSucceeded": {"description": "receiveSucceeded receiving workflow text."},
   "delinkTrolley": "Delink",
   "@delinkTrolley": {"description": "Button to remove a trolley from a lot."},
   "trolleyDelinkSucceeded": "Trolley delinked.",
@@ -518,6 +544,13 @@
       "status": {
         "type": "String"
       }
+    }
+  },
+  "lotTrolleyLabel": "Trolley: {code}",
+  "@lotTrolleyLabel": {
+    "description": "Displays the code of the trolley currently linked to a lot.",
+    "placeholders": {
+      "code": {"type": "String"}
     }
   },
   "locationLabel": "Current location: {location}",

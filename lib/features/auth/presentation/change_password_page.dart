@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_theme.dart';
 import '../../../app/widgets/loading_button_label.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
@@ -54,9 +55,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       icon: Icons.lock_reset,
       description: finishing
           ? strings.passwordFinishingDescription
-          : auth.passwordChangeRequired
-          ? strings.passwordChangeRequiredDescription
-          : strings.passwordChangeDescription,
+          : strings.passwordChangeRequiredDescription,
       child: AutofillGroup(
         child: Form(
           key: _form,
@@ -106,12 +105,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                       : strings.changePassword,
                 ),
               ),
-              if (auth.canCancelPasswordChange)
-                TextButton(
-                  onPressed: auth.cancelPasswordChange,
-                  child: Text(strings.backToScanner),
-                ),
-              TextButton(
+              const SizedBox(height: 12),
+              FilledButton(
+                style: AppTheme.navyButtonStyle,
                 onPressed: auth.busy ? null : auth.logout,
                 child: Text(strings.backToSignIn),
               ),

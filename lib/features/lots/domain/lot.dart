@@ -8,6 +8,7 @@ class Lot {
     this.status = '',
     this.currentLocation = '',
     this.trolleyId,
+    this.trolleyCode,
   });
 
   final String id;
@@ -16,6 +17,7 @@ class Lot {
   final String status;
   final String currentLocation;
   final String? trolleyId;
+  final String? trolleyCode;
   bool get linked => trolleyId != null;
   bool get _canChangeTrolley =>
       const {'READY', 'AT_STATION', 'READY_FOR_DISPATCH'}.contains(status);
@@ -29,5 +31,6 @@ class Lot {
     status: jsonString(json, 'status') ?? '',
     currentLocation: (jsonString(json, 'current_location_type') ?? '').trim(),
     trolleyId: jsonString(json, 'trolley_id'),
+    trolleyCode: jsonString(json, 'trolley_code')?.trim(),
   );
 }

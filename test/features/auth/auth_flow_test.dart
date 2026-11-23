@@ -22,9 +22,10 @@ Future<void> mount(WidgetTester tester, AuthController controller) =>
       ),
     );
 
-Future<void> submit(WidgetTester tester) async {
-  await tester.ensureVisible(find.byType(FilledButton));
-  await tester.tap(find.byType(FilledButton));
+Future<void> submit(WidgetTester tester, [String label = 'Sign In']) async {
+  final button = find.widgetWithText(FilledButton, label);
+  await tester.ensureVisible(button);
+  await tester.tap(button);
   await tester.pumpAndSettle();
 }
 
@@ -91,10 +92,10 @@ void main() {
       api.issueFailures = 1;
       await tester.enterText(find.byType(TextFormField).at(0), 'initial');
       await tester.enterText(find.byType(TextFormField).at(1), 'replacement');
-      await submit(tester);
+      await submit(tester, 'Change password');
       expect(find.byType(TextFormField), findsNothing);
       expect(find.text('Finish session setup'), findsOneWidget);
-      await submit(tester);
+      await submit(tester, 'Finish session setup');
       expect(find.byType(NfcHome), findsOneWidget);
       expect(api.changes, 1);
       await tester.pumpWidget(const SizedBox.shrink());

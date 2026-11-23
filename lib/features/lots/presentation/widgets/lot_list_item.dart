@@ -18,6 +18,7 @@ class LotListItem extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final number = lot.number;
     final location = lot.currentLocation;
+    final trolley = lot.trolleyCode;
     const linkedColor = AppColors.plannedLotsIcon;
     return Card(
       color: AppColors.paper,
@@ -112,6 +113,13 @@ class LotListItem extends StatelessWidget {
               ),
               style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
+            if (lot.linked && trolley != null && trolley.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                AppLocalizations.of(context).lotTrolleyLabel(trolley),
+                style: text.bodyMedium,
+              ),
+            ],
             if (!lot.linked || lot.canDelink) ...[
               const SizedBox(height: 12),
               FilledButton.icon(

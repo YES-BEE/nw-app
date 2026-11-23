@@ -10,6 +10,8 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../nfc/domain/nfc_service.dart';
 import '../../../app/production_workspace.dart';
 import '../../nfc/presentation/nfc_home.dart';
+import '../../lots/data/lot_receiving_repository.dart';
+import '../../lots/presentation/lot_receiving_page.dart';
 import 'auth_controller.dart';
 import 'change_password_page.dart';
 import 'login_page.dart';
@@ -85,10 +87,15 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                   nfcService: widget.nfcService,
                   settings: widget.settings,
                 )
+              : auth.isProcessManager
+              ? LotReceivingPage(
+                  repository: LotReceivingRepository(widget.resourceClient),
+                  service: widget.nfcService,
+                  onLogout: () => unawaited(auth.logout()),
+                )
               : NfcHome(
                   service: widget.nfcService,
                   onLogout: () => unawaited(auth.logout()),
-                  onChangePassword: auth.openPasswordChange,
                 ),
       };
     },

@@ -34,14 +34,22 @@ void main() {
   });
 
   test(
+    'accounts without a required change cannot submit a password change',
+    () async {
+      await controller.signIn('operator', 'old');
+      await controller.changePassword('old', 'new');
+      expect(controller.stage, AuthStage.authenticated);
+      expect(api.calls, isNot(contains('change-password')));
+    },
+  );
+
+  test(
     'initial-password accounts cannot skip the change screen or issue refresh tokens',
     () async {
       api.mustChangePassword = true;
       await controller.signIn('operator', 'initial secret');
-      controller.cancelPasswordChange();
       expect(api.calls, ['login', 'me']);
       expect(controller.stage, AuthStage.changePassword);
-      expect(controller.canCancelPasswordChange, isFalse);
       expect(store.value?.refresh, isNull);
 
       await controller.changePassword('initial secret', 'replacement secret');
@@ -97,8 +105,8 @@ void main() {
   test(
     'profile retry after password change reuses the new refresh token',
     () async {
+      api.mustChangePassword = true;
       await controller.signIn('operator', 'old');
-      controller.openPasswordChange();
       api.profileFailures = 1;
       await controller.changePassword('old', 'new');
       expect(controller.stage, AuthStage.finishingPasswordChange);
@@ -114,10 +122,10 @@ void main() {
   );
 
   test(
-    'wrong current password leaves the current session usable and does not refresh',
+    'wrong current password keeps the required change screen without refreshing',
     () async {
+      api.mustChangePassword = true;
       await controller.signIn('operator', 'old');
-      controller.openPasswordChange();
       api.changeFailure = const ApiFailure(
         ApiFailureKind.credentials,
         status: 401,
@@ -127,9 +135,7 @@ void main() {
       expect(controller.stage, AuthStage.changePassword);
       expect(controller.failure?.kind, ApiFailureKind.credentials);
       expect(api.calls, isNot(contains('refresh')));
-      expect(store.value?.refresh, isNotNull);
-      controller.cancelPasswordChange();
-      expect(controller.stage, AuthStage.authenticated);
+      expect(store.value?.refresh, isNull);
     },
   );
 

@@ -32,7 +32,6 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
   bool _disposed = false;
   bool _initialized = false;
   bool _loggingOut = false;
-  bool _requestedPasswordChange = false;
 
   AuthStage stage = AuthStage.restoring;
   ApiFailure? failure;
@@ -42,15 +41,9 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
   String get displayName => _profile?.displayName.isNotEmpty == true
       ? _profile!.displayName
       : _profile?.username ?? '';
-  bool get canCancelPasswordChange =>
-      !busy &&
-      _profile?.mustChangePassword == false &&
-      _session?.passwordChangePending == false;
-  bool get passwordChangeRequired =>
-      _profile?.mustChangePassword == true ||
-      _session?.passwordChangePending == true;
 
   bool get isStyleConfigurator => _profile?.role == 'STYLE_CONFIGURATOR';
+  bool get isProcessManager => _profile?.role == 'PROCESS_MANAGER';
 
   @override
   Future<T> authorize<T>(Future<T> Function(String token) operation) async {
@@ -98,7 +91,6 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     _check(epoch);
     _session = null;
     _profile = null;
-    _requestedPasswordChange = false;
     stage = AuthStage.signedOut;
     await _persist(null, epoch);
   }
@@ -145,7 +137,7 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
   void _selectStage() {
     stage = _session!.passwordChangePending
         ? AuthStage.finishingPasswordChange
-        : _profile!.mustChangePassword || _requestedPasswordChange
+        : _profile!.mustChangePassword
         ? AuthStage.changePassword
         : AuthStage.authenticated;
   }
@@ -263,27 +255,15 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     }
   }
 
-  void openPasswordChange() {
-    if (busy || stage != AuthStage.authenticated) return;
-    _requestedPasswordChange = true;
-    failure = null;
-    stage = AuthStage.changePassword;
-    _notify();
-  }
-
-  void cancelPasswordChange() {
-    if (!canCancelPasswordChange) return;
-    _requestedPasswordChange = false;
-    failure = null;
-    stage = AuthStage.authenticated;
-    _notify();
-  }
-
   Future<void> changePassword(
     String currentPassword,
     String newPassword,
   ) => _perform((epoch) async {
-    if (_session == null || stage != AuthStage.changePassword) return;
+    if (_session == null ||
+        stage != AuthStage.changePassword ||
+        _profile?.mustChangePassword != true) {
+      return;
+    }
     await _authorized(
       (token) => _api.changePassword(token, currentPassword, newPassword),
       epoch,
@@ -336,7 +316,6 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     _check(epoch);
     _session = completed;
     _profile = profile;
-    _requestedPasswordChange = false;
     _selectStage();
   }
 
@@ -348,7 +327,6 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     _expiryTimer?.cancel();
     _session = null;
     _profile = null;
-    _requestedPasswordChange = false;
     stage = AuthStage.signedOut;
     busy = true;
     failure = null;

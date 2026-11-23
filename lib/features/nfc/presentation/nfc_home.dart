@@ -14,12 +14,10 @@ class NfcHome extends StatefulWidget {
   const NfcHome({
     required this.service,
     required this.onLogout,
-    required this.onChangePassword,
     super.key,
   });
   final NfcService service;
   final VoidCallback onLogout;
-  final VoidCallback onChangePassword;
   @override
   State<NfcHome> createState() => _NfcHomeState();
 }
@@ -74,13 +72,6 @@ class _NfcHomeState extends State<NfcHome> {
                 onPressed: () => unawaited(_scan()),
                 icon: const Icon(Icons.nfc),
                 label: Text(strings.scanTag),
-              ),
-              const SizedBox(height: 16),
-              TextButton.icon(
-                onPressed: widget.onChangePassword,
-                style: TextButton.styleFrom(foregroundColor: AppColors.paper),
-                icon: const Icon(Icons.lock_reset),
-                label: Text(strings.changePassword),
               ),
             ],
           ),
