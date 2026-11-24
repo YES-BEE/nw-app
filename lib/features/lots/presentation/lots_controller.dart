@@ -1,5 +1,7 @@
 import '../../../core/domain/listing_failure.dart';
 import '../domain/lot.dart';
+import '../domain/lot_dispatch.dart';
+import '../data/lot_dispatch_repository.dart';
 
 import 'dart:async';
 
@@ -15,20 +17,36 @@ class LotsController extends ChangeNotifier {
     required this.styleId,
     required this.styleNumber,
     this.pageSize = 10,
-  }) : _repository = repository;
+    this.initialStageOnly = false,
+    LotDispatchRepository? dispatchRepository,
+  }) : _repository = repository,
+       _dispatchRepository = dispatchRepository;
 
   final LotsRepository _repository;
+  final LotDispatchRepository? _dispatchRepository;
   final String styleId;
   final String styleNumber;
   final int pageSize;
+  final bool initialStageOnly;
+  final _dispatchedLotIds = <String>{};
   bool get initialLoading => loading == LotsLoading.initial;
   List<Lot> _lots = [];
   bool _trolleyLinked = false;
   bool get trolleyLinked => _trolleyLinked;
-  List<Lot> get lots =>
-      List.unmodifiable(_lots.where((lot) => lot.linked == _trolleyLinked));
+  List<Lot> get lots => List.unmodifiable(
+    _lots.where(
+      (lot) =>
+          lot.linked == _trolleyLinked &&
+          !_dispatchedLotIds.contains(lot.id) &&
+          (!initialStageOnly ||
+              (lot.status == 'READY' && lot.currentRouteSequence == 1)),
+    ),
+  );
   LotsLoading? loading = LotsLoading.initial;
-  bool get busy => loading != null;
+  bool get busy => loading != null || dispatching;
+  String? dispatchingLotId;
+  bool get dispatching => dispatchingLotId != null;
+  LotDispatchFailure? dispatchFailure;
   bool hasMore = false;
   String search = '';
   ListingFailure? error;
@@ -39,6 +57,45 @@ class LotsController extends ChangeNotifier {
   Timer? _debounce;
 
   bool _current(int version) => !_disposed && version == _version;
+
+  Future<LotDispatchReceipt?> dispatch(Lot lot) async {
+    final repository = _dispatchRepository;
+    if (_disposed || dispatching || !lot.canDispatch || repository == null) {
+      return null;
+    }
+    final currentIndex = _lots.indexWhere((item) => item.id == lot.id);
+    if (currentIndex < 0 || !_lots[currentIndex].canDispatch) return null;
+    dispatchingLotId = lot.id;
+    dispatchFailure = null;
+    notifyListeners();
+    try {
+      final receipt = await repository.dispatch(lot.id);
+      if (_disposed) return null;
+      _dispatchedLotIds.add(lot.id);
+      final index = _lots.indexWhere((item) => item.id == lot.id);
+      if (index >= 0) _lots[index] = lot.dispatched();
+      notifyListeners();
+      // Reload after the write so an earlier in-flight page cannot restore READY.
+      await refresh();
+      return _disposed ? null : receipt;
+    } on LotDispatchFailure catch (failure) {
+      if (!_disposed) {
+        dispatchFailure = failure;
+        if (failure == LotDispatchFailure.notAllowed ||
+            failure == LotDispatchFailure.trolleyRequired ||
+            failure == LotDispatchFailure.unconfirmed) {
+          await refresh();
+        }
+      }
+      return null;
+    } on Exception {
+      if (!_disposed) dispatchFailure = LotDispatchFailure.request;
+      return null;
+    } finally {
+      dispatchingLotId = null;
+      if (!_disposed) notifyListeners();
+    }
+  }
 
   void setTrolleyLinked(bool value) {
     if (_disposed || value == _trolleyLinked) return;

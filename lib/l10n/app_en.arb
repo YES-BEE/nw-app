@@ -314,15 +314,25 @@
     "description": "loadingLots interface text."
   },
   "linkedLotsFilter": "Linked",
-  "@linkedLotsFilter": {"description": "Filter chip for lots linked to a trolley."},
+  "@linkedLotsFilter": {
+    "description": "Filter chip for lots linked to a trolley."
+  },
   "unlinkedLotsFilter": "Unlinked",
-  "@unlinkedLotsFilter": {"description": "Filter chip for lots not linked to a trolley."},
+  "@unlinkedLotsFilter": {
+    "description": "Filter chip for lots not linked to a trolley."
+  },
   "linkedLotsDescription": "Lots linked to a trolley",
-  "@linkedLotsDescription": {"description": "Description of the linked lots view."},
+  "@linkedLotsDescription": {
+    "description": "Description of the linked lots view."
+  },
   "noLinkedLots": "No linked lots available for this style.",
-  "@noLinkedLots": {"description": "Empty state for the linked lots view."},
+  "@noLinkedLots": {
+    "description": "Empty state for the linked lots view."
+  },
   "noLinkedLotsMatch": "No linked lots match your search.",
-  "@noLinkedLotsMatch": {"description": "Empty search state for the linked lots view."},
+  "@noLinkedLotsMatch": {
+    "description": "Empty search state for the linked lots view."
+  },
   "unlinkedLotsDescription": "Lots not linked to a trolley",
   "@unlinkedLotsDescription": {
     "description": "unlinkedLotsDescription interface text."
@@ -404,39 +414,57 @@
     "description": "trolleyLinkFailed interface text."
   },
   "incomingLotsTitle": "Incoming lots",
-  "@incomingLotsTitle": {"description": "incomingLotsTitle receiving workflow text."},
+  "@incomingLotsTitle": {
+    "description": "incomingLotsTitle receiving workflow text."
+  },
   "incomingLotsEmpty": "No incoming lot notifications.",
-  "@incomingLotsEmpty": {"description": "incomingLotsEmpty receiving workflow text."},
+  "@incomingLotsEmpty": {
+    "description": "incomingLotsEmpty receiving workflow text."
+  },
   "incomingLotsFailed": "Unable to load incoming lots. Refresh to try again.",
-  "@incomingLotsFailed": {"description": "incomingLotsFailed receiving workflow text."},
+  "@incomingLotsFailed": {
+    "description": "incomingLotsFailed receiving workflow text."
+  },
   "incomingLotsMore": "Load more",
-  "@incomingLotsMore": {"description": "incomingLotsMore receiving workflow text."},
+  "@incomingLotsMore": {
+    "description": "incomingLotsMore receiving workflow text."
+  },
   "incomingLotsRefresh": "Refresh incoming lots",
-  "@incomingLotsRefresh": {"description": "incomingLotsRefresh receiving workflow text."},
-  "receiveAccept": "Accept and place",
-  "@receiveAccept": {"description": "receiveAccept receiving workflow text."},
-  "receiveScanTrolley": "Scan the trolley tag",
-  "@receiveScanTrolley": {"description": "receiveScanTrolley receiving workflow text."},
+  "@incomingLotsRefresh": {
+    "description": "incomingLotsRefresh receiving workflow text."
+  },
+  "receiveAccept": "Accept",
+  "@receiveAccept": {
+    "description": "receiveAccept receiving workflow text."
+  },
   "receiveScanDestination": "Scan a process, device, or storage unit tag",
-  "@receiveScanDestination": {"description": "receiveScanDestination receiving workflow text."},
-  "receiveWrongTrolley": "Scan the trolley carrying this dispatched lot.",
-  "@receiveWrongTrolley": {"description": "receiveWrongTrolley receiving workflow text."},
-  "receiveWrongDestination": "This tag does not match an eligible destination for this lot.",
-  "@receiveWrongDestination": {"description": "receiveWrongDestination receiving workflow text."},
-  "receiveAccessDenied": "You are not authorized to receive this lot or use this destination.",
-  "@receiveAccessDenied": {"description": "receiveAccessDenied receiving workflow text."},
+  "@receiveScanDestination": {
+    "description": "receiveScanDestination receiving workflow text."
+  },
   "receiveFailed": "Unable to confirm the scan or placement. Refresh and try again.",
-  "@receiveFailed": {"description": "receiveFailed receiving workflow text."},
+  "@receiveFailed": {
+    "description": "receiveFailed receiving workflow text."
+  },
   "receiveSucceeded": "Lot received and trolley released.",
-  "@receiveSucceeded": {"description": "receiveSucceeded receiving workflow text."},
+  "@receiveSucceeded": {
+    "description": "receiveSucceeded receiving workflow text."
+  },
   "delinkTrolley": "Delink",
-  "@delinkTrolley": {"description": "Button to remove a trolley from a lot."},
+  "@delinkTrolley": {
+    "description": "Button to remove a trolley from a lot."
+  },
   "trolleyDelinkSucceeded": "Trolley delinked.",
-  "@trolleyDelinkSucceeded": {"description": "Confirms trolley removal."},
+  "@trolleyDelinkSucceeded": {
+    "description": "Confirms trolley removal."
+  },
   "trolleyDelinkFailed": "Unable to confirm delinking. Refresh the lot before retrying.",
-  "@trolleyDelinkFailed": {"description": "Trolley removal error."},
+  "@trolleyDelinkFailed": {
+    "description": "Trolley removal error."
+  },
   "trolleyDelinkNotAllowed": "This lot is no longer eligible for delinking.",
-  "@trolleyDelinkNotAllowed": {"description": "The lot status no longer permits delinking."},
+  "@trolleyDelinkNotAllowed": {
+    "description": "The lot status no longer permits delinking."
+  },
   "trolleyAlreadyLinkedLabel": "Linked",
   "@trolleyAlreadyLinkedLabel": {
     "description": "Disabled button label for a lot that already has a trolley."
@@ -550,9 +578,13 @@
   "@lotTrolleyLabel": {
     "description": "Displays the code of the trolley currently linked to a lot.",
     "placeholders": {
-      "code": {"type": "String"}
+      "code": {
+        "type": "String"
+      }
     }
   },
+  "currentLocationTitle": "Current location",
+  "@currentLocationTitle": {"description": "Lot location field label; the actual location name is shown below."},
   "locationLabel": "Current location: {location}",
   "@locationLabel": {
     "description": "locationLabel interface text.",
@@ -635,5 +667,219 @@
   "statusInStorage": "In Storage",
   "@statusInStorage": {
     "description": "Display label for IN_STORAGE."
+  },
+  "dispatchLot": "Dispatch",
+  "@dispatchLot": {
+    "description": "dispatchLot feedback for initial lot dispatch."
+  },
+  "dispatchingLot": "Dispatching…",
+  "@dispatchingLot": {
+    "description": "dispatchingLot feedback for initial lot dispatch."
+  },
+  "dispatchTrolleyRequired": "Link a trolley before dispatching this lot.",
+  "@dispatchTrolleyRequired": {
+    "description": "dispatchTrolleyRequired feedback for initial lot dispatch."
+  },
+  "dispatchNotAllowed": "Only a READY lot can be dispatched to its first station. Refresh the list.",
+  "@dispatchNotAllowed": {
+    "description": "dispatchNotAllowed feedback for initial lot dispatch."
+  },
+  "dispatchAccessDenied": "You do not have permission to dispatch this lot.",
+  "@dispatchAccessDenied": {
+    "description": "dispatchAccessDenied feedback for initial lot dispatch."
+  },
+  "dispatchUnconfirmed": "Dispatch could not be confirmed. Refresh the list before trying again.",
+  "@dispatchUnconfirmed": {
+    "description": "dispatchUnconfirmed feedback for initial lot dispatch."
+  },
+  "dispatchFailed": "Unable to dispatch the lot. Refresh the list and try again.",
+  "@dispatchFailed": {
+    "description": "dispatchFailed feedback for initial lot dispatch."
+  },
+  "statusDispatched": "Dispatched",
+  "@statusDispatched": {
+    "description": "statusDispatched feedback for initial lot dispatch."
+  },
+  "dispatchSucceeded": "Lot dispatched to {station}.",
+  "@dispatchSucceeded": {
+    "description": "Successful dispatch to the station chosen by the lot route.",
+    "placeholders": {
+      "station": {
+        "type": "String"
+      }
+    }
+  },
+  "incomingLotsDescription": "Review incoming lots and accept them at your station.",
+  "@incomingLotsDescription": {
+    "description": "incomingLotsDescription interface text."
+  },
+  "loadingIncomingLots": "Loading incoming lots",
+  "@loadingIncomingLots": {
+    "description": "loadingIncomingLots interface text."
+  },
+  "receivingLot": "Receiving…",
+  "@receivingLot": {
+    "description": "receivingLot interface text."
+  },
+  "notificationsTitle": "Notifications",
+  "@notificationsTitle": {
+    "description": "notificationsTitle interface text."
+  },
+  "closeNotifications": "Close notifications",
+  "@closeNotifications": {
+    "description": "closeNotifications interface text."
+  },
+  "loadingNotifications": "Loading notifications",
+  "@loadingNotifications": {
+    "description": "loadingNotifications interface text."
+  },
+  "noNotifications": "No notifications yet.",
+  "@noNotifications": {
+    "description": "noNotifications interface text."
+  },
+  "notificationsFailed": "Unable to load notifications. Please retry.",
+  "@notificationsFailed": {
+    "description": "notificationsFailed interface text."
+  },
+  "storageRetrieveSucceeded": "Lot retrieved and linked to trolley.",
+  "@storageRetrieveSucceeded": {"description": "Successful retrieval of a stored lot onto a trolley."},
+  "retrieveToTrolley": "Retrieve to trolley",
+  "@retrieveToTrolley": {"description": "Retrieve a stored lot by scanning its trolley."},
+  "scanTrolleyToRetrieve": "Scan the trolley to retrieve this lot",
+  "@scanTrolleyToRetrieve": {"description": "Storage retrieval scanner title."},
+  "noLotProcesses": "No processes are assigned to you for this lot.",
+  "@noLotProcesses": {"description": "Empty process list within a lot card."},
+  "processActionFailed": "Unable to confirm the process action. Refresh and try again.",
+  "@processActionFailed": {"description": "Fallback when no backend process error message is available."},
+  "scanProcessToStart": "Scan the process tag to start work",
+  "@scanProcessToStart": {"description": "Process NFC start prompt."},
+  "scanMachineToStart": "Scan the device tag to start work",
+  "@scanMachineToStart": {"description": "Device NFC start prompt."},
+  "startProcess": "Start",
+  "@startProcess": {"description": "Start a pending process."},
+  "pauseProcess": "Pause",
+  "@pauseProcess": {"description": "Pause current work."},
+  "resumeProcess": "Resume",
+  "@resumeProcess": {"description": "Resume paused work."},
+  "unblockProcess": "Unblock process",
+  "@unblockProcess": {"description": "Unblock a blocked process."},
+  "completeProcess": "Complete",
+  "@completeProcess": {"description": "Complete process work."},
+  "passedQuantity": "Passed quantity",
+  "@passedQuantity": {"description": "Quality passed quantity input."},
+  "rejectedQuantity": "Rejected quantity",
+  "@rejectedQuantity": {"description": "Quality rejected quantity input."},
+  "qualityRemarks": "Remarks",
+  "@qualityRemarks": {"description": "Quality completion remarks input."},
+  "readyForDispatchTitle": "Ready for dispatch",
+  "@readyForDispatchTitle": {
+    "description": "Process Manager section for lots whose station work is complete."
+  },
+  "processManagerLotsDescription": "Receive lots, complete station work, and dispatch to the next station.",
+  "@processManagerLotsDescription": {
+    "description": "Process Manager lot listing description."
+  },
+  "notificationUpdate": "Workspace update",
+  "@notificationUpdate": {
+    "description": "notificationUpdate interface text."
+  },
+  "incomingStyleLabel": "Style: {style}",
+  "@incomingStyleLabel": {
+    "description": "incomingStyleLabel interface text.",
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "incomingDestination": "Destination: {station}",
+  "@incomingDestination": {
+    "description": "incomingDestination interface text.",
+    "placeholders": {
+      "station": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationsCount": "Notifications ({count})",
+  "@notificationsCount": {
+    "description": "notificationsCount interface text.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationTotal": "{count, plural, =0{No notifications} =1{1 notification} other{{count} notifications}}",
+  "@notificationTotal": {
+    "description": "notificationTotal interface text.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagManagement": "Tag management",
+  "@tagManagement": {"description": "Tag management heading and header action."},
+  "tagManagementDescription": "Scan an NFC tag, give it a name and register it for use in NW Track.",
+  "@tagManagementDescription": {"description": "Tag management introduction."},
+  "scanTagToRegister": "Scan a tag to register",
+  "@scanTagToRegister": {"description": "Starts physical tag onboarding."},
+  "searchTags": "Search tags",
+  "@searchTags": {"description": "Tag search hint."},
+  "loadingTags": "Loading tags…",
+  "@loadingTags": {"description": "Tag list loading status."},
+  "noTags": "No tags found.",
+  "@noTags": {"description": "Empty tag list."},
+  "tagRequestFailed": "Unable to complete the request. Please try again.",
+  "@tagRequestFailed": {"description": "Fallback when no backend error detail is available."},
+  "tagName": "Tag name",
+  "@tagName": {"description": "Tag name form label."},
+  "tagUid": "NFC UID",
+  "@tagUid": {"description": "Physical NFC tag identifier."},
+  "tagActive": "Active",
+  "@tagActive": {"description": "Active tag status filter."},
+  "tagDeleted": "Deleted",
+  "@tagDeleted": {"description": "Deleted tag status filter."},
+  "tagAssigned": "Assigned",
+  "@tagAssigned": {"description": "Tag is assigned to an asset."},
+  "tagUnassigned": "Unassigned",
+  "@tagUnassigned": {"description": "Tag has no asset assignment."},
+  "tagDetails": "Tag details",
+  "@tagDetails": {"description": "Tag detail action."},
+  "editTag": "Edit tag",
+  "@editTag": {"description": "Edit tag action and heading."},
+  "deleteTag": "Delete tag",
+  "@deleteTag": {"description": "Delete tag action and heading."},
+  "deleteTagDescription": "Delete this tag? Assigned tags must be unassigned in NW Track first. Assignment history is retained.",
+  "@deleteTagDescription": {"description": "Explains backend soft deletion."},
+  "restoreTag": "Restore tag",
+  "@restoreTag": {"description": "Restore tag lifecycle action."},
+  "saveTag": "Save tag",
+  "@saveTag": {"description": "Save tag action."},
+  "tagSaved": "Tag saved successfully.",
+  "@tagSaved": {"description": "Tag save confirmation."},
+  "tagRemoved": "Tag deleted successfully.",
+  "@tagRemoved": {"description": "Tag delete confirmation."},
+  "tagRestored": "Tag restored successfully.",
+  "@tagRestored": {"description": "Tag restore confirmation."},
+  "tagNameRequired": "Enter a tag name.",
+  "@tagNameRequired": {"description": "Required tag name validation."},
+  "tagScanAgain": "Scan another tag",
+  "@tagScanAgain": {"description": "Replace physical UID by scanning."},
+  "tagAssetType": "Asset type",
+  "@tagAssetType": {"description": "Assigned asset type label."},
+  "tagCancel": "Cancel",
+  "@tagCancel": {"description": "Cancel tag editing or deletion."},
+  "tagClose": "Close",
+  "@tagClose": {"description": "Close tag details."},
+  "lotNotification": "Lot {number}",
+  "@lotNotification": {
+    "description": "Notification heading showing the lot number; current status appears below.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
   }
 }

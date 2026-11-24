@@ -1,4 +1,5 @@
 import 'scan_processing.dart';
+import '../../../core/network/api_failure.dart';
 
 import 'dart:async';
 
@@ -68,6 +69,11 @@ class ScanController extends ChangeNotifier {
       message = ScanMessage.cancelled;
     } on ScanFailure catch (error) {
       message = error.code;
+    } on ApiFailure catch (error) {
+      // The transport extracts the backend's detail/message. Keep it intact
+      // instead of replacing business errors with frontend code mappings.
+      feedback = error.message;
+      message = ScanMessage.failed;
     } on ScanProcessingFailure catch (error) {
       feedback = error.message;
       message = ScanMessage.failed;

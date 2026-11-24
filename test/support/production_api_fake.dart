@@ -100,6 +100,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           {
             'id': 'filtered-lot-$page',
             'lot_number': 'MATCH-$page',
+            'current_route_sequence': 1,
             'status': 'READY',
             'current_location_type': 'STORAGE',
           },
@@ -115,6 +116,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           {
             'id': 'other-lot',
             'lot_number': 'OTHER-LOT',
+            'current_route_sequence': 1,
             'status': 'READY',
             'current_location_type': 'STORAGE',
           },
@@ -128,6 +130,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           {
             'id': 'lot-2',
             'lot_number': 'LOT-02',
+            'current_route_sequence': 1,
             'quantity': 50,
             'status': 'READY',
             'current_location_type': 'TROLLEY',
@@ -142,6 +145,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
         {
           'id': 'lot-1',
           'lot_number': 'LOT-01',
+          'current_route_sequence': 1,
           'style_number': 'STYLE-01',
           'status': 'READY',
           'quantity': 100,
@@ -151,7 +155,8 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           {
             'id': 'lot-2',
             'lot_number': 'LOT-02',
-            'status': 'AT_STATION',
+            'current_route_sequence': 1,
+            'status': 'READY',
             'trolley_id': 'trolley-2',
             'trolley_code': 'T-02',
             'current_location_type': 'STORAGE',
@@ -159,7 +164,8 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           {
             'id': 'lot-3',
             'lot_number': 'LOT-03',
-            'status': 'COMPLETED',
+            'current_route_sequence': 1,
+            'status': 'READY',
             'current_location_type': 'COMPLETED',
           },
         ],

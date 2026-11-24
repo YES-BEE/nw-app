@@ -17,6 +17,11 @@ abstract final class AppColors {
   static const styleIconSurface = Color(0xFFF3EEFF);
   static const plannedLotsIcon = Color(0xFF0F766E);
   static const quantityIcon = Color(0xFFB45309);
+  static const dispatchBackground = Color(0xFF15803D);
+  static const dispatchForeground = paper;
+  static const dispatchBorder = Color(0xFF166534);
+  static const pauseBackground = Color(0xFFF59E0B);
+  static const pauseForeground = Color(0xFF451A03);
   static const paper = Color(0xFFFFFFFF);
   static const inputBorder = Color(0xFFD9DFE9);
   static const tableHeader = Color(0xFFF7F9FC);
@@ -37,11 +42,30 @@ abstract final class AppTheme {
   static ThemeData get configuration => _build(configuration: true);
 
   static ButtonStyle get navyButtonStyle => FilledButton.styleFrom(
+    minimumSize: const Size(56, 56),
     backgroundColor: AppColors.secondaryActionBackground,
     foregroundColor: AppColors.paper,
     disabledBackgroundColor: AppColors.secondaryActionBackground,
     disabledForegroundColor: AppColors.styleCardLabel,
     side: const BorderSide(color: AppColors.styleCardBorder),
+  );
+
+  static ButtonStyle get dispatchButtonStyle => navyButtonStyle.copyWith(
+    backgroundColor: const WidgetStatePropertyAll(AppColors.dispatchBackground),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? AppColors.dispatchForeground.withValues(alpha: 0.6)
+          : AppColors.dispatchForeground,
+    ),
+    side: const WidgetStatePropertyAll(
+      BorderSide(color: AppColors.dispatchBorder),
+    ),
+  );
+
+  static ButtonStyle get pauseButtonStyle => navyButtonStyle.copyWith(
+    backgroundColor: const WidgetStatePropertyAll(AppColors.pauseBackground),
+    foregroundColor: const WidgetStatePropertyAll(AppColors.pauseForeground),
+    side: const WidgetStatePropertyAll(BorderSide.none),
   );
 
   static ThemeData _build({required bool configuration}) {

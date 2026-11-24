@@ -11,11 +11,7 @@ import 'scan_sheet.dart';
 
 /// Account landing screen; all scanner interaction lives in the bottom sheet.
 class NfcHome extends StatefulWidget {
-  const NfcHome({
-    required this.service,
-    required this.onLogout,
-    super.key,
-  });
+  const NfcHome({required this.service, required this.onLogout, super.key});
   final NfcService service;
   final VoidCallback onLogout;
   @override

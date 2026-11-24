@@ -1,0 +1,159 @@
+import 'dart:async';
+import 'package:nw_pad/core/network/authenticated_api_client.dart';
+import 'package:nw_pad/features/auth/domain/auth_models.dart';
+import 'auth_fakes.dart';
+
+class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
+  ReceivingApiFake({int count = 2})
+    : records = List.generate(
+        count,
+        (index) => {
+          'id': 'notice-$index',
+          'event_type': 'INCOMING_LOT',
+          'created_at': '2026-11-23T10:00:00Z',
+          'payload': {
+            'visitId': 'visit-$index',
+            'lotId': 'lot-$index',
+            'lotNumber': 'LOT-$index',
+            'styleNumber': 'STYLE-01',
+            'destinationStation': 'STATION-01',
+          },
+        },
+      );
+  final List<Map<String, Object?>> records;
+  final requests = <String>[];
+  Completer<Map<String, Object?>>? notificationGate;
+  Map<String, Object?>? placement;
+  String? failurePath;
+  ApiFailure? scanFailure;
+  Map<String, Object?>? tagOverride;
+  final lotStatuses = <String, String>{};
+  final lotTrolleys = <String, String>{};
+  Completer<Map<String, Object?>>? dispatchGate;
+  Map<String, Object?>? dispatchBody;
+  final lotLocations = <String, String>{};
+  final processRows = <Map<String, Object?>>[
+    {
+      'id': 'execution-1',
+      'process_id': 'process-1',
+      'name': 'Washing',
+      'status': 'PENDING',
+      'nfc_mode': 'PROCESS',
+      'quality': false,
+    },
+  ];
+  Map<String, Object?>? processBody;
+  Map<String, Object?>? retrievalBody;
+  bool finalQuality = false;
+
+  @override
+  Future<AuthProfile> profile(String token) async => const AuthProfile(
+    username: 'manager',
+    displayName: 'Manager',
+    mustChangePassword: false,
+    role: 'PROCESS_MANAGER',
+  );
+
+  @override
+  Future<Map<String, Object?>> request(
+    String token,
+    String path, {
+    String method = 'GET',
+    Map<String, Object?>? body,
+  }) async {
+    requests.add('$method $path');
+    if (method == 'GET' && path.startsWith('storage-locations/')) {
+      return {'id': path.split('/').last, 'name': 'Storage Bay 1'};
+    }
+    if (path == failurePath && scanFailure != null) throw scanFailure!;
+    if (path.startsWith('process-executions/')) {
+      processBody = body;
+      final action = path.split('/').last;
+      final status = switch (action) {
+        'start' || 'resume' => 'IN_PROGRESS',
+        'pause' => 'PAUSED',
+        'unblock' => 'PENDING',
+        _ => 'COMPLETED',
+      };
+      processRows.first['status'] = status;
+      lotStatuses['lot-0'] = status == 'COMPLETED'
+          ? (finalQuality ? 'COMPLETED' : 'READY_FOR_DISPATCH')
+          : 'IN_PROCESS';
+      return {'id': 'execution-1', 'status': status};
+    }
+    if (path.startsWith('storage-locations/')) {
+      retrievalBody = body;
+      lotStatuses['lot-0'] = 'AT_STATION';
+      lotTrolleys['lot-0'] = body!['trolleyId'] as String;
+      return {'retrieved': true, 'lotId': body['lotId']};
+    }
+    if (path.endsWith('/dispatch')) {
+      dispatchBody = body;
+      final id = path.split('/')[1];
+      final result = dispatchGate == null
+          ? {
+              'lotId': id,
+              'visitId': 'next-visit',
+              'destinationStationId': 'station-2',
+              'destinationStation': 'STATION-02',
+            }
+          : await dispatchGate!.future;
+      lotStatuses[id] = 'DISPATCHED';
+      return result;
+    }
+    if (path.endsWith('/trolley-link')) {
+      final id = path.split('/')[1];
+      lotTrolleys[id] = body!['trolleyId']! as String;
+      return {};
+    }
+    if (path.startsWith('lots/')) {
+      final id = Uri.decodeComponent(path.substring(5));
+      return {
+        'id': id,
+        'lot_number': 'LOT-${id.substring(4)}',
+        'status': lotStatuses[id] ?? 'DISPATCHED',
+        'trolley_id': lotTrolleys[id],
+        'trolley_code': lotTrolleys.containsKey(id) ? 'Trolley 01' : null,
+        'current_location_type': lotTrolleys.containsKey(id)
+            ? 'TROLLEY'
+            : lotLocations.containsKey(id)
+            ? 'STORAGE'
+            : 'PROCESS_AREA',
+        'current_location_id': lotLocations[id],
+      };
+    }
+    if (path.startsWith('notifications?')) {
+      if (notificationGate case final gate?) return gate.future;
+      final page = int.parse(Uri.parse(path).queryParameters['page']!);
+      return {
+        'items': records.skip(page * 20).take(20).toList(),
+        'totalElements': records.length,
+      };
+    }
+    if (path == 'nfc/resolve') {
+      if (tagOverride case final tag?) return tag;
+      return body?['uid'] == 'trolley'
+          ? {
+              'asset_type': 'TROLLEY',
+              'lot_id': 'lot-0',
+              'lot_status': 'DISPATCHED',
+            }
+          : {
+              'asset_type': 'MACHINE',
+              'process_id': 'process-1',
+              'station_code': 'STATION-01',
+            };
+    }
+    if (path.startsWith('station-visits/') && path.contains('/processes?')) {
+      return {'items': processRows, 'totalElements': 1};
+    }
+    if (path == 'station-visits/visit-0/receive-and-place') {
+      placement = body;
+      lotStatuses['lot-0'] = body?['destinationType'] == 'PROCESS_AREA'
+          ? 'AT_STATION'
+          : 'IN_STORAGE';
+      return {'lotId': 'lot-0', 'destinationType': body?['destinationType']};
+    }
+    throw StateError('Unexpected request: $method $path');
+  }
+}

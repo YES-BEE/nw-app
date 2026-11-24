@@ -16,16 +16,22 @@ class LotsPage extends StatefulWidget {
     required this.onBack,
     required this.onLogout,
     required this.onChangeStyle,
+    this.headerActions = const [],
+    this.active = true,
     this.onLinkTrolley,
     this.onDelinkTrolley,
+    this.onDispatchLot,
     super.key,
   });
   final LotsController controller;
   final VoidCallback onBack;
   final VoidCallback onLogout;
   final VoidCallback onChangeStyle;
+  final List<Widget> headerActions;
+  final bool active;
   final ValueChanged<Lot>? onLinkTrolley;
   final ValueChanged<Lot>? onDelinkTrolley;
+  final ValueChanged<Lot>? onDispatchLot;
 
   @override
   State<LotsPage> createState() => _LotsPageState();
@@ -63,8 +69,10 @@ class _LotsPageState extends State<LotsPage> {
 
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
+        headerActions: widget.headerActions,
         onBack: widget.onBack,
         body: InfiniteScrollView(
+          active: widget.active,
           showScrollToTop: true,
           key: PageStorageKey('lots-${state.styleId}'),
           canLoadMore:
@@ -173,12 +181,16 @@ class _LotsPageState extends State<LotsPage> {
                 itemCount: lots.length,
                 itemBuilder: (context, index) => LotListItem(
                   lot: lots[index],
-                  onLink: widget.onLinkTrolley == null
+                  onLink: state.dispatching || widget.onLinkTrolley == null
                       ? null
                       : () => widget.onLinkTrolley!(lots[index]),
-                  onDelink: widget.onDelinkTrolley == null
+                  onDelink: state.dispatching || widget.onDelinkTrolley == null
                       ? null
                       : () => widget.onDelinkTrolley!(lots[index]),
+                  onDispatch: state.dispatching || widget.onDispatchLot == null
+                      ? null
+                      : () => widget.onDispatchLot!(lots[index]),
+                  dispatching: state.dispatchingLotId == lots[index].id,
                 ),
               ),
             ),

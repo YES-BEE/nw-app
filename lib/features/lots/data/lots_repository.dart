@@ -1,5 +1,6 @@
 import '../../../core/data/page.dart';
 import '../domain/lot.dart';
+import 'lot_location_resolver.dart';
 
 typedef LotsReader = Future<Map<String, Object?>> Function(String path);
 
@@ -17,6 +18,26 @@ class LotsRepository {
       'styles/${Uri.encodeComponent(styleId)}/lots?page=$page&size=$size'
       '${search.isEmpty ? '' : '&search=${Uri.encodeQueryComponent(search)}'}',
     );
-    return Page.fromJson(response, Lot.fromJson);
+    final batch = Page.fromJson(response, (row) => row);
+    final resolver = LotLocationResolver(_read);
+    final lots = List<Lot?>.filled(batch.items.length, null);
+    var next = 0;
+    Future<void> resolveLocations() async {
+      while (next < batch.items.length) {
+        final index = next++;
+        final row = batch.items[index];
+        lots[index] = Lot.fromJson(
+          row,
+        ).withLocationName(await resolver.resolve(row));
+      }
+    }
+
+    await Future.wait(
+      List.generate(
+        lots.length < 3 ? lots.length : 3,
+        (_) => resolveLocations(),
+      ),
+    );
+    return Page(items: List.unmodifiable(lots.cast<Lot>()), total: batch.total);
   }
 }

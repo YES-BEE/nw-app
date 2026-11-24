@@ -16,12 +16,17 @@ import '../features/styles/presentation/styles_controller.dart';
 import '../features/styles/presentation/styles_page.dart';
 import '../features/styles/presentation/style_picker_sheet.dart';
 import 'app_theme.dart';
+import 'widgets/app_feedback.dart';
 import '../features/lots/data/lots_repository.dart';
+import '../features/lots/data/lot_dispatch_repository.dart';
+import '../features/lots/presentation/lot_dispatch_messages.dart';
 import '../features/lots/presentation/lots_controller.dart';
 import '../features/lots/presentation/lots_page.dart';
 import '../features/lots/data/trolley_link_repository.dart';
 import '../features/lots/presentation/trolley_scan_sheet.dart';
 import '../features/nfc/domain/nfc_service.dart';
+import '../features/tags/data/tags_repository.dart';
+import '../features/tags/presentation/tag_management_page.dart';
 
 /// Composes the two features and owns their controller lifetimes and navigation.
 class ProductionWorkspace extends StatefulWidget {
@@ -48,6 +53,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
   StylesController? _stylePickerController;
   ModalBottomSheetRoute<Lot>? _trolleyLinkRoute;
   bool _delinkingTrolley = false;
+  bool _tagsOpen = false;
 
   @override
   void initState() {
@@ -67,9 +73,11 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     FocusScope.of(context).unfocus();
     final controller = LotsController(
       repository: LotsRepository(widget.client.get),
+      dispatchRepository: LotDispatchRepository(widget.client),
       styleId: style.id,
       styleNumber: style.number,
       pageSize: widget.settings.lotPageSize,
+      initialStageOnly: widget.auth.isStyleConfigurator,
     );
     final previous = _lots;
     setState(() => _lots = controller);
@@ -118,7 +126,12 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
   Future<void> _linkTrolley(Lot lot) async {
     final service = widget.nfcService;
     final owner = _lots;
-    if (service == null || owner == null || _trolleyLinkRoute != null) return;
+    if (service == null ||
+        owner == null ||
+        owner.dispatching ||
+        _trolleyLinkRoute != null) {
+      return;
+    }
     FocusScope.of(context).unfocus();
     final route = nfcSheetRoute<Lot>(
       builder: (_) => TrolleyScanSheet(
@@ -137,7 +150,10 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
       await route.completed;
       if (mounted && identical(_lots, owner) && updated != null) {
         unawaited(owner.updateLinkedLot(updated));
-        _showTrolleySuccess(AppLocalizations.of(context).trolleyLinkSucceeded);
+        showAppFeedback(
+          context,
+          AppLocalizations.of(context).trolleyLinkSucceeded,
+        );
       }
     } finally {
       _trolleyLinkRoute = null;
@@ -146,7 +162,12 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
 
   Future<void> _delinkTrolley(Lot lot) async {
     final owner = _lots;
-    if (owner == null || !lot.canDelink || _delinkingTrolley) return;
+    if (owner == null ||
+        owner.dispatching ||
+        !lot.canDelink ||
+        _delinkingTrolley) {
+      return;
+    }
     final labels = AppLocalizations.of(context);
     setState(() => _delinkingTrolley = true);
     var message = labels.trolleyDelinkSucceeded;
@@ -174,38 +195,28 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     }
     if (mounted && identical(_lots, owner)) {
       if (message == labels.trolleyDelinkSucceeded) {
-        _showTrolleySuccess(message);
+        showAppFeedback(context, message);
       } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        showAppFeedback(context, message, isError: true);
       }
     }
   }
 
-  void _showTrolleySuccess(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.secondaryActionBackground,
-        shape: const RoundedRectangleBorder(borderRadius: AppTheme.cardRadius),
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle, color: AppColors.paper),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.paper,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _dispatchLot(Lot lot) async {
+    final owner = _lots;
+    if (!widget.auth.isStyleConfigurator ||
+        owner == null ||
+        _delinkingTrolley) {
+      return;
+    }
+    final labels = AppLocalizations.of(context);
+    final receipt = await owner.dispatch(lot);
+    if (!mounted || !identical(_lots, owner)) return;
+    if (receipt != null) {
+      showAppFeedback(context, labels.dispatchSucceeded(receipt.station));
+    } else if (owner.dispatchFailure case final failure?) {
+      showAppFeedback(context, failure.localize(labels), isError: true);
+    }
   }
 
   void _logout() => unawaited(widget.auth.logout());
@@ -235,25 +246,32 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: _lots == null,
+    canPop: _lots == null && !_tagsOpen,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && _lots != null) _back();
+      if (!didPop && _tagsOpen) {
+        setState(() => _tagsOpen = false);
+      } else if (!didPop && _lots != null) {
+        _back();
+      }
     },
     child: IndexedStack(
-      index: _lots == null ? 0 : 1,
+      index: _tagsOpen ? (_lots == null ? 1 : 2) : (_lots == null ? 0 : 1),
       children: [
         StylesPage(
-          active: _lots == null,
+          active: _lots == null && !_tagsOpen,
           controller: _styles,
           onViewLots: _viewLots,
           onLogout: _logout,
+          headerActions: _tagActions(context),
         ),
         if (_lots case final controller?)
           LotsPage(
+            active: !_tagsOpen,
             key: ValueKey(controller.styleId),
             controller: controller,
             onBack: _back,
             onLogout: _logout,
+            headerActions: _tagActions(context),
             onChangeStyle: () => unawaited(_chooseStyle()),
             onLinkTrolley: widget.nfcService == null
                 ? null
@@ -261,8 +279,30 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
             onDelinkTrolley: _delinkingTrolley
                 ? null
                 : (lot) => unawaited(_delinkTrolley(lot)),
+            onDispatchLot: _delinkingTrolley || !widget.auth.isStyleConfigurator
+                ? null
+                : (lot) => unawaited(_dispatchLot(lot)),
+          ),
+        if (_tagsOpen)
+          TagManagementPage(
+            repository: TagsRepository(widget.client),
+            service: widget.nfcService,
+            pageSize: widget.settings.tagPageSize,
+            onBack: () => setState(() => _tagsOpen = false),
+            onLogout: _logout,
           ),
       ],
     ),
   );
+
+  List<Widget> _tagActions(BuildContext context) =>
+      widget.auth.isStyleConfigurator
+      ? [
+          IconButton(
+            tooltip: AppLocalizations.of(context).tagManagement,
+            onPressed: () => setState(() => _tagsOpen = true),
+            icon: const Icon(Icons.nfc),
+          ),
+        ]
+      : const [];
 }

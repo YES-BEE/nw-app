@@ -1,4 +1,3 @@
-import 'package:nw_pad/features/lots/domain/trolley_link_failure.dart';
 import '../../support/test_app.dart';
 import 'package:nw_pad/core/network/authenticated_api_client.dart';
 
@@ -42,6 +41,7 @@ class PendingNfc implements NfcService {
 Map<String, Object?> linkedLot() => {
   'id': 'lot-1',
   'lot_number': 'LOT-01',
+  'current_route_sequence': 1,
   'quantity': 100,
   'status': 'READY',
   'trolley_id': 'trolley-1',
@@ -139,13 +139,18 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Trolley linked successfully.'), findsOneWidget);
+    final feedback = tester.widget<SnackBar>(find.byType(SnackBar));
+    expect(feedback.backgroundColor, const Color(0xFF15803D));
+    expect(feedback.behavior, SnackBarBehavior.fixed);
+    expect(feedback.content, isA<Text>());
     await tester.pumpWidget(const SizedBox());
     auth.dispose();
   });
 
   for (final entry in {
-    'UNKNOWN_NFC': 'Tag not found in the system.',
-    'NFC_NOT_ASSIGNED': 'Tag is not associated to a trolley.',
+    'UNKNOWN_NFC': 'No registered tag matches the scanned UID.',
+    'NFC_NOT_ASSIGNED': 'This tag has not been assigned to an asset.',
+    'NEW_BACKEND_RULE': 'This trolley is unavailable for this lot.',
   }.entries) {
     testWidgets('scanner displays ${entry.key} without returning to lots', (
       tester,
@@ -155,6 +160,7 @@ void main() {
           ApiFailureKind.request,
           status: 409,
           code: entry.key,
+          message: entry.value,
         );
       final nfc = PendingNfc();
       final auth = await openScanner(tester, api, nfc);
@@ -247,10 +253,10 @@ void main() {
       await expectLater(
         repository.link(lotId: 'lot-1', uid: '04:AA:BB:CC'),
         throwsA(
-          isA<TrolleyLinkFailure>().having(
+          isA<ApiFailure>().having(
             (failure) => failure.kind,
             'kind',
-            TrolleyLinkFailureKind.network,
+            ApiFailureKind.network,
           ),
         ),
       );

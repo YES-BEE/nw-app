@@ -59,6 +59,7 @@ class InfiniteApi extends ProductionApiFake {
         (offset) => {
           'id': 'lot-${page * 10 + offset}',
           'lot_number': 'LOT-${page * 10 + offset}',
+          'current_route_sequence': 1,
           'status': 'READY',
           'quantity': 100,
         },

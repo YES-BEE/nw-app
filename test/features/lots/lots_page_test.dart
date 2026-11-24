@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
 import 'package:nw_pad/app/app_theme.dart';
+import 'package:nw_pad/features/lots/presentation/widgets/lot_location_field.dart';
 
 import '../../support/auth_fakes.dart';
 import '../../support/production_api_fake.dart';
@@ -23,6 +24,8 @@ void main() {
               {
                 'id': 'linked',
                 'lot_number': 'LINKED-LOT',
+                'current_route_sequence': 1,
+                'status': 'READY',
                 'trolley_id': 'trolley',
               },
             ],
@@ -104,6 +107,8 @@ void main() {
         {
           'id': 'match-0',
           'lot_number': 'MATCH-0',
+          'current_route_sequence': 1,
+          'status': 'READY',
           'current_location_type': 'STORAGE',
         },
       ],
@@ -111,7 +116,8 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('MATCH-0'), findsOneWidget);
-    expect(find.text('Current location: Storage'), findsNWidgets(2));
+    expect(find.text('Current location'), findsNWidgets(2));
+    expect(find.text('Storage'), findsNWidgets(2));
     expect(find.text('Trolley: Not linked'), findsNothing);
 
     expect(
@@ -233,7 +239,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('LOT-01'), findsOneWidget);
     expect(find.text('Trolley: Not linked'), findsNothing);
-    expect(find.text('Current location: Process Area'), findsOneWidget);
+    expect(find.text('Process Area'), findsOneWidget);
+    expect(find.byType(LotLocationField), findsNWidgets(2));
 
     expect(find.text('LOT-02'), findsOneWidget);
     expect(find.text('Quantity: 100 kg'), findsOneWidget);

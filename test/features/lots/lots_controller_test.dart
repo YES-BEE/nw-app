@@ -7,6 +7,77 @@ import 'package:nw_pad/features/lots/data/lots_repository.dart';
 import 'package:nw_pad/features/lots/presentation/lots_controller.dart';
 
 void main() {
+  test(
+    'Style Configurator filters linked lots and excludes all lots beyond initial READY',
+    () async {
+      final rows = <Map<String, Object?>>[
+        {'id': 'unlinked', 'status': 'READY', 'current_route_sequence': 1},
+        {
+          'id': 'linked',
+          'status': 'READY',
+          'current_route_sequence': 1,
+          'trolley_id': 'trolley',
+        },
+        {'id': 'later-ready', 'status': 'READY', 'current_route_sequence': 2},
+        {'id': 'missing-sequence', 'status': 'READY'},
+        {
+          'id': 'missing-sequence-linked',
+          'status': 'READY',
+          'trolley_id': 'trolley',
+        },
+        {
+          'id': 'null-sequence',
+          'status': 'READY',
+          'current_route_sequence': null,
+        },
+        {
+          'id': 'null-sequence-linked',
+          'status': 'READY',
+          'current_route_sequence': null,
+          'trolley_id': 'trolley',
+        },
+        for (final status in [
+          'DISPATCHED',
+          'AT_STATION',
+          'IN_PROCESS',
+          'IN_STORAGE',
+          'READY_FOR_DISPATCH',
+          'AT_QC',
+          'COMPLETED',
+          'CANCELLED',
+        ])
+          {'id': status, 'status': status, 'current_route_sequence': 1},
+      ];
+      final controller = LotsController(
+        repository: LotsRepository(
+          (_) async => {'items': rows, 'totalElements': rows.length},
+        ),
+        styleId: 'style',
+        styleNumber: 'STYLE',
+        initialStageOnly: true,
+      );
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      expect(controller.lots.map((lot) => lot.id), ['unlinked']);
+      await controller.updateLinkedLot(
+        const Lot(
+          id: 'unlinked',
+          status: 'READY',
+          currentRouteSequence: 1,
+          trolleyId: 'new-trolley',
+        ),
+      );
+      expect(controller.lots, isEmpty);
+      controller.setTrolleyLinked(true);
+      expect(controller.lots.map((lot) => lot.id), ['unlinked', 'linked']);
+      rows.first['status'] = 'DISPATCHED';
+      rows.first['trolley_id'] = null;
+      await controller.refresh();
+      controller.setTrolleyLinked(false);
+      expect(controller.lots, isEmpty);
+    },
+  );
+
   test('only linked lots in editable statuses can be delinked', () {
     for (final status in ['READY', 'AT_STATION', 'READY_FOR_DISPATCH']) {
       expect(
@@ -66,43 +137,40 @@ void main() {
     },
   );
 
-  test(
-    'linking updates visible rows without changing page offsets',
-    () async {
-      final remaining = List.generate(5, (i) => {'id': 'lot-$i'});
-      final controller = LotsController(
-        repository: LotsRepository((path) async {
-          final query = Uri.parse(path).queryParameters;
-          expect(query['search'], 'denim');
-          final page = int.parse(query['page']!);
-          return {
-            'items': remaining.skip(page * 2).take(2).toList(),
-            'totalElements': remaining.length,
-          };
-        }),
-        styleId: 'style-1',
-        styleNumber: 'STYLE-01',
-        pageSize: 2,
-      )..search = 'denim';
-      addTearDown(controller.dispose);
-      await controller.refresh();
-      await controller.updateLinkedLot(
-        const Lot(id: 'lot-0', trolleyId: 'trolley'),
-      );
-      expect(controller.lots.map((lot) => lot.id), ['lot-1']);
-      await controller.loadMore();
-      expect(controller.hasMore, isTrue);
-      await controller.loadMore();
-      expect(controller.lots.map((lot) => lot.id), [
-        'lot-1',
-        'lot-2',
-        'lot-3',
-        'lot-4',
-      ]);
-      expect(controller.hasMore, isFalse);
-      expect(controller.search, 'denim');
-    },
-  );
+  test('linking updates visible rows without changing page offsets', () async {
+    final remaining = List.generate(5, (i) => {'id': 'lot-$i'});
+    final controller = LotsController(
+      repository: LotsRepository((path) async {
+        final query = Uri.parse(path).queryParameters;
+        expect(query['search'], 'denim');
+        final page = int.parse(query['page']!);
+        return {
+          'items': remaining.skip(page * 2).take(2).toList(),
+          'totalElements': remaining.length,
+        };
+      }),
+      styleId: 'style-1',
+      styleNumber: 'STYLE-01',
+      pageSize: 2,
+    )..search = 'denim';
+    addTearDown(controller.dispose);
+    await controller.refresh();
+    await controller.updateLinkedLot(
+      const Lot(id: 'lot-0', trolleyId: 'trolley'),
+    );
+    expect(controller.lots.map((lot) => lot.id), ['lot-1']);
+    await controller.loadMore();
+    expect(controller.hasMore, isTrue);
+    await controller.loadMore();
+    expect(controller.lots.map((lot) => lot.id), [
+      'lot-1',
+      'lot-2',
+      'lot-3',
+      'lot-4',
+    ]);
+    expect(controller.hasMore, isFalse);
+    expect(controller.search, 'denim');
+  });
 
   test('linked rows are hidden without shortening server pagination', () async {
     final controller = LotsController(
@@ -216,10 +284,7 @@ void main() {
     final controller = LotsController(
       repository: LotsRepository((path) {
         calls++;
-        expect(
-          path,
-          'styles/owner-style/lots?page=0&size=10',
-        );
+        expect(path, 'styles/owner-style/lots?page=0&size=10');
         return firstPage.future;
       }),
       styleId: 'owner-style',

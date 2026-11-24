@@ -1,14 +1,4 @@
-enum TrolleyLinkFailureKind {
-  unknownTag,
-  wrongAsset,
-  inactiveTag,
-  occupied,
-  alreadyLinked,
-  access,
-  network,
-  unconfirmed,
-  request,
-}
+enum TrolleyLinkFailureKind { unknownTag, wrongAsset, unconfirmed, request }
 
 class TrolleyLinkFailure implements Exception {
   const TrolleyLinkFailure(this.kind);

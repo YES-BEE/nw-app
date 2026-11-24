@@ -26,6 +26,39 @@ Map<String, Object?> profileResponse() => {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('scan API errors prefer detail and preserve backend wording', () async {
+    final api = HttpAuthApi(
+      baseUrl: 'https://backend.example',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'detail': 'Tag 04:AB is retired and cannot be used.',
+            'message': 'Different message',
+            'title': 'Conflict',
+            'code': 'NFC_RETIRED',
+          }),
+          409,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    await expectLater(
+      api.request(
+        'access',
+        'nfc/resolve',
+        method: 'POST',
+        body: {'uid': '04:AB'},
+      ),
+      throwsA(
+        isA<ApiFailure>().having(
+          (error) => error.message,
+          'message',
+          'Tag 04:AB is retired and cannot be used.',
+        ),
+      ),
+    );
+  });
+
   test('debug launches load the backend from the bundled config', () async {
     final api = await HttpAuthApi.fromConfiguration(
       client: MockClient((request) async {

@@ -8,12 +8,20 @@ void main() {
     final settings = await AppSettings.fromConfiguration();
     expect(settings.stylePageSize, 10);
     expect(settings.lotPageSize, 10);
+    expect(settings.tagPageSize, 10);
   });
 
   test('page size accepts configuration values and defaults safely', () {
     expect(AppSettings.fromEnvironment().stylePageSize, 10);
     expect(AppSettings.fromEnvironment().lotPageSize, 10);
+    expect(AppSettings.fromEnvironment().tagPageSize, 10);
     for (final value in [1, 15, '25', 100]) {
+      expect(
+        AppSettings.fromEnvironment(
+          defaults: {'TAG_PAGE_SIZE': value},
+        ).tagPageSize,
+        int.parse(value.toString()),
+      );
       expect(
         AppSettings.fromEnvironment(
           defaults: {'STYLE_PAGE_SIZE': value},
@@ -28,6 +36,12 @@ void main() {
       );
     }
     for (final value in [null, '', 'invalid', 0, -1, 101, 2.5]) {
+      expect(
+        AppSettings.fromEnvironment(
+          defaults: {'TAG_PAGE_SIZE': value},
+        ).tagPageSize,
+        10,
+      );
       expect(
         AppSettings.fromEnvironment(
           defaults: {'STYLE_PAGE_SIZE': value},

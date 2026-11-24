@@ -9,11 +9,13 @@ class WorkspaceScaffold extends StatelessWidget {
     required this.body,
     required this.onLogout,
     this.onBack,
+    this.headerActions = const [],
     super.key,
   });
   final Widget body;
   final VoidCallback onLogout;
   final VoidCallback? onBack;
+  final List<Widget> headerActions;
 
   @override
   Widget build(BuildContext context) => Theme(
@@ -50,6 +52,7 @@ class WorkspaceScaffold extends StatelessWidget {
           ],
         ),
         actions: [
+          ...headerActions,
           IconButton(
             tooltip: AppLocalizations.of(context).logOutAction,
             icon: const Icon(Icons.logout),
