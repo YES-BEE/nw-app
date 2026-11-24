@@ -134,48 +134,6 @@ class _TagManagementPageState extends State<TagManagementPage> {
     }
   });
 
-  Future<void> _details(ManagedTag selected) => _run(() async {
-    final tag = await widget.repository.get(selected.id);
-    if (!mounted) return;
-    final labels = AppLocalizations.of(context);
-    await _push(
-      DialogRoute<void>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: Text(labels.tagDetails),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tag.name, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                Text(labels.tagUid),
-                SelectableText(tag.uid),
-                const SizedBox(height: 12),
-                Text(
-                  tag.status == 'ACTIVE' ? labels.tagActive : labels.tagDeleted,
-                ),
-                Text(tag.assigned ? labels.tagAssigned : labels.tagUnassigned),
-                if (tag.assetType != null) ...[
-                  const SizedBox(height: 12),
-                  Text(labels.tagAssetType),
-                  Text(tag.assetType!.replaceAll('_', ' ')),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(labels.tagClose),
-            ),
-          ],
-        ),
-      ),
-    );
-  });
-
   Future<void> _delete(ManagedTag tag) => _run(() async {
     final labels = AppLocalizations.of(context);
     final confirmed = await _push(
@@ -185,12 +143,22 @@ class _TagManagementPageState extends State<TagManagementPage> {
           title: Text(labels.deleteTag),
           content: Text(labels.deleteTagDescription),
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(dialogContext, false),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: AppColors.secondaryActionBackground,
+                side: const BorderSide(
+                  color: AppColors.secondaryActionBackground,
+                ),
+              ),
               child: Text(labels.tagCancel),
             ),
-            TextButton(
+            FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
+              style: AppTheme.navyButtonStyle.copyWith(
+                minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+              ),
               child: Text(labels.deleteTag),
             ),
           ],
@@ -229,6 +197,9 @@ class _TagManagementPageState extends State<TagManagementPage> {
     builder: (context, _) {
       final state = _controller;
       final labels = AppLocalizations.of(context);
+      final cardActionStyle = AppTheme.navyButtonStyle.copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+      );
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
         onBack: widget.onBack,
@@ -322,80 +293,156 @@ class _TagManagementPageState extends State<TagManagementPage> {
                 itemBuilder: (context, index) {
                   final tag = state.tags[index];
                   return Card(
+                    color: AppColors.cardSurface,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 0,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: AppTheme.radius,
+                    ),
                     margin: const EdgeInsets.only(bottom: AppTheme.listItemGap),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.nfc, color: AppColors.styleIcon),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  tag.name,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: AppColors.styleIconSurface,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.nfc,
+                                  size: 27,
+                                  color: AppColors.styleIcon,
                                 ),
                               ),
-                              PopupMenuButton<String>(
-                                enabled: !_acting,
-                                onSelected: (value) {
-                                  switch (value) {
-                                    case 'details':
-                                      unawaited(_details(tag));
-                                    case 'edit':
-                                      unawaited(_edit(tag));
-                                    case 'delete':
-                                      unawaited(_delete(tag));
-                                    case 'restore':
-                                      unawaited(_restore(tag));
-                                  }
-                                },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(
-                                    value: 'details',
-                                    child: Text(labels.tagDetails),
-                                  ),
-                                  if (tag.status == 'ACTIVE') ...[
-                                    PopupMenuItem(
-                                      value: 'edit',
-                                      child: Text(labels.editTag),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tag.name,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            color: AppColors.textPrimary,
+                                            fontWeight: FontWeight.w700,
+                                            height: 1.25,
+                                          ),
                                     ),
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Text(labels.deleteTag),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        _TagStatusBadge(
+                                          label: tag.status == 'ACTIVE'
+                                              ? labels.tagActive
+                                              : labels.tagDeleted,
+                                          active: tag.status == 'ACTIVE',
+                                        ),
+                                        Text(
+                                          tag.assigned
+                                              ? labels.tagAssigned
+                                              : labels.tagUnassigned,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: AppColors.textSecondary,
+                                              ),
+                                        ),
+                                      ],
                                     ),
-                                  ] else
-                                    PopupMenuItem(
-                                      value: 'restore',
-                                      child: Text(labels.restoreTag),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            tag.uid,
-                            style: Theme.of(context).textTheme.bodyMedium,
+                          const SizedBox(height: 12),
+                          const Divider(
+                            height: 1,
+                            color: AppColors.inputBorder,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 12),
                           Text(
-                            [
-                              tag.status == 'ACTIVE'
-                                  ? labels.tagActive
-                                  : labels.tagDeleted,
-                              tag.assigned
-                                  ? labels.tagAssigned
-                                  : labels.tagUnassigned,
-                              if (tag.assetType != null)
-                                tag.assetType!.replaceAll('_', ' '),
-                            ].join(' · '),
-                            style: Theme.of(context).textTheme.labelMedium,
+                            labels.tagUid,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                          const SizedBox(height: 2),
+                          SelectableText(
+                            tag.uid,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          if (tag.assetType != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              '${labels.tagAssetType}: ${tag.assetType!.replaceAll('_', ' ')}',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: AppColors.textSecondary),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: tag.status == 'ACTIVE'
+                                ? [
+                                    FilledButton.icon(
+                                      onPressed: _acting
+                                          ? null
+                                          : () => _edit(tag),
+                                      style: cardActionStyle,
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 20,
+                                      ),
+                                      label: Text(labels.editTag),
+                                    ),
+                                    FilledButton.icon(
+                                      onPressed: _acting
+                                          ? null
+                                          : () => _delete(tag),
+                                      style: cardActionStyle.copyWith(
+                                        backgroundColor: WidgetStatePropertyAll(
+                                          Theme.of(context).colorScheme.error,
+                                        ),
+                                        side: const WidgetStatePropertyAll(
+                                          BorderSide.none,
+                                        ),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        size: 20,
+                                      ),
+                                      label: Text(labels.deleteTag),
+                                    ),
+                                  ]
+                                : [
+                                    FilledButton.icon(
+                                      onPressed: _acting
+                                          ? null
+                                          : () => _restore(tag),
+                                      style: cardActionStyle,
+                                      icon: const Icon(Icons.restore, size: 20),
+                                      label: Text(labels.restoreTag),
+                                    ),
+                                  ],
                           ),
                         ],
                       ),
@@ -418,4 +465,43 @@ class _TagManagementPageState extends State<TagManagementPage> {
       );
     },
   );
+}
+
+class _TagStatusBadge extends StatelessWidget {
+  const _TagStatusBadge({required this.label, required this.active});
+  final String label;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = active
+        ? AppColors.dispatchBackground
+        : Theme.of(context).colorScheme.error;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

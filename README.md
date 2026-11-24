@@ -81,8 +81,9 @@ these actions; the backend still enforces lot ownership and trolley availability
 Style Configurators can open **Tag management** from the NFC icon in either
 listing header. Scan a physical tag, enter its name, and save it using
 `POST /nfc-tags`; unknown tags are registered without calling `/nfc/resolve`.
-The tag screen supports server search, infinite paging, details, editing,
-deletion, and restoring deleted tags. `TAG_PAGE_SIZE` controls its initial and
+The tag screen supports server search, infinite paging, editing,
+deletion, and restoring deleted tags. Edit and Delete appear directly on each
+active tag card. `TAG_PAGE_SIZE` controls its initial and
 subsequent page size (default 10). New tags are unassigned and available for the
 existing NW Track asset configuration workflows. Assigned tags cannot be deleted
 until unassigned; backend error details appear directly in the app.

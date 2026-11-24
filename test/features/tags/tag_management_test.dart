@@ -303,11 +303,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete tag'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete tag'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Delete tag'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, 'Delete tag'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Unassign the tag before deleting it'), findsOneWidget);
       expect(find.text('Trolley tag'), findsOneWidget);
