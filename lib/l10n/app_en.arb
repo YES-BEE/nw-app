@@ -869,6 +869,8 @@
   "@tagScanAgain": {"description": "Replace physical UID by scanning."},
   "tagAssetType": "Asset type",
   "@tagAssetType": {"description": "Assigned asset type label."},
+  "tagNotAssigned": "Not assigned",
+  "@tagNotAssigned": {"description": "Asset type value when a tag has no asset assignment."},
   "tagCancel": "Cancel",
   "@tagCancel": {"description": "Cancel tag editing or deletion."},
   "tagClose": "Close",

@@ -303,7 +303,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete tag'));
+      await tester.tap(find.byTooltip('Delete tag'));
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(

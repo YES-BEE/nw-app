@@ -140,7 +140,6 @@ class _TagManagementPageState extends State<TagManagementPage> {
       DialogRoute<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(labels.deleteTag),
           content: Text(labels.deleteTagDescription),
           actions: [
             OutlinedButton(
@@ -197,9 +196,6 @@ class _TagManagementPageState extends State<TagManagementPage> {
     builder: (context, _) {
       final state = _controller;
       final labels = AppLocalizations.of(context);
-      final cardActionStyle = AppTheme.navyButtonStyle.copyWith(
-        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
-      );
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
         onBack: widget.onBack,
@@ -316,8 +312,8 @@ class _TagManagementPageState extends State<TagManagementPage> {
                                   color: AppColors.styleIconSurface,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Icon(
-                                  Icons.nfc,
+                                child: Icon(
+                                  _tagAssetIcon(tag.assetType),
                                   size: 27,
                                   color: AppColors.styleIcon,
                                 ),
@@ -367,12 +363,53 @@ class _TagManagementPageState extends State<TagManagementPage> {
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: 4),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: tag.status == 'ACTIVE'
+                                    ? [
+                                        IconButton(
+                                          tooltip: labels.editTag,
+                                          onPressed: _acting
+                                              ? null
+                                              : () => _edit(tag),
+                                          color: AppColors
+                                              .secondaryActionBackground,
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            size: 20,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: labels.deleteTag,
+                                          onPressed: _acting
+                                              ? null
+                                              : () => _delete(tag),
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.error,
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ]
+                                    : [
+                                        IconButton(
+                                          tooltip: labels.restoreTag,
+                                          onPressed: _acting
+                                              ? null
+                                              : () => _restore(tag),
+                                          color: AppColors
+                                              .secondaryActionBackground,
+                                          icon: const Icon(
+                                            Icons.restore,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ],
+                              ),
                             ],
-                          ),
-                          const SizedBox(height: 12),
-                          const Divider(
-                            height: 1,
-                            color: AppColors.inputBorder,
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -389,60 +426,11 @@ class _TagManagementPageState extends State<TagManagementPage> {
                                   fontWeight: FontWeight.w600,
                                 ),
                           ),
-                          if (tag.assetType != null) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              '${labels.tagAssetType}: ${tag.assetType!.replaceAll('_', ' ')}',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.textSecondary),
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: tag.status == 'ACTIVE'
-                                ? [
-                                    FilledButton.icon(
-                                      onPressed: _acting
-                                          ? null
-                                          : () => _edit(tag),
-                                      style: cardActionStyle,
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 20,
-                                      ),
-                                      label: Text(labels.editTag),
-                                    ),
-                                    FilledButton.icon(
-                                      onPressed: _acting
-                                          ? null
-                                          : () => _delete(tag),
-                                      style: cardActionStyle.copyWith(
-                                        backgroundColor: WidgetStatePropertyAll(
-                                          Theme.of(context).colorScheme.error,
-                                        ),
-                                        side: const WidgetStatePropertyAll(
-                                          BorderSide.none,
-                                        ),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.delete_outline,
-                                        size: 20,
-                                      ),
-                                      label: Text(labels.deleteTag),
-                                    ),
-                                  ]
-                                : [
-                                    FilledButton.icon(
-                                      onPressed: _acting
-                                          ? null
-                                          : () => _restore(tag),
-                                      style: cardActionStyle,
-                                      icon: const Icon(Icons.restore, size: 20),
-                                      label: Text(labels.restoreTag),
-                                    ),
-                                  ],
+                          const SizedBox(height: 8),
+                          Text(
+                            '${labels.tagAssetType}: ${tag.assetType?.replaceAll('_', ' ') ?? labels.tagNotAssigned}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AppColors.textSecondary),
                           ),
                         ],
                       ),
@@ -466,6 +454,17 @@ class _TagManagementPageState extends State<TagManagementPage> {
     },
   );
 }
+
+IconData _tagAssetIcon(String? assetType) =>
+    switch (assetType?.trim().toUpperCase()) {
+      'TROLLEY' => Icons.shopping_cart_outlined,
+      'STATION' => Icons.factory_outlined,
+      'PROCESS' => Icons.account_tree_outlined,
+      'MACHINE' => Icons.precision_manufacturing_outlined,
+      'STORAGE_AREA' => Icons.warehouse_outlined,
+      'STORAGE_UNIT' => Icons.inventory_2_outlined,
+      _ => Icons.nfc,
+    };
 
 class _TagStatusBadge extends StatelessWidget {
   const _TagStatusBadge({required this.label, required this.active});
