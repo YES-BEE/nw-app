@@ -26,6 +26,78 @@ Map<String, Object?> profileResponse() => {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('profile reads module keys from the backend module records', () async {
+    final api = HttpAuthApi(
+      baseUrl: 'https://backend.example',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            ...profileResponse(),
+            'role': 'STYLE_CONFIGURATOR',
+            'modules': [
+              {'key': 'tags', 'name': 'Tag Management', 'built_in': true},
+              {'key': 'lots', 'name': 'Lots', 'built_in': true},
+              {'key': 'tags', 'name': 'Duplicate key', 'built_in': true},
+            ],
+          }),
+          200,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    final profile = await api.profile('access');
+    expect(profile.moduleKeys, {'tags', 'lots'});
+    expect(profile.hasModule('tags'), isTrue);
+    expect(profile.hasModule('storage'), isFalse);
+    expect(() => profile.moduleKeys.add('storage'), throwsUnsupportedError);
+  });
+
+  test(
+    'missing or empty modules never grants tag access from role or permissions',
+    () {
+      for (final extra in <Map<String, Object?>>[
+        {},
+        {'modules': null},
+        {'modules': []},
+      ]) {
+        final profile = AuthProfile.fromResponse({
+          ...profileResponse(),
+          'role': 'STYLE_CONFIGURATOR',
+          'permissions': ['CONFIGURE'],
+          ...extra,
+        });
+        expect(profile.hasModule('tags'), isFalse);
+      }
+    },
+  );
+
+  test('malformed module grants are rejected', () {
+    for (final modules in <Object>[
+      'tags',
+      ['tags'],
+      [
+        {'name': 'tags'},
+      ],
+      [
+        {'key': ''},
+      ],
+    ]) {
+      expect(
+        () => AuthProfile.fromResponse({
+          ...profileResponse(),
+          'modules': modules,
+        }),
+        throwsA(
+          isA<ApiFailure>().having(
+            (error) => error.kind,
+            'kind',
+            ApiFailureKind.invalidResponse,
+          ),
+        ),
+      );
+    }
+  });
+
   test('scan API errors prefer detail and preserve backend wording', () async {
     final api = HttpAuthApi(
       baseUrl: 'https://backend.example',

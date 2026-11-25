@@ -22,6 +22,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
     displayName: 'Creator',
     mustChangePassword: false,
     role: 'STYLE_CONFIGURATOR',
+    moduleKeys: {'lots', 'tags'},
   );
   @override
   Future<Map<String, Object?>> request(

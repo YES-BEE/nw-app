@@ -18,6 +18,7 @@ class SmokeApi extends FakeAuthApi implements ResourceApi {
     displayName: 'Creator',
     mustChangePassword: false,
     role: 'STYLE_CONFIGURATOR',
+    moduleKeys: {'lots', 'tags'},
   );
 
   @override

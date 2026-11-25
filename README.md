@@ -79,7 +79,9 @@ the scanned trolley tag on the server, and remove the lot after linking. This us
 these actions; the backend still enforces lot ownership and trolley availability.
 
 Style Configurators can open **Tag management** from the NFC icon in either
-listing header. Scan a physical tag, enter its name, and save it using
+listing header when their current `/auth/me` profile grants the `tags` module.
+Missing or empty grants hide the entry; updated profile grants also close an
+open tag screen if access is removed. Scan a physical tag, enter its name, and save it using
 `POST /nfc-tags`; unknown tags are registered without calling `/nfc/resolve`.
 The tag screen supports server search, infinite paging, editing,
 deletion, and restoring deleted tags. Asset icons identify the tag type; Edit,

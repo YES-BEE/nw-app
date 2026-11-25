@@ -58,6 +58,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
   @override
   void initState() {
     super.initState();
+    widget.auth.addListener(_accessChanged);
     _styles = StylesController(
       repository: StylesRepository(
         widget.client.get,
@@ -66,6 +67,27 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
       pageSize: widget.settings.stylePageSize,
     );
     unawaited(_styles.refresh());
+  }
+
+  void _accessChanged() {
+    if (!mounted) return;
+    setState(() {
+      if (!widget.auth.canManageTags) _tagsOpen = false;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant ProductionWorkspace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.auth != widget.auth) {
+      oldWidget.auth.removeListener(_accessChanged);
+      widget.auth.addListener(_accessChanged);
+      if (!widget.auth.canManageTags) _tagsOpen = false;
+    }
+  }
+
+  void _openTags() {
+    if (widget.auth.canManageTags) setState(() => _tagsOpen = true);
   }
 
   void _viewLots(ProductionStyle style) {
@@ -223,6 +245,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
 
   @override
   void dispose() {
+    widget.auth.removeListener(_accessChanged);
     _stylePickerController?.dispose();
     _stylePickerController = null;
     final pickerRoute = _stylePickerRoute;
@@ -295,12 +318,11 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     ),
   );
 
-  List<Widget> _tagActions(BuildContext context) =>
-      widget.auth.isStyleConfigurator
+  List<Widget> _tagActions(BuildContext context) => widget.auth.canManageTags
       ? [
           IconButton(
             tooltip: AppLocalizations.of(context).tagManagement,
-            onPressed: () => setState(() => _tagsOpen = true),
+            onPressed: _openTags,
             icon: const Icon(Icons.nfc),
           ),
         ]

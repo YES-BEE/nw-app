@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nw_pad/core/network/api_failure.dart';
 import 'package:nw_pad/core/network/authenticated_api_client.dart';
 import 'package:nw_pad/features/nfc/domain/nfc_service.dart';
 import 'package:nw_pad/features/tags/data/tags_repository.dart';
@@ -13,6 +12,7 @@ import '../../support/auth_fakes.dart';
 import '../../support/production_api_fake.dart';
 import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
+import 'package:nw_pad/features/auth/domain/auth_models.dart';
 
 Map<String, Object?> tagJson({
   String id = 'tag-1',
@@ -128,6 +128,18 @@ class TapNfc implements NfcService {
 }
 
 class TagWorkspaceApi extends ProductionApiFake {
+  Set<String> moduleKeys = {'lots', 'tags'};
+  int tagRequests = 0;
+
+  @override
+  Future<AuthProfile> profile(String token) async => AuthProfile(
+    username: 'creator',
+    displayName: 'Creator',
+    mustChangePassword: false,
+    role: 'STYLE_CONFIGURATOR',
+    moduleKeys: Set.unmodifiable(moduleKeys),
+  );
+
   @override
   Future<Map<String, Object?>> request(
     String token,
@@ -136,16 +148,79 @@ class TagWorkspaceApi extends ProductionApiFake {
     Map<String, Object?>? body,
   }) {
     if (path.startsWith('nfc-tags?')) {
+      tagRequests++;
       return Future.value({
         'items': [tagJson()],
         'totalElements': 1,
       });
+    }
+    if (path == 'nfc-tags/tag-1' && method == 'GET') {
+      return Future.value(tagJson());
     }
     return super.request(token, path, method: method, body: body);
   }
 }
 
 void main() {
+  testWidgets('tag entry is hidden in both headers without the tags module', (
+    tester,
+  ) async {
+    final api = TagWorkspaceApi()..moduleKeys = {'lots'};
+    final auth = AuthController(api: api, store: MemorySessionStore());
+    await auth.signIn('creator', 'secret');
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          auth: auth,
+          client: AuthenticatedApiClient(transport: api, session: auth),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(auth.canManageTags, isFalse);
+    expect(find.byTooltip('Tag management'), findsNothing);
+    await tester.tap(find.text('View lots'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Tag management'), findsNothing);
+    expect(api.tagRequests, 0);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
+  testWidgets('updated profile grants close tag management and its editor', (
+    tester,
+  ) async {
+    final api = TagWorkspaceApi();
+    final auth = AuthController(api: api, store: MemorySessionStore());
+    await auth.signIn('creator', 'secret');
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          auth: auth,
+          client: AuthenticatedApiClient(transport: api, session: auth),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tag management'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit tag'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TagEditorSheet), findsOneWidget);
+    api.moduleKeys = {'lots'};
+    await auth.signIn('creator', 'secret');
+    await tester.pumpAndSettle();
+    expect(find.byType(TagEditorSheet), findsNothing);
+    expect(find.byType(TagManagementPage), findsNothing);
+    expect(find.byTooltip('Tag management'), findsNothing);
+    expect(find.text('My styles'), findsOneWidget);
+    api.moduleKeys = {'lots', 'tags'};
+    await auth.signIn('creator', 'secret');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Tag management'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
   testWidgets('header access preserves styles and lots navigation', (
     tester,
   ) async {
