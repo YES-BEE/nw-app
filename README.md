@@ -106,12 +106,10 @@ from both views, including after trolley release, refresh and reopening. Paging
 still counts the full backend response so hidden rows cannot skip later lots.
 Linking updates the selected lot, while delinking refreshes the list.
 
-Style Configurators can dispatch a linked READY lot at route sequence 1 using
-`POST /lots/{id}/dispatch`. The backend chooses the first route station, changes
-the lot to DISPATCHED and publishes an INCOMING_LOT event through its existing
-outbox. The app disables conflicting actions during dispatch, validates the
-returned lot/visit/destination, and refreshes the lot status after the write.
-The backend enforces ownership and rejects repeated or later-stage dispatches.
+Style Configurator lot cards expose trolley linking and delinking only.
+They do not expose Dispatch or call `POST /lots/{id}/dispatch`, which the
+backend blocks for this role. Process Managers retain their existing Dispatch
+action for eligible lots.
 
 Assigned, on-shift Process Managers see the resulting notification in Incoming
 lots. That view refreshes every 15 seconds while foregrounded and on resume,

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/app.dart';
@@ -6,7 +5,6 @@ import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/core/network/authenticated_api_client.dart';
 import 'package:nw_pad/features/auth/domain/auth_models.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
-import 'package:nw_pad/features/lots/presentation/lot_receiving_page.dart';
 import '../../support/auth_fakes.dart';
 import '../../support/nfc_fakes.dart';
 import '../../support/production_api_fake.dart';
@@ -28,11 +26,7 @@ class DispatchApi extends ProductionApiFake {
   bool manager = false;
   bool notified = false;
   int inboxReads = 0;
-  ApiFailure? dispatchFailure;
-  Completer<Map<String, Object?>>? dispatchGate;
   int dispatchCalls = 0;
-  String? dispatchMethod;
-  Map<String, Object?>? dispatchBody;
 
   @override
   Future<AuthProfile> profile(String token) async => AuthProfile(
@@ -51,15 +45,7 @@ class DispatchApi extends ProductionApiFake {
   }) async {
     if (path == 'lots/lot-1/dispatch') {
       dispatchCalls++;
-      dispatchMethod = method;
-      dispatchBody = body;
-      if (dispatchFailure case final failure?) throw failure;
-      final result = dispatchGate == null
-          ? receipt
-          : await dispatchGate!.future;
-      status = 'DISPATCHED';
-      notified = true;
-      return result;
+      throw StateError('Style Configurator must not request dispatch');
     }
     if (path.startsWith('styles/style-1/lots?')) {
       return {
@@ -123,14 +109,33 @@ Future<AuthController> mountLots(WidgetTester tester, DispatchApi api) async {
 }
 
 void main() {
+  testWidgets('linked initial lots allow delink without exposing dispatch', (
+    tester,
+  ) async {
+    final api = DispatchApi();
+    final auth = await mountLots(tester, api);
+    expect(find.text('LOT-01'), findsOneWidget);
+    expect(find.text('Dispatch'), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Delink'))
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dispatch'), findsNothing);
+    expect(api.dispatchCalls, 0);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
   testWidgets(
-    'dispatched Style Configurator lots stay hidden after refresh and reopening',
+    'lots dispatched elsewhere stay hidden after refresh and reopening',
     (tester) async {
       final api = DispatchApi();
       final auth = await mountLots(tester, api);
-      await tester.tap(find.text('Dispatch'));
-      await tester.pumpAndSettle();
-      expect(find.text('LOT-01'), findsNothing);
+      api.status = 'DISPATCHED';
       api.linked = false;
       await tester.tap(find.byTooltip('Refresh'));
       await tester.pumpAndSettle();
@@ -145,6 +150,8 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'Linked'));
       await tester.pumpAndSettle();
       expect(find.text('LOT-01'), findsNothing);
+      expect(find.text('Dispatch'), findsNothing);
+      expect(api.dispatchCalls, 0);
       await tester.pumpWidget(const SizedBox());
       auth.dispose();
     },
@@ -182,81 +189,6 @@ void main() {
     },
   );
 
-  testWidgets(
-    'dispatches once and the manager can view the incoming notification',
-    (tester) async {
-      final api = DispatchApi();
-      final auth = await mountLots(tester, api);
-      await tester.tap(find.text('Dispatch'));
-      await tester.pumpAndSettle();
-      expect(api.dispatchCalls, 1);
-      expect(api.dispatchMethod, 'POST');
-      expect(api.dispatchBody, isNull);
-      expect(find.text('Lot dispatched to STATION-01.'), findsOneWidget);
-      expect(find.text('LOT-01'), findsNothing);
-      expect(find.text('Dispatch'), findsNothing);
-      expect(find.text('Delink'), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-      auth.dispose();
-      // A second session opens the existing manager receiving view.
-      api.manager = true;
-      final manager = AuthController(api: api, store: MemorySessionStore());
-      await manager.signIn('manager', 'secret');
-      await tester.pumpWidget(
-        NwPadApp(
-          authController: manager,
-          resourceClient: AuthenticatedApiClient(
-            transport: api,
-            session: manager,
-          ),
-          nfcService: UnsupportedNfcService(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(LotReceivingPage), findsOneWidget);
-      expect(find.text('LOT-01'), findsOneWidget);
-      expect(find.text('Destination: STATION-01'), findsOneWidget);
-      expect(find.text('Accept'), findsOneWidget);
-      expect(find.text('Dispatch'), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
-
-  testWidgets('pending dispatch disables dispatch and delink actions', (
-    tester,
-  ) async {
-    final gate = Completer<Map<String, Object?>>();
-    final api = DispatchApi()..dispatchGate = gate;
-    final auth = await mountLots(tester, api);
-    final dispatchButton = find.widgetWithText(FilledButton, 'Dispatch');
-    final dispatch = tester.widget<FilledButton>(dispatchButton).onPressed!;
-    dispatch();
-    dispatch();
-    await tester.pump();
-    expect(api.dispatchCalls, 1);
-    expect(find.text('Dispatching…'), findsOneWidget);
-    expect(
-      tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Dispatching…'),
-          )
-          .onPressed,
-      isNull,
-    );
-    expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Delink'))
-          .onPressed,
-      isNull,
-    );
-    gate.complete(receipt);
-    await tester.pumpAndSettle();
-    expect(api.dispatchCalls, 1);
-    expect(find.text('LOT-01'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    auth.dispose();
-  });
-
   for (final state in [
     (linked: false, status: 'READY', sequence: 1),
     (linked: true, status: 'AT_STATION', sequence: 1),
@@ -281,47 +213,4 @@ void main() {
       auth.dispose();
     });
   }
-
-  testWidgets('failed dispatch shows feedback without a false success', (
-    tester,
-  ) async {
-    final api = DispatchApi()
-      ..dispatchFailure = const ApiFailure(ApiFailureKind.access, status: 403);
-    final auth = await mountLots(tester, api);
-    await tester.tap(find.text('Dispatch'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('You do not have permission to dispatch this lot.'),
-      findsOneWidget,
-    );
-    expect(find.text('Status: Ready'), findsOneWidget);
-    expect(api.notified, isFalse);
-    expect(api.dispatchCalls, 1);
-    await tester.pumpWidget(const SizedBox());
-    auth.dispose();
-  });
-
-  testWidgets('unconfirmed write reconciles status without retrying dispatch', (
-    tester,
-  ) async {
-    final gate = Completer<Map<String, Object?>>();
-    final api = DispatchApi()..dispatchGate = gate;
-    final auth = await mountLots(tester, api);
-    await tester.tap(find.text('Dispatch'));
-    await tester.pump();
-    gate.complete({});
-    await tester.pumpAndSettle();
-    expect(api.dispatchCalls, 1);
-    expect(find.text('LOT-01'), findsNothing);
-    expect(find.text('Dispatch'), findsNothing);
-    expect(
-      find.text(
-        'Dispatch could not be confirmed. Refresh the list before trying again.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Lot dispatched to STATION-01.'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    auth.dispose();
-  });
 }

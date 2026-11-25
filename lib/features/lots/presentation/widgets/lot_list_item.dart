@@ -9,20 +9,11 @@ import '../../../../app/app_theme.dart';
 import '../../../../app/formatters/status_label.dart';
 
 class LotListItem extends StatelessWidget {
-  const LotListItem({
-    required this.lot,
-    this.onLink,
-    this.onDelink,
-    this.onDispatch,
-    this.dispatching = false,
-    super.key,
-  });
+  const LotListItem({required this.lot, this.onLink, this.onDelink, super.key});
 
   final Lot lot;
   final VoidCallback? onLink;
   final VoidCallback? onDelink;
-  final VoidCallback? onDispatch;
-  final bool dispatching;
 
   @override
   Widget build(BuildContext context) {
@@ -103,27 +94,6 @@ class LotListItem extends StatelessWidget {
               lot.linked
                   ? AppLocalizations.of(context).delinkTrolley
                   : AppLocalizations.of(context).linkTrolley,
-            ),
-          ),
-        ],
-        if (lot.canDispatch || dispatching) ...[
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            style: AppTheme.dispatchButtonStyle,
-            onPressed: dispatching ? null : onDispatch,
-            icon: dispatching
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.dispatchForeground,
-                    ),
-                  )
-                : const Icon(Icons.local_shipping_outlined),
-            label: Text(
-              dispatching
-                  ? AppLocalizations.of(context).dispatchingLot
-                  : AppLocalizations.of(context).dispatchLot,
             ),
           ),
         ],

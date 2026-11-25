@@ -18,8 +18,6 @@ import '../features/styles/presentation/style_picker_sheet.dart';
 import 'app_theme.dart';
 import 'widgets/app_feedback.dart';
 import '../features/lots/data/lots_repository.dart';
-import '../features/lots/data/lot_dispatch_repository.dart';
-import '../features/lots/presentation/lot_dispatch_messages.dart';
 import '../features/lots/presentation/lots_controller.dart';
 import '../features/lots/presentation/lots_page.dart';
 import '../features/lots/data/trolley_link_repository.dart';
@@ -95,7 +93,6 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     FocusScope.of(context).unfocus();
     final controller = LotsController(
       repository: LotsRepository(widget.client.get),
-      dispatchRepository: LotDispatchRepository(widget.client),
       styleId: style.id,
       styleNumber: style.number,
       pageSize: widget.settings.lotPageSize,
@@ -148,10 +145,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
   Future<void> _linkTrolley(Lot lot) async {
     final service = widget.nfcService;
     final owner = _lots;
-    if (service == null ||
-        owner == null ||
-        owner.dispatching ||
-        _trolleyLinkRoute != null) {
+    if (service == null || owner == null || _trolleyLinkRoute != null) {
       return;
     }
     FocusScope.of(context).unfocus();
@@ -184,10 +178,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
 
   Future<void> _delinkTrolley(Lot lot) async {
     final owner = _lots;
-    if (owner == null ||
-        owner.dispatching ||
-        !lot.canDelink ||
-        _delinkingTrolley) {
+    if (owner == null || !lot.canDelink || _delinkingTrolley) {
       return;
     }
     final labels = AppLocalizations.of(context);
@@ -221,23 +212,6 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
       } else {
         showAppFeedback(context, message, isError: true);
       }
-    }
-  }
-
-  Future<void> _dispatchLot(Lot lot) async {
-    final owner = _lots;
-    if (!widget.auth.isStyleConfigurator ||
-        owner == null ||
-        _delinkingTrolley) {
-      return;
-    }
-    final labels = AppLocalizations.of(context);
-    final receipt = await owner.dispatch(lot);
-    if (!mounted || !identical(_lots, owner)) return;
-    if (receipt != null) {
-      showAppFeedback(context, labels.dispatchSucceeded(receipt.station));
-    } else if (owner.dispatchFailure case final failure?) {
-      showAppFeedback(context, failure.localize(labels), isError: true);
     }
   }
 
@@ -302,9 +276,6 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
             onDelinkTrolley: _delinkingTrolley
                 ? null
                 : (lot) => unawaited(_delinkTrolley(lot)),
-            onDispatchLot: _delinkingTrolley || !widget.auth.isStyleConfigurator
-                ? null
-                : (lot) => unawaited(_dispatchLot(lot)),
           ),
         if (_tagsOpen)
           TagManagementPage(
