@@ -1,5 +1,6 @@
 import '../domain/incoming_lot.dart';
 import '../domain/placement_scan.dart';
+import '../domain/process_execution.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../notifications/domain/app_notification.dart';
 
@@ -54,7 +55,7 @@ class LotReceivingRepository {
       visitId: notification.visitId!,
       lotId: notification.lotId!,
       number: notification.lotNumber!,
-      station: notification.station!,
+      station: notification.stationName ?? notification.station!,
       styleNumber: notification.styleNumber,
     );
   }
@@ -62,7 +63,11 @@ class LotReceivingRepository {
   Future<Map<String, Object?>> _resolve(String uid) =>
       _client.request('nfc/resolve', method: 'POST', body: {'uid': uid});
 
-  Future<PlacementScan?> receive(IncomingLot lot, String uid) async {
+  Future<PlacementScan?> receive(
+    IncomingLot lot,
+    String uid, {
+    List<ProcessExecution>? processes,
+  }) async {
     final tag = await _resolve(uid);
     final visit = Uri.encodeComponent(lot.visitId);
     final Map<String, Object?> body;
@@ -81,8 +86,16 @@ class LotReceivingRepository {
     } else {
       // Translate the scanned process to the execution ID required by the API.
       // Eligibility, station and process state are validated by the backend.
+      String? knownExecution;
+      for (final process in processes ?? <ProcessExecution>[]) {
+        if (process.processId == processId && processId != null) {
+          knownExecution = process.id;
+          break;
+        }
+      }
       final execution =
           executionId ??
+          knownExecution ??
           (processId == null ? null : await _findExecution(visit, processId));
       body = {
         'destinationType': 'PROCESS_AREA',

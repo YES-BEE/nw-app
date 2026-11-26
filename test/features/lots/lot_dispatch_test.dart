@@ -17,6 +17,7 @@ const receipt = <String, Object?>{
   'visitId': 'visit-1',
   'destinationStationId': 'station-1',
   'destinationStation': 'STATION-01',
+  'routeSequence': 1,
 };
 
 class DispatchApi extends ProductionApiFake {
@@ -43,6 +44,27 @@ class DispatchApi extends ProductionApiFake {
     String method = 'GET',
     Map<String, Object?>? body,
   }) async {
+    if (path == 'auth/me') {
+      return {
+        'processAssignments': [
+          {
+            'processId': 'process-1',
+            'stationId': 'station-1',
+            'activeOnShift': true,
+            'processActive': true,
+            'stationActive': true,
+          },
+        ],
+      };
+    }
+    if (path.startsWith('station-visits/visit-1/processes?')) {
+      return {
+        'items': [
+          {'id': 'execution-1', 'process_id': 'process-1', 'status': 'PENDING'},
+        ],
+        'totalElements': 1,
+      };
+    }
     if (path == 'lots/lot-1/dispatch') {
       dispatchCalls++;
       throw StateError('Style Configurator must not request dispatch');
@@ -78,7 +100,13 @@ class DispatchApi extends ProductionApiFake {
         'totalElements': notified ? 1 : 0,
       };
     }
-    if (path == 'lots/lot-1') return {'id': 'lot-1', 'status': status};
+    if (path == 'lots/lot-1') {
+      return {
+        'id': 'lot-1',
+        'status': status,
+        'current_route_sequence': sequence,
+      };
+    }
     return super.request(token, path, method: method, body: body);
   }
 }

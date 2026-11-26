@@ -10,17 +10,20 @@ class ProcessManagerDispatchController extends ChangeNotifier {
   LotDispatchFailure? failure;
   bool _disposed = false;
   bool get busy => dispatchingLotId != null;
-  bool wasDispatched(String lotId) => _dispatched.contains(lotId);
+  bool wasDispatched(String lotId, {String? visitId}) =>
+      _dispatched.contains('$lotId:${visitId ?? ''}');
 
-  Future<LotDispatchReceipt?> dispatch(String lotId) async {
-    if (_disposed || busy || wasDispatched(lotId)) return null;
+  Future<LotDispatchReceipt?> dispatch(String lotId, {String? visitId}) async {
+    if (_disposed || busy || wasDispatched(lotId, visitId: visitId)) {
+      return null;
+    }
     dispatchingLotId = lotId;
     failure = null;
     notifyListeners();
     try {
       final receipt = await _repository.dispatch(lotId);
       if (_disposed) return null;
-      _dispatched.add(lotId);
+      _dispatched.add('$lotId:${visitId ?? ''}');
       return receipt;
     } on LotDispatchFailure catch (error) {
       if (!_disposed) failure = error;

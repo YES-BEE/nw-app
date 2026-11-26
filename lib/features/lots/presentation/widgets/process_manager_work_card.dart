@@ -15,6 +15,7 @@ import '../lot_work_controller.dart';
 import 'lot_card_frame.dart';
 import 'process_quality_form.dart';
 import 'lot_location_field.dart';
+import 'notification_lot_metadata.dart';
 
 class ProcessManagerWorkCard extends StatefulWidget {
   const ProcessManagerWorkCard({
@@ -51,8 +52,11 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
   @override
   void initState() {
     super.initState();
-    controller = LotWorkController(widget.repository, widget.item.visitId!);
-    if (widget.item.lotStatus != 'IN_STORAGE') unawaited(controller.load());
+    controller = LotWorkController(
+      widget.repository,
+      widget.item.visitId!,
+      initialItems: widget.item.processes,
+    );
   }
 
   @override
@@ -61,7 +65,9 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
     if (oldWidget.revision != widget.revision &&
         widget.item.lotStatus != 'IN_STORAGE') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !controller.busy) unawaited(controller.load());
+        if (mounted && !controller.busy) {
+          controller.replaceProcesses(widget.item.processes);
+        }
       });
     }
   }
@@ -175,6 +181,7 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
             labels.statusLabel(statusLabel(widget.item.lotStatus, labels)),
             style: text.bodyMedium,
           ),
+          NotificationLotMetadata(item: widget.item),
           const SizedBox(height: 12),
           LotLocationField(
             locationType: widget.item.locationType,

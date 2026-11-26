@@ -1,7 +1,11 @@
 class Page<T> {
-  const Page({required this.items, required this.total});
+  const Page({required this.items, required this.total, this.sourceCount});
   final List<T> items;
   final int total;
+
+  /// Records consumed before client-side filtering, for correct next-page checks.
+  final int? sourceCount;
+  int get loadedCount => sourceCount ?? items.length;
 
   factory Page.fromJson(
     Map<String, Object?> json,

@@ -4,6 +4,7 @@ import '../../../notifications/domain/app_notification.dart';
 import 'lot_card_frame.dart';
 import 'lot_workflow_actions.dart';
 import 'lot_location_field.dart';
+import 'notification_lot_metadata.dart';
 
 class ProcessManagerDispatchCard extends StatelessWidget {
   const ProcessManagerDispatchCard({
@@ -33,6 +34,7 @@ class ProcessManagerDispatchCard extends StatelessWidget {
           labels.statusLabel(labels.statusReadyForDispatch),
           style: text.bodyMedium,
         ),
+        NotificationLotMetadata(item: item),
         const SizedBox(height: 12),
         LotLocationField(
           locationType: item.locationType,

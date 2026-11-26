@@ -32,6 +32,7 @@ class NotificationsController extends ChangeNotifier {
   int _loaded = 0;
   bool _disposed = false;
   bool _retryReset = false;
+  String? _scopeFingerprint;
 
   Future<void> retry() => load(reset: _retryReset);
 
@@ -44,6 +45,18 @@ class NotificationsController extends ChangeNotifier {
     failed = false;
     notifyListeners();
     try {
+      final scope = await _repository.managerScope();
+      if (_disposed) return;
+      if (_scopeFingerprint != null && _scopeFingerprint != scope.fingerprint) {
+        reset = true;
+        refreshing = true;
+        _retryReset = true;
+        _items.clear();
+        _page = 0;
+        _loaded = 0;
+        total = 0;
+        notifyListeners();
+      }
       final pages = reset && _page > 0 ? _page : 1;
       var nextPage = reset ? 0 : _page;
       var loaded = reset ? 0 : _loaded;
@@ -51,13 +64,13 @@ class NotificationsController extends ChangeNotifier {
       var more = false;
       final fetched = <AppNotification>[];
       for (var index = 0; index < pages; index++) {
-        final batch = await _repository.fetchPage(nextPage);
+        final batch = await _repository.fetchPage(nextPage, scope: scope);
         if (_disposed) return;
         fetched.addAll(batch.items);
-        loaded += batch.items.length;
+        loaded += batch.loadedCount;
         nextPage++;
         count = batch.total;
-        more = batch.items.isNotEmpty && loaded < count;
+        more = batch.loadedCount > 0 && loaded < count;
         if (!more) break;
       }
       if (reset) _items.clear();
@@ -69,6 +82,7 @@ class NotificationsController extends ChangeNotifier {
       _loaded = loaded;
       _page = nextPage;
       revision++;
+      _scopeFingerprint = scope.fingerprint;
     } on Exception {
       if (!_disposed) failed = true;
     } finally {

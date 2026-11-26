@@ -59,6 +59,97 @@ Future<void> mount(
 }
 
 void main() {
+  testWidgets(
+    'only own active process cards show verified notification metadata',
+    (tester) async {
+      final api = ReceivingApiFake(count: 3);
+      (api.records[0]['payload'] as Map<String, Object?>).addAll({
+        'destinationStationName': 'Washing station',
+        'progressPercent': 35,
+        'nextProcessName': 'Drying',
+      });
+      api.lotProcessRows['lot-1'] = [
+        {
+          'id': 'other-execution',
+          'process_id': 'other-process',
+          'status': 'PENDING',
+        },
+      ];
+      api.lotRouteSequences['lot-2'] = 2;
+      await mount(tester, api);
+      expect(find.text('LOT-0'), findsOneWidget);
+      expect(find.text('LOT-1'), findsNothing);
+      expect(find.text('LOT-2'), findsNothing);
+      expect(find.text('Quantity: 100 kg'), findsOneWidget);
+      expect(find.text('Destination: Washing station'), findsOneWidget);
+      expect(find.text('35% complete'), findsOneWidget);
+      expect(find.text('Next process: Drying'), findsOneWidget);
+      expect(find.byTooltip('Notifications (1)'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'dispatched work stays hidden after reopening the manager screen',
+    (tester) async {
+      final api = ReceivingApiFake(count: 1)
+        ..lotStatuses['lot-0'] = 'READY_FOR_DISPATCH'
+        ..lotTrolleys['lot-0'] = 'trolley-1';
+      await mount(tester, api);
+      await tester.tap(find.widgetWithText(FilledButton, 'Dispatch'));
+      await tester.pumpAndSettle();
+      expect(find.text('LOT-0'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await mount(tester, api);
+      expect(find.text('LOT-0'), findsNothing);
+      expect(find.byTooltip('Notifications (0)'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'a later valid return visit is not suppressed by an earlier dispatch',
+    (tester) async {
+      final api = ReceivingApiFake(count: 1)
+        ..lotStatuses['lot-0'] = 'READY_FOR_DISPATCH'
+        ..lotTrolleys['lot-0'] = 'trolley-1';
+      await mount(tester, api);
+      await tester.tap(find.widgetWithText(FilledButton, 'Dispatch'));
+      await tester.pumpAndSettle();
+      api.records.insert(0, {
+        'id': 'notice-new',
+        'payload': <String, Object?>{
+          'lotId': 'lot-0',
+          'lotNumber': 'LOT-0',
+          'visitId': 'visit-new',
+          'destinationStationId': 'station-1',
+          'destinationStation': 'STATION-01',
+          'routeSequence': 2,
+        },
+      });
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(find.text('LOT-0'), findsOneWidget);
+      expect(find.text('Accept'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'infinite scrolling passes a page containing only out-of-scope lots',
+    (tester) async {
+      final api = ReceivingApiFake(count: 25);
+      for (final row in api.records.take(20)) {
+        (row['payload'] as Map<String, Object?>)['destinationStationId'] =
+            'other-station';
+      }
+      await mount(tester, api);
+      expect(api.requests, contains('GET notifications?page=1&size=20'));
+      expect(find.text('LOT-20'), findsOneWidget);
+      expect(find.byTooltip('Notifications (5)'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   for (final status in [
     'DISPATCHED',
     'AT_STATION',
@@ -628,7 +719,10 @@ void main() {
     api.notificationGate = gate;
     await tester.tap(refresh);
     await tester.pump();
-    expect(api.requests.length, oldReads + 1);
+    expect(api.requests.skip(oldReads), [
+      'GET auth/me',
+      'GET notifications?page=0&size=20',
+    ]);
     expect(find.text('LOT-0'), findsOneWidget);
     expect(
       find.descendant(

@@ -137,13 +137,13 @@ void main() {
         final repository = LotReceivingRepository(
           AuthenticatedApiClient(transport: transport, session: _Session()),
         );
-        final notification = (await repository.notificationRepository.fetchPage(
-          0,
-        )).items.single;
-        await repository.receive(
-          LotReceivingRepository.incoming(notification)!,
-          'scanned-uid',
-        );
+        await repository.receive((
+          visitId: 'visit',
+          lotId: 'lot',
+          number: 'LOT-01',
+          station: 'STATION-01',
+          styleNumber: null,
+        ), 'scanned-uid');
         expect(
           transport.requests,
           contains('GET station-visits/visit/processes?page=0&size=20'),
@@ -173,13 +173,13 @@ void main() {
       final repository = LotReceivingRepository(
         AuthenticatedApiClient(transport: transport, session: _Session()),
       );
-      final notification = (await repository.notificationRepository.fetchPage(
-        0,
-      )).items.single;
-      await repository.receive(
-        LotReceivingRepository.incoming(notification)!,
-        'tag',
-      );
+      await repository.receive((
+        visitId: 'visit',
+        lotId: 'lot',
+        number: 'LOT-01',
+        station: 'STATION-01',
+        styleNumber: null,
+      ), 'tag');
       expect(transport.placement, {
         'destinationType': 'STORAGE_AREA',
         'storageAreaId': 'area-id',
@@ -203,13 +203,13 @@ void main() {
       final repository = LotReceivingRepository(
         AuthenticatedApiClient(transport: transport, session: _Session()),
       );
-      final notification = (await repository.notificationRepository.fetchPage(
-        0,
-      )).items.single;
-      await repository.receive(
-        LotReceivingRepository.incoming(notification)!,
-        'tag',
-      );
+      await repository.receive((
+        visitId: 'visit',
+        lotId: 'lot',
+        number: 'LOT-01',
+        station: 'STATION-01',
+        styleNumber: null,
+      ), 'tag');
       expect(transport.placement, {
         'destinationType': 'STORAGE',
         'storageLocationId': 'unit-id',
@@ -231,13 +231,13 @@ void main() {
       final repository = LotReceivingRepository(
         AuthenticatedApiClient(transport: transport, session: _Session()),
       );
-      final notification = (await repository.notificationRepository.fetchPage(
-        0,
-      )).items.single;
-      await repository.receive(
-        LotReceivingRepository.incoming(notification)!,
-        'tag',
-      );
+      await repository.receive((
+        visitId: 'visit',
+        lotId: 'lot',
+        number: 'LOT-01',
+        station: 'STATION-01',
+        styleNumber: null,
+      ), 'tag');
       expect(
         transport.placement,
         storage
@@ -267,14 +267,14 @@ void main() {
         final repository = LotReceivingRepository(
           AuthenticatedApiClient(transport: transport, session: _Session()),
         );
-        final notification = (await repository.notificationRepository.fetchPage(
-          0,
-        )).items.single;
         await expectLater(
-          repository.receive(
-            LotReceivingRepository.incoming(notification)!,
-            'tag',
-          ),
+          repository.receive((
+            visitId: 'visit',
+            lotId: 'lot',
+            number: 'LOT-01',
+            station: 'STATION-01',
+            styleNumber: null,
+          ), 'tag'),
           throwsA(same(failure)),
         );
         expect(
@@ -348,13 +348,13 @@ void main() {
       final repository = LotReceivingRepository(
         AuthenticatedApiClient(transport: transport, session: _Session()),
       );
-      final notification = (await repository.notificationRepository.fetchPage(
-        0,
-      )).items.single;
-      await repository.receive(
-        LotReceivingRepository.incoming(notification)!,
-        'machine',
-      );
+      await repository.receive((
+        visitId: 'visit',
+        lotId: 'lot',
+        number: 'LOT-01',
+        station: 'STATION-01',
+        styleNumber: null,
+      ), 'machine');
       expect(transport.placement, expected);
       if (variant == 'directExecution' ||
           variant == 'snakeExecution' ||
@@ -374,10 +374,13 @@ void main() {
       final repository = LotReceivingRepository(
         AuthenticatedApiClient(transport: transport, session: _Session()),
       );
-      final notification = (await repository.notificationRepository.fetchPage(
-        0,
-      )).items.single;
-      final lot = LotReceivingRepository.incoming(notification)!;
+      final lot = (
+        visitId: 'visit',
+        lotId: 'lot',
+        number: 'LOT-01',
+        station: 'STATION-01',
+        styleNumber: null,
+      );
       transport.processStatus = 'IN_PROGRESS';
       await repository.receive(lot, 'machine');
       expect(
@@ -412,10 +415,13 @@ void main() {
         final repository = LotReceivingRepository(
           AuthenticatedApiClient(transport: transport, session: _Session()),
         );
-        final notification = (await repository.notificationRepository.fetchPage(
-          0,
-        )).items.single;
-        final lot = LotReceivingRepository.incoming(notification)!;
+        final lot = (
+          visitId: 'visit',
+          lotId: 'lot',
+          number: 'LOT-01',
+          station: 'STATION-01',
+          styleNumber: null,
+        );
         await expectLater(repository.receive(lot, uid), throwsA(same(failure)));
         expect(transport.placement, {
           'destinationType': 'PROCESS_AREA',

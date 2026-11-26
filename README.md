@@ -131,6 +131,18 @@ Each card offers its
 status-based receive, trolley-link or dispatch action directly.
 The feed reads each referenced lot's current status through `GET /lots/{id}`,
 with at most three concurrent reads and one read per distinct lot per page.
+Each refresh checks `/auth/me` for active, on-shift process/station assignments.
+Cards require a matching notification destination and current route sequence,
+plus fresh executions for one of the manager's own processes. Completed/skipped
+work is hidden unless the lot is ready for trolley linking and dispatch.
+Dispatched visits and later-route lots disappear on subsequent refreshes and
+after app restart; a later valid return to the same manager is a separate visit.
+Notifications missing destination/route identity are excluded rather than
+assuming an old visit is current. Backend record counts still drive paging when
+a page's cards are filtered out. Process lists are shared with the cards to avoid
+loading the same visit twice. Quantity, trolley and destination data are accepted
+from the expanded notification payload; progress and next-process text are shown
+only while its version matches the live lot. Actions always use fresh work data.
 Incoming cards require `DISPATCHED` status, independent of event type.
 Process Managers also see Ready for dispatch lots when their current status is
 `READY_FOR_DISPATCH`. They can link a trolley through the operator

@@ -5,6 +5,8 @@ import '../../domain/incoming_lot.dart';
 import 'lot_card_frame.dart';
 import 'lot_workflow_actions.dart';
 import 'lot_location_field.dart';
+import 'notification_lot_metadata.dart';
+import '../../../notifications/domain/app_notification.dart';
 
 class IncomingLotCard extends StatelessWidget {
   const IncomingLotCard({
@@ -13,6 +15,7 @@ class IncomingLotCard extends StatelessWidget {
     required this.locationType,
     this.locationName,
     this.receiving = false,
+    this.details,
     super.key,
   });
   final IncomingLot lot;
@@ -20,6 +23,7 @@ class IncomingLotCard extends StatelessWidget {
   final String? locationName;
   final VoidCallback? onReceive;
   final bool receiving;
+  final AppNotification? details;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +40,7 @@ class IncomingLotCard extends StatelessWidget {
           labels.statusLabel(labels.statusDispatched),
           style: text.bodyMedium,
         ),
+        if (details case final item?) NotificationLotMetadata(item: item),
         const SizedBox(height: 4),
         Text(
           labels.incomingDestination(lot.station),

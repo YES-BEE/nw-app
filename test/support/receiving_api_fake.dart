@@ -11,12 +11,16 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
           'id': 'notice-$index',
           'event_type': 'INCOMING_LOT',
           'created_at': '2026-11-23T10:00:00Z',
-          'payload': {
+          'payload': <String, Object?>{
             'visitId': 'visit-$index',
             'lotId': 'lot-$index',
             'lotNumber': 'LOT-$index',
             'styleNumber': 'STYLE-01',
             'destinationStation': 'STATION-01',
+            'destinationStationId': 'station-1',
+            'routeSequence': 1,
+            'quantity': 100,
+            'version': 7,
           },
         },
       );
@@ -28,6 +32,19 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
   ApiFailure? scanFailure;
   Map<String, Object?>? tagOverride;
   final lotStatuses = <String, String>{};
+  bool preserveProcessStatuses = false;
+  final lotRouteSequences = <String, int>{};
+  final lotVersions = <String, int>{};
+  final lotProcessRows = <String, List<Map<String, Object?>>>{};
+  final assignments = <Map<String, Object?>>[
+    {
+      'processId': 'process-1',
+      'stationId': 'station-1',
+      'activeOnShift': true,
+      'processActive': true,
+      'stationActive': true,
+    },
+  ];
   final lotTrolleys = <String, String>{};
   Completer<Map<String, Object?>>? dispatchGate;
   Map<String, Object?>? dispatchBody;
@@ -62,6 +79,7 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
     Map<String, Object?>? body,
   }) async {
     requests.add('$method $path');
+    if (path == 'auth/me') return {'processAssignments': assignments};
     if (method == 'GET' && path.startsWith('storage-locations/')) {
       return {'id': path.split('/').last, 'name': 'Storage Bay 1'};
     }
@@ -99,6 +117,7 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
             }
           : await dispatchGate!.future;
       lotStatuses[id] = 'DISPATCHED';
+      lotRouteSequences[id] = (lotRouteSequences[id] ?? 1) + 1;
       return result;
     }
     if (path.endsWith('/trolley-link')) {
@@ -112,6 +131,9 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
         'id': id,
         'lot_number': 'LOT-${id.substring(4)}',
         'status': lotStatuses[id] ?? 'DISPATCHED',
+        'current_route_sequence': lotRouteSequences[id] ?? 1,
+        'quantity': 100,
+        'version': lotVersions[id] ?? 7,
         'trolley_id': lotTrolleys[id],
         'trolley_code': lotTrolleys.containsKey(id) ? 'Trolley 01' : null,
         'current_location_type': lotTrolleys.containsKey(id)
@@ -145,7 +167,19 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
             };
     }
     if (path.startsWith('station-visits/') && path.contains('/processes?')) {
-      return {'items': processRows, 'totalElements': 1};
+      final lotId = path.split('/')[1].replaceFirst('visit-', 'lot-');
+      final rows = lotProcessRows[lotId] ?? processRows;
+      final view = rows
+          .map(
+            (row) => <String, Object?>{
+              ...row,
+              if (!preserveProcessStatuses &&
+                  lotStatuses[lotId] == 'READY_FOR_DISPATCH')
+                'status': 'COMPLETED',
+            },
+          )
+          .toList();
+      return {'items': view, 'totalElements': view.length};
     }
     if (path == 'station-visits/visit-0/receive-and-place') {
       placement = body;

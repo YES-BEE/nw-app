@@ -54,13 +54,18 @@ class _LotReceivingPageState extends State<LotReceivingPage>
   ModalBottomSheetRoute<bool>? _scanRoute;
   ModalBottomSheetRoute<Lot>? _linkRoute;
   List<AppNotification> get _working => _feed.itemsByLot
-      .where((item) => item.working && !_dispatch.wasDispatched(item.lotId!))
+      .where(
+        (item) =>
+            item.working &&
+            !_dispatch.wasDispatched(item.lotId!, visitId: item.visitId),
+      )
       .toList();
 
   List<AppNotification> get _ready {
     final lots = <String, AppNotification>{};
     for (final item in _feed.itemsByLot) {
-      if (item.readyForDispatch && !_dispatch.wasDispatched(item.lotId!)) {
+      if (item.readyForDispatch &&
+          !_dispatch.wasDispatched(item.lotId!, visitId: item.visitId)) {
         lots[item.lotId!] = item;
       }
     }
@@ -73,7 +78,7 @@ class _LotReceivingPageState extends State<LotReceivingPage>
       final lot = LotReceivingRepository.incoming(item);
       if (lot != null &&
           !_received.contains(lot.visitId) &&
-          !_dispatch.wasDispatched(lot.lotId)) {
+          !_dispatch.wasDispatched(lot.lotId, visitId: lot.visitId)) {
         lots[lot.visitId] = lot;
       }
     }
@@ -177,8 +182,15 @@ class _LotReceivingPageState extends State<LotReceivingPage>
       _receivingVisitId = lot.visitId;
     });
     try {
+      final item = _feed.itemsByLot.firstWhere(
+        (item) => item.visitId == lot.visitId,
+      );
       final received = await _scan(labels.receiveScanDestination, (uid) async {
-        final scan = await widget.repository.receive(lot, uid);
+        final scan = await widget.repository.receive(
+          lot,
+          uid,
+          processes: item.processes,
+        );
         if (mounted && scan != null) _placementScans[lot.visitId] = scan;
       });
       if (!mounted || !received) return;
@@ -230,7 +242,10 @@ class _LotReceivingPageState extends State<LotReceivingPage>
 
   Future<void> _dispatchLot(AppNotification item) async {
     if (_busy || !item.readyForDispatch || item.trolleyId == null) return;
-    final receipt = await _dispatch.dispatch(item.lotId!);
+    final receipt = await _dispatch.dispatch(
+      item.lotId!,
+      visitId: item.visitId,
+    );
     if (!mounted) return;
     final labels = AppLocalizations.of(context);
     final message = receipt != null
@@ -271,6 +286,7 @@ class _LotReceivingPageState extends State<LotReceivingPage>
       final lots = _incoming;
       final ready = _ready;
       final working = _working;
+      final details = {for (final item in _feed.itemsByLot) item.lotId: item};
       final locations = {
         for (final item in _feed.itemsByLot) item.lotId: item.locationType,
       };
@@ -334,6 +350,7 @@ class _LotReceivingPageState extends State<LotReceivingPage>
                   itemCount: lots.length,
                   itemBuilder: (context, index) => IncomingLotCard(
                     lot: lots[index],
+                    details: details[lots[index].lotId],
                     locationType: locations[lots[index].lotId],
                     locationName: locationNames[lots[index].lotId],
                     receiving: _receivingVisitId == lots[index].visitId,
