@@ -48,9 +48,15 @@ class LotsController extends ChangeNotifier {
 
   bool _current(int version) => !_disposed && version == _version;
 
-  void setTrolleyLinked(bool value) {
+  Future<void> setTrolleyLinked(bool value) async {
     if (_disposed || value == _trolleyLinked) return;
     _trolleyLinked = value;
+    if (initialStageOnly) {
+      _lots = [];
+      hasMore = false;
+      await refresh();
+      return;
+    }
     notifyListeners();
   }
 
@@ -59,6 +65,11 @@ class LotsController extends ChangeNotifier {
     final index = _lots.indexWhere((item) => item.id == lot.id);
     if (index < 0) return;
     _lots[index] = lot;
+    if (initialStageOnly &&
+        lot.status != (_trolleyLinked ? 'DISPATCHED' : 'READY')) {
+      await refresh();
+      return;
+    }
     notifyListeners();
   }
 
@@ -80,6 +91,9 @@ class LotsController extends ChangeNotifier {
         page: 0,
         size: pageSize,
         search: search,
+        status: initialStageOnly
+            ? (_trolleyLinked ? 'DISPATCHED' : 'READY')
+            : null,
       );
       if (!_current(version)) return;
       _lots = List.of(batch.items);
@@ -108,6 +122,9 @@ class LotsController extends ChangeNotifier {
         page: _nextPage,
         size: pageSize,
         search: search,
+        status: initialStageOnly
+            ? (_trolleyLinked ? 'DISPATCHED' : 'READY')
+            : null,
       );
       if (!_current(version)) return;
       _lots.addAll(batch.items);

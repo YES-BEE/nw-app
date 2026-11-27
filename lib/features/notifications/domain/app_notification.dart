@@ -60,6 +60,31 @@ class AppNotification {
   final int? totalRouteSteps;
   final NotificationProcess currentProcess;
   final NotificationProcess nextProcess;
+
+  /// Use the backend current execution while working, or the last completed
+  /// owned execution when all work is finished and the lot awaits dispatch.
+  ProcessExecution? get processingTimeExecution {
+    if (currentProcess.executionId != null) {
+      for (final execution in processes) {
+        if (execution.id == currentProcess.executionId) return execution;
+      }
+      return null;
+    }
+    if (lotStatus != 'READY_FOR_DISPATCH' && lotStatus != 'COMPLETED') {
+      return null;
+    }
+    ProcessExecution? latest;
+    for (final execution in processes) {
+      final completed = execution.completedAt;
+      if (execution.status == 'COMPLETED' &&
+          completed != null &&
+          (latest == null || completed.isAfter(latest.completedAt!))) {
+        latest = execution;
+      }
+    }
+    return latest;
+  }
+
   final NotificationStep currentStep;
   final NotificationStep nextStep;
   bool get hasNextProcess =>

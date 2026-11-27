@@ -17,6 +17,7 @@ class TrolleyScanSheet extends StatelessWidget {
     required this.lotId,
     required this.lotNumber,
     this.dispatchOnLink = false,
+    this.reassign = false,
     super.key,
   });
   final NfcService service;
@@ -24,17 +25,22 @@ class TrolleyScanSheet extends StatelessWidget {
   final String lotId;
   final String lotNumber;
   final bool dispatchOnLink;
+  final bool reassign;
 
   @override
   Widget build(BuildContext context) => Theme(
     data: AppTheme.standard,
     child: ScanSheet(
       service: service,
-      title: dispatchOnLink
+      title: reassign
+          ? AppLocalizations.of(context).reassignTrolleyTo(lotNumber)
+          : dispatchOnLink
           ? AppLocalizations.of(context).linkTrolleyAndDispatchTo(lotNumber)
           : AppLocalizations.of(context).linkTrolleyTo(lotNumber),
       autoStart: true,
-      processingLabel: dispatchOnLink
+      processingLabel: reassign
+          ? AppLocalizations.of(context).reassigningTrolley
+          : dispatchOnLink
           ? AppLocalizations.of(context).linkingTrolleyAndDispatching
           : AppLocalizations.of(context).linkingTrolley,
       processResult: (scan) async {
@@ -42,7 +48,9 @@ class TrolleyScanSheet extends StatelessWidget {
         try {
           final lot = await repository.link(lotId: lotId, uid: scan.identifier);
           if (context.mounted) Navigator.pop(context, lot);
-          return dispatchOnLink && lot.status == 'DISPATCHED'
+          return reassign
+              ? strings.trolleyReassignSucceeded
+              : dispatchOnLink && lot.status == 'DISPATCHED'
               ? strings.trolleyLinkAndDispatchSucceeded
               : strings.trolleyLinkSucceeded;
         } on TrolleyLinkFailure catch (error) {

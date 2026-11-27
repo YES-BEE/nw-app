@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nw_pad/core/network/authenticated_api_client.dart';
 import 'package:nw_pad/features/notifications/data/notifications_repository.dart';
 import 'package:nw_pad/features/notifications/domain/app_notification.dart';
+import 'package:nw_pad/features/notifications/domain/manager_lot_filter.dart';
 import 'package:nw_pad/features/notifications/presentation/notifications_controller.dart';
 import '../../support/receiving_api_fake.dart';
 
@@ -90,6 +91,125 @@ void main() {
       NotificationsRepository(
         AuthenticatedApiClient(transport: api, session: Session()),
       );
+
+  testWidgets(
+    'status switch invalidates old pages and preserves search on pagination',
+    (tester) async {
+      final api = ReceivingApiFake(count: 30);
+      for (var index = 0; index < 25; index++) {
+        api.lotStatuses['lot-$index'] = 'AT_STATION';
+      }
+      final feed = NotificationsController(repository(api));
+      addTearDown(feed.dispose);
+      feed.searchNotifications('STYLE-01');
+      await tester.pump(const Duration(milliseconds: 350));
+      final old = Completer<Map<String, Object?>>();
+      api.notificationGate = old;
+      final pending = feed.load();
+      await tester.pump();
+      api.notificationGate = null;
+      await feed.setFilter(ManagerLotFilter.atStation);
+      expect(
+        api.requests.last,
+        'GET notifications?page=0&size=20&search=STYLE-01&status=AT_STATION',
+      );
+      expect(feed.items.length, 20);
+      await feed.load();
+      expect(
+        api.requests.last,
+        'GET notifications?page=1&size=20&search=STYLE-01&status=AT_STATION',
+      );
+      expect(feed.items.length, 25);
+      old.complete({'items': [], 'page': 1, 'size': 20, 'totalElements': 0});
+      await pending;
+      expect(feed.items.length, 25);
+      expect(feed.filter, ManagerLotFilter.atStation);
+    },
+  );
+
+  testWidgets(
+    'search debounces, encodes query, resets paging and retains it on refresh',
+    (tester) async {
+      final api = ReceivingApiFake(count: 30);
+      for (final row in api.records.take(25)) {
+        (row['payload'] as Map<String, Object?>)['styleNumber'] =
+            'Denim & blue';
+      }
+      final feed = NotificationsController(repository(api));
+      addTearDown(feed.dispose);
+      await feed.load(reset: true);
+      feed.searchNotifications('den');
+      await tester.pump(const Duration(milliseconds: 200));
+      feed.searchNotifications(' Denim & blue ');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(api.requests.any((path) => path.contains('search=')), isFalse);
+      expect(feed.searching, isTrue);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(feed.searching, isFalse);
+      expect(feed.total, 25);
+      expect(feed.items.length, 20);
+      expect(feed.hasMore, isTrue);
+      const page0 =
+          'GET notifications?page=0&size=20&search=Denim+%26+blue$activeStatusQuery';
+      const page1 =
+          'GET notifications?page=1&size=20&search=Denim+%26+blue$activeStatusQuery';
+      expect(api.requests, contains(page0));
+      await feed.load();
+      expect(api.requests.last, page1);
+      expect(feed.items.length, 25);
+      expect(feed.hasMore, isFalse);
+      final before = api.requests.length;
+      await feed.load(reset: true, background: true);
+      expect(api.requests.skip(before), containsAllInOrder([page0, page1]));
+      feed.searchNotifications('');
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(
+        api.requests.last,
+        'GET notifications?page=0&size=20$activeStatusQuery',
+      );
+      expect(feed.total, 30);
+      expect(feed.items.length, 20);
+    },
+  );
+
+  testWidgets('a slow old response cannot overwrite newer search results', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake(count: 2);
+    final feed = NotificationsController(repository(api));
+    addTearDown(feed.dispose);
+    await feed.load(reset: true);
+    final stale = Completer<Map<String, Object?>>();
+    api.notificationGate = stale;
+    final oldRequest = feed.load(reset: true);
+    await tester.pump();
+    feed.searchNotifications('LOT-1');
+    api.notificationGate = null;
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(feed.items.single.lotId, 'lot-1');
+    stale.complete({
+      'items': api.liveRecords,
+      'page': 0,
+      'size': 20,
+      'totalElements': 2,
+    });
+    await oldRequest;
+    expect(feed.items.single.lotId, 'lot-1');
+    expect(feed.total, 1);
+    expect(feed.loading, isFalse);
+    expect(feed.failed, isFalse);
+  });
+
+  testWidgets('disposing during a search debounce makes no later request', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake();
+    final feed = NotificationsController(repository(api));
+    feed.searchNotifications('Washing');
+    feed.dispose();
+    await tester.pump(const Duration(seconds: 1));
+    expect(api.requests, isEmpty);
+  });
 
   test('expanded payload accepts lot, progress, process and step fields', () {
     final item = AppNotification.fromJson({
@@ -420,8 +540,8 @@ void main() {
             .skip(oldRequests)
             .where((path) => path.contains('notifications?')),
         [
-          'GET notifications?page=0&size=20',
-          'GET notifications?page=1&size=20',
+          'GET notifications?page=0&size=20$activeStatusQuery',
+          'GET notifications?page=1&size=20$activeStatusQuery',
         ],
       );
       await feed.load();

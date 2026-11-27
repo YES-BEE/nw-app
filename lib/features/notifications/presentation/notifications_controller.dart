@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../data/notifications_repository.dart';
 import '../domain/app_notification.dart';
+import '../domain/manager_lot_filter.dart';
 
 /// Paged notification feed for the Process Manager main lot listing.
 class NotificationsController extends ChangeNotifier {
@@ -33,11 +35,57 @@ class NotificationsController extends ChangeNotifier {
   bool _disposed = false;
   bool _retryReset = false;
   String? _scopeFingerprint;
+  String search = '';
+  bool searching = false;
+  Timer? _debounce;
+  int _generation = 0;
+  ManagerLotFilter filter = ManagerLotFilter.all;
+
+  Future<void> setFilter(ManagerLotFilter value) async {
+    if (_disposed || filter == value) return;
+    _debounce?.cancel();
+    _resetQuery();
+    filter = value;
+    searching = false;
+    await load(reset: true);
+  }
+
+  void _resetQuery() {
+    _generation++;
+    _items.clear();
+    _page = 0;
+    _loaded = 0;
+    total = 0;
+    hasMore = false;
+    loading = false;
+    refreshing = false;
+    backgroundRefresh = false;
+    failed = false;
+  }
+
+  bool _current(int generation) => !_disposed && generation == _generation;
+
+  void searchNotifications(String value) {
+    final query = value.trim();
+    if (_disposed || query == search) return;
+    _debounce?.cancel();
+    _resetQuery();
+    search = query;
+    searching = true;
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      _debounce = null;
+      unawaited(load(reset: true));
+    });
+    notifyListeners();
+  }
 
   Future<void> retry() => load(reset: _retryReset);
 
   Future<void> load({bool reset = false, bool background = false}) async {
-    if (_disposed || loading) return;
+    if (_disposed || loading || (_debounce?.isActive ?? false)) return;
+    final generation = _generation;
+    final query = search;
+    final statuses = filter.statuses;
     loading = true;
     refreshing = reset;
     _retryReset = reset;
@@ -46,7 +94,7 @@ class NotificationsController extends ChangeNotifier {
     notifyListeners();
     try {
       final scope = await _repository.managerScope();
-      if (_disposed) return;
+      if (!_current(generation)) return;
       if (_scopeFingerprint != null && _scopeFingerprint != scope.fingerprint) {
         reset = true;
         refreshing = true;
@@ -64,8 +112,13 @@ class NotificationsController extends ChangeNotifier {
       var more = false;
       final fetched = <AppNotification>[];
       for (var index = 0; index < pages; index++) {
-        final batch = await _repository.fetchPage(nextPage, scope: scope);
-        if (_disposed) return;
+        final batch = await _repository.fetchPage(
+          nextPage,
+          scope: scope,
+          search: query,
+          statuses: statuses,
+        );
+        if (!_current(generation)) return;
         fetched.addAll(batch.items);
         loaded += batch.loadedCount;
         nextPage++;
@@ -84,16 +137,21 @@ class NotificationsController extends ChangeNotifier {
       revision++;
       _scopeFingerprint = scope.fingerprint;
     } on Exception {
-      if (!_disposed) failed = true;
+      if (_current(generation)) failed = true;
     } finally {
-      loading = false;
-      if (!_disposed) notifyListeners();
+      if (_current(generation)) {
+        loading = false;
+        searching = false;
+        notifyListeners();
+      }
     }
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _generation++;
+    _debounce?.cancel();
     super.dispose();
   }
 }

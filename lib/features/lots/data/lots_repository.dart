@@ -13,10 +13,12 @@ class LotsRepository {
     required int page,
     required int size,
     String search = '',
+    String? status,
   }) async {
     final response = await _read(
       'styles/${Uri.encodeComponent(styleId)}/lots?page=$page&size=$size'
-      '${search.isEmpty ? '' : '&search=${Uri.encodeQueryComponent(search)}'}',
+      '${search.isEmpty ? '' : '&search=${Uri.encodeQueryComponent(search)}'}'
+      '${status == null ? '' : '&status=${Uri.encodeQueryComponent(status)}'}',
     );
     final batch = Page.fromJson(response, (row) => row);
     final resolver = LotLocationResolver(_read);

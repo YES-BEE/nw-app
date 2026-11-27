@@ -36,6 +36,27 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
     resourceRequests.add(path);
     if (path.startsWith('styles?page=')) styleRequests.add(path);
     if (pendingResponses[path] case final pending?) return pending.future;
+    final uri = Uri.parse(path);
+    final status = uri.queryParameters['status'];
+    final queryParameters = {...uri.queryParameters}..remove('status');
+    final response = await _response(
+      uri.replace(queryParameters: queryParameters).toString(),
+    );
+    if (status == null || !uri.path.endsWith('/lots')) return response;
+    final rows = response['items'] as List;
+    final matching = rows.where((row) => row['status'] == status).toList();
+    return {
+      ...response,
+      'items': matching,
+      'totalElements': rows.length == response['totalElements']
+          ? matching.length
+          : matching.isEmpty
+          ? 0
+          : response['totalElements'],
+    };
+  }
+
+  Future<Map<String, Object?>> _response(String path) async {
     final query = Uri.parse(path).queryParameters['search'];
     if (query != null && path.startsWith('styles?page=')) {
       if (query == 'slow') return delayedSearch!.future;

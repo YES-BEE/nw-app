@@ -14,6 +14,7 @@ class LotListItem extends StatelessWidget {
     this.styleNumber,
     this.onLink,
     this.onDelink,
+    this.onReassign,
     this.dispatchOnLink = false,
     super.key,
   });
@@ -22,6 +23,7 @@ class LotListItem extends StatelessWidget {
   final String? styleNumber;
   final VoidCallback? onLink;
   final VoidCallback? onDelink;
+  final VoidCallback? onReassign;
   final bool dispatchOnLink;
 
   @override
@@ -40,7 +42,18 @@ class LotListItem extends StatelessWidget {
           ? lot.trolleyCode ?? lot.currentLocationName
           : lot.currentLocationName,
       showProcessFlow: false,
-      actions: !lot.linked || lot.canDelink
+      actions: lot.canReassign && onReassign != null
+          ? FilledButton.icon(
+              style: lotActionStyle(AppColors.secondaryActionBackground),
+              onPressed: onReassign,
+              icon: const Icon(Icons.swap_horiz, size: 19),
+              label: Text(
+                labels.reassignTrolley,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            )
+          : !lot.linked || lot.canDelink
           ? FilledButton.icon(
               style: lotActionStyle(AppColors.secondaryActionBackground),
               onPressed: lot.linked ? onDelink : (lot.canLink ? onLink : null),
@@ -58,7 +71,7 @@ class LotListItem extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             )
-          : const SizedBox(),
+          : null,
     );
   }
 }

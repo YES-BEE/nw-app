@@ -9,6 +9,8 @@ import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/features/auth/domain/auth_models.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
 import 'package:nw_pad/features/lots/data/trolley_link_repository.dart';
+import 'package:nw_pad/features/lots/domain/lot.dart';
+import 'package:nw_pad/features/lots/presentation/widgets/lot_list_item.dart';
 import 'package:nw_pad/features/lots/presentation/trolley_scan_sheet.dart';
 import 'package:nw_pad/features/nfc/domain/nfc_service.dart';
 
@@ -51,6 +53,8 @@ Map<String, Object?> linkedLot() => {
 
 class LinkApi extends ProductionApiFake {
   ApiFailure? linkFailure;
+  ApiFailure? mappingFailure;
+  Map<String, Object?> linkedDetails = linkedLot();
   Completer<Map<String, Object?>>? linkGate;
   int linkCalls = 0;
   bool dispatched = false;
@@ -74,18 +78,21 @@ class LinkApi extends ProductionApiFake {
     }
     if (method == 'PUT') {
       expect(path, 'lots/lot-1/trolley');
-      expect(body, {'trolleyId': 'trolley-1'});
+      expect(body, {'trolleyId': resolvedTag['trolley_id']});
       linkCalls++;
-      final lot = linkGate == null ? linkedLot() : await linkGate!.future;
+      if (mappingFailure case final failure?) throw failure;
+      final lot = linkGate == null ? linkedDetails : await linkGate!.future;
+      linkedDetails = lot;
       dispatched = lot['status'] == 'DISPATCHED';
       return lot;
     }
     if (dispatched && path.startsWith('styles/style-1/lots?')) {
+      final matches = Uri.parse(path).queryParameters['status'] == 'DISPATCHED';
       return {
-        'items': [linkedLot()],
+        'items': matches ? [linkedDetails] : [],
         'page': 0,
         'size': 20,
-        'totalElements': 1,
+        'totalElements': matches ? 1 : 0,
       };
     }
     return super.request(token, path, method: method, body: body);
@@ -135,6 +142,129 @@ Future<AuthController> openScanner(
 }
 
 void main() {
+  testWidgets(
+    'reassign is hidden after acceptance, on later routes, and without an SC callback',
+    (tester) async {
+      for (final lot in [
+        const Lot(
+          id: 'accepted',
+          status: 'AT_STATION',
+          currentRouteSequence: 1,
+        ),
+        const Lot(
+          id: 'later',
+          status: 'DISPATCHED',
+          currentRouteSequence: 2,
+          trolleyId: 'trolley',
+        ),
+        const Lot(
+          id: 'missing-sequence',
+          status: 'DISPATCHED',
+          trolleyId: 'trolley',
+        ),
+      ]) {
+        await tester.pumpWidget(
+          TestApp(
+            home: Scaffold(
+              body: LotListItem(lot: lot, onReassign: () {}),
+            ),
+          ),
+        );
+        expect(find.text('Reassign trolley'), findsNothing);
+      }
+      await tester.pumpWidget(
+        const TestApp(
+          home: Scaffold(
+            body: LotListItem(
+              lot: Lot(
+                id: 'other-role',
+                status: 'DISPATCHED',
+                currentRouteSequence: 1,
+                trolleyId: 'trolley',
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Reassign trolley'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'SC reassigns a linked trolley through NFC and keeps Linked selected',
+    (tester) async {
+      final api = LinkApi();
+      final nfc = PendingNfc();
+      final auth = await openScanner(tester, api, nfc);
+      nfc.detect('04:AA:BB:CC');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Linked'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reassign trolley'), findsOneWidget);
+      api.resolvedTag['trolley_id'] = 'trolley-2';
+      api.linkedDetails = {
+        ...linkedLot(),
+        'trolley_id': 'trolley-2',
+        'trolley_code': 'T-02',
+      };
+      await tester.tap(find.text('Reassign trolley'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Reassign trolley for LOT-01'), findsOneWidget);
+      expect(find.byType(TrolleyScanSheet), findsOneWidget);
+      nfc.detect('04:AA:BB:CC');
+      await tester.pumpAndSettle();
+      expect(api.linkCalls, 2);
+      expect(find.byType(TrolleyScanSheet), findsNothing);
+      expect(find.text('Trolley reassigned successfully.'), findsOneWidget);
+      expect(find.text('T-02'), findsOneWidget);
+      expect(find.text('T-01'), findsNothing);
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Linked'))
+            .selected,
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('T-02'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      auth.dispose();
+    },
+  );
+
+  testWidgets(
+    'reassignment displays an acceptance conflict without replacing the trolley',
+    (tester) async {
+      final api = LinkApi();
+      final nfc = PendingNfc();
+      final auth = await openScanner(tester, api, nfc);
+      nfc.detect('04:AA:BB:CC');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Linked'));
+      await tester.pumpAndSettle();
+      api.mappingFailure = const ApiFailure(
+        ApiFailureKind.request,
+        status: 409,
+        code: 'TROLLEY_MAPPING_NOT_ALLOWED',
+        message: 'Lot has already been accepted.',
+      );
+      await tester.tap(find.text('Reassign trolley'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      nfc.detect('04:AA:BB:CC');
+      await tester.pumpAndSettle();
+      expect(find.text('Lot has already been accepted.'), findsOneWidget);
+      expect(find.byType(TrolleyScanSheet), findsOneWidget);
+      expect(find.text('Trolley reassigned successfully.'), findsNothing);
+      await tester.tap(find.byTooltip('Close scanner'));
+      await tester.pumpAndSettle();
+      expect(find.text('T-01'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      auth.dispose();
+    },
+  );
+
   testWidgets(
     'automatic dispatch remains in Linked after refresh and reopening',
     (tester) async {

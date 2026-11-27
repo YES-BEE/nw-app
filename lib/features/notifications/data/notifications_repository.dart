@@ -14,13 +14,25 @@ class NotificationsRepository {
   Future<Page<AppNotification>> fetchPage(
     int page, {
     ManagerProcessScope? scope,
+    String search = '',
+    List<String> statuses = const [],
   }) async {
     final currentScope = scope ?? await managerScope();
     if (currentScope.processesByStation.isEmpty) {
       return const Page(items: [], total: 0);
     }
     final batch = Page.fromJson(
-      await _client.get('notifications?page=$page&size=20'),
+      await _client.get(
+        Uri(
+          path: 'notifications',
+          queryParameters: {
+            'page': '$page',
+            'size': '20',
+            if (search.trim().isNotEmpty) 'search': search.trim(),
+            if (statuses.isNotEmpty) 'status': statuses.join(','),
+          },
+        ).toString(),
+      ),
       AppNotification.fromJson,
     );
     final results = List<AppNotification?>.filled(batch.items.length, null);

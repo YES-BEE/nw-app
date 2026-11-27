@@ -373,6 +373,14 @@
   "@linkingTrolley": {
     "description": "linkingTrolley interface text."
   },
+  "reassignTrolley": "Reassign trolley",
+  "@reassignTrolley": {"description": "Action to replace a linked trolley before first acceptance."},
+  "reassignTrolleyTo": "Reassign trolley for {lotNumber}",
+  "@reassignTrolleyTo": {"description": "NFC sheet title when replacing a lot trolley.", "placeholders": {"lotNumber": {"type": "String"}}},
+  "reassigningTrolley": "Reassigning trolley…",
+  "@reassigningTrolley": {"description": "Progress label during trolley reassignment."},
+  "trolleyReassignSucceeded": "Trolley reassigned successfully.",
+  "@trolleyReassignSucceeded": {"description": "Confirmed trolley reassignment feedback."},
   "trolleyLinkSucceeded": "Trolley linked successfully.",
   "linkTrolleyAndDispatch": "Link trolley & dispatch",
   "@linkTrolleyAndDispatch": {"description": "Style Configurator action that links a trolley and automatically dispatches a ready lot."},
@@ -421,6 +429,30 @@
   "@trolleyLinkFailed": {
     "description": "trolleyLinkFailed interface text."
   },
+  "searchNotifications": "Search lots, styles or trolleys",
+  "@searchNotifications": {"description": "Search field for the Process Manager notification list."},
+  "searchingNotifications": "Searching lots",
+  "@searchingNotifications": {"description": "Accessible label while searching the Process Manager notification list."},
+  "noProcessManagerLotsMatch": "No lots match your search in this filter.",
+  "@noProcessManagerLotsMatch": {"description": "No notification lots match the search and selected filter."},
+  "allLotStates": "All",
+  "@allLotStates": {"description": "Filter for all actionable Process Manager lot states."},
+  "managerAtStationFilter": "At station",
+  "@managerAtStationFilter": {"description": "Filter for accepted lots at the station."},
+  "managerInProcessFilter": "In process",
+  "@managerInProcessFilter": {"description": "Filter for lots with process work underway."},
+  "managerInStorageFilter": "In storage",
+  "@managerInStorageFilter": {"description": "Filter for lots placed in storage."},
+  "managerAtQcFilter": "At QC",
+  "@managerAtQcFilter": {"description": "Filter for lots at quality control."},
+  "noProcessManagerLotsInFilter": "No lots available in this filter.",
+  "@noProcessManagerLotsInFilter": {"description": "Empty state for a selected Process Manager lot status."},
+  "processManagerLotsTitle": "My lots",
+  "@processManagerLotsTitle": {"description": "Process Manager lot listing heading."},
+  "readyToDispatchFilter": "Ready to dispatch",
+  "@readyToDispatchFilter": {"description": "Filter for completed process work awaiting trolley linking or dispatch."},
+  "noLotsReadyToDispatch": "No lots ready to dispatch.",
+  "@noLotsReadyToDispatch": {"description": "Empty state for Process Manager ready-to-dispatch filter."},
   "incomingLotsTitle": "Incoming lots",
   "@incomingLotsTitle": {
     "description": "incomingLotsTitle receiving workflow text."
@@ -901,6 +933,13 @@
   "@tagCancel": {"description": "Cancel tag editing or deletion."},
   "tagClose": "Close",
   "@tagClose": {"description": "Close tag details."},
+  "lotProcessingTimeTitle": "Processing time",
+  "@lotProcessingTimeTitle": {"description": "Label for the lot process elapsed duration."},
+  "lotProcessingTime": "Processing time (includes pauses): {duration}",
+  "@lotProcessingTime": {
+    "description": "Elapsed time for the current process, including paused and blocked periods.",
+    "placeholders": {"duration": {"type": "String"}}
+  },
   "lotNotification": "Lot {number}",
   "@lotNotification": {
     "description": "Notification heading showing the lot number; current status appears below.",

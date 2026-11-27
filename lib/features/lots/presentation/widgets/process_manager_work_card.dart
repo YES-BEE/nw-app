@@ -370,6 +370,7 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
         styleNumber: widget.item.styleNumber,
         quantity: widget.item.quantity,
         stage: stage,
+        processingExecution: widget.item.processingTimeExecution,
         currentProcess:
             widget.item.currentProcess.name ?? controller.currentProcessName,
         nextProcess: widget.item.nextProcess.name,

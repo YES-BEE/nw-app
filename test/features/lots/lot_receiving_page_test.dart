@@ -42,6 +42,7 @@ Future<void> mount(
   WidgetTester tester,
   ReceivingApiFake api, {
   NfcService? nfc,
+  bool readyToDispatch = false,
 }) async {
   tester.view.physicalSize = const Size(390, 1100);
   tester.view.devicePixelRatio = 1;
@@ -57,9 +58,235 @@ Future<void> mount(
     ),
   );
   await tester.pumpAndSettle();
+  if (readyToDispatch) await selectReady(tester);
+}
+
+Future<void> selectReady(WidgetTester tester) async {
+  await selectManagerFilter(tester, 'Ready For Dispatch');
+}
+
+Future<void> selectManagerFilter(WidgetTester tester, String label) async {
+  final chip = find.widgetWithText(ChoiceChip, label);
+  await tester.ensureVisible(chip);
+  await tester.pumpAndSettle();
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('bell uses full backend total and caps large badges at 99+', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake(count: 125);
+    await mount(tester, api);
+    expect(find.byTooltip('Notifications (125)'), findsOneWidget);
+    expect(find.text('99+'), findsOneWidget);
+    expect(
+      api.requests,
+      isNot(contains('GET notifications?page=1&size=20$activeStatusQuery')),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search lots, styles or trolleys'),
+      'LOT-124',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Notifications (1)'), findsOneWidget);
+    expect(find.text('99+'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('each active status chip sends its exact backend status', (
+    tester,
+  ) async {
+    final states = {
+      'Awaiting acceptance': 'DISPATCHED',
+      'Ready to start': 'AT_STATION',
+      'In progress': 'IN_PROCESS',
+      'In Storage': 'IN_STORAGE',
+      'At QC': 'AT_QC',
+      'Ready For Dispatch': 'READY_FOR_DISPATCH',
+    };
+    final api = ReceivingApiFake(count: 8);
+    for (final (index, status) in [
+      ...states.values,
+      'COMPLETED',
+      'CANCELLED',
+    ].indexed) {
+      api.lotStatuses['lot-$index'] = status;
+      if (status == 'IN_STORAGE') api.lotLocations['lot-$index'] = 'storage-1';
+    }
+    await mount(tester, api);
+    expect(find.byTooltip('Notifications (6)'), findsOneWidget);
+    for (final (index, entry) in states.entries.indexed) {
+      await selectManagerFilter(tester, entry.key);
+      expect(
+        api.requests
+            .where((request) => request.startsWith('GET notifications?'))
+            .last,
+        'GET notifications?page=0&size=20&status=${entry.value}',
+      );
+      expect(find.text('LOT-$index'), findsOneWidget);
+      expect(find.byTooltip('Notifications (1)'), findsOneWidget);
+    }
+    await selectManagerFilter(tester, 'All');
+    expect(find.byTooltip('Notifications (6)'), findsOneWidget);
+    expect(find.text('LOT-6'), findsNothing);
+    expect(find.text('LOT-7'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('manager search uses backend query across filters and clears', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake(count: 3)
+      ..lotStatuses['lot-1'] = 'READY_FOR_DISPATCH';
+    for (final row in api.records.take(2)) {
+      (row['payload'] as Map<String, Object?>)['styleNumber'] = 'Denim & blue';
+    }
+    await mount(tester, api);
+    final search = find.widgetWithText(
+      TextField,
+      'Search lots, styles or trolleys',
+    );
+    expect(search, findsOneWidget);
+    await tester.enterText(search, ' denim & blue ');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.descendant(
+        of: search,
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(
+      api.requests,
+      contains(
+        'GET notifications?page=0&size=20&search=denim+%26+blue$activeStatusQuery',
+      ),
+    );
+    expect(find.text('LOT-0'), findsOneWidget);
+    expect(find.text('LOT-2'), findsNothing);
+    await selectReady(tester);
+    expect(find.text('LOT-1'), findsOneWidget);
+    expect(find.text('LOT-0'), findsNothing);
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(
+      api.requests.last,
+      'GET notifications?page=0&size=20&search=denim+%26+blue&status=READY_FOR_DISPATCH',
+    );
+    expect(tester.widget<TextField>(search).controller!.text, ' denim & blue ');
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(
+      api.requests.last,
+      'GET notifications?page=0&size=20&status=READY_FOR_DISPATCH',
+    );
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.widgetWithText(ChoiceChip, 'Ready For Dispatch'),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    await tester.enterText(search, 'no-matches');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No lots match your search in this filter.'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'manager status chips fetch their own work queue from the backend',
+    (tester) async {
+      final api = ReceivingApiFake(count: 3)
+        ..lotStatuses['lot-1'] = 'AT_STATION'
+        ..lotStatuses['lot-2'] = 'READY_FOR_DISPATCH';
+      await mount(tester, api);
+      expect(find.text('My lots'), findsOneWidget);
+      expect(find.text('LOT-0'), findsOneWidget);
+      expect(find.text('LOT-1'), findsOneWidget);
+      expect(find.text('LOT-2'), findsOneWidget);
+      expect(find.text('Start'), findsOneWidget);
+      expect(find.byTooltip('Notifications (3)'), findsOneWidget);
+      final requests = api.requests.length;
+      await selectReady(tester);
+      expect(find.text('LOT-0'), findsNothing);
+      expect(find.text('LOT-1'), findsNothing);
+      expect(find.text('LOT-2'), findsOneWidget);
+      expect(find.text('Link trolley'), findsOneWidget);
+      expect(find.byTooltip('Notifications (1)'), findsOneWidget);
+      expect(api.requests.length, greaterThan(requests));
+      expect(
+        api.requests.last,
+        'GET notifications?page=0&size=20&status=READY_FOR_DISPATCH',
+      );
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ChoiceChip>(
+              find.widgetWithText(ChoiceChip, 'Ready For Dispatch'),
+            )
+            .selected,
+        isTrue,
+      );
+      await selectManagerFilter(tester, 'Ready to start');
+      expect(find.text('LOT-1'), findsOneWidget);
+      expect(find.text('LOT-2'), findsNothing);
+      await selectManagerFilter(tester, 'Awaiting acceptance');
+      expect(find.text('LOT-0'), findsOneWidget);
+      expect(find.text('LOT-1'), findsNothing);
+      expect(
+        api.requests.last,
+        'GET notifications?page=0&size=20&status=DISPATCHED',
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'ready filter fetches a fresh filtered page instead of walking incoming pages',
+    (tester) async {
+      final api = ReceivingApiFake(count: 25);
+      for (var index = 20; index < 25; index++) {
+        api.lotStatuses['lot-$index'] = 'READY_FOR_DISPATCH';
+      }
+      await mount(tester, api);
+      expect(
+        api.requests,
+        isNot(contains('GET notifications?page=1&size=20$activeStatusQuery')),
+      );
+      await selectReady(tester);
+      expect(
+        api.requests.last,
+        'GET notifications?page=0&size=20&status=READY_FOR_DISPATCH',
+      );
+      expect(
+        api.requests,
+        isNot(contains('GET notifications?page=1&size=20$activeStatusQuery')),
+      );
+      expect(find.text('LOT-20'), findsOneWidget);
+      expect(find.text('LOT-0'), findsNothing);
+      expect(find.text('No lots ready to dispatch.'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await mount(tester, ReceivingApiFake(count: 1));
+      await selectReady(tester);
+      expect(find.text('No lots ready to dispatch.'), findsOneWidget);
+      expect(find.byTooltip('Notifications (0)'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('QC Complete stays above navigation and the keyboard', (
     tester,
   ) async {
@@ -265,7 +492,7 @@ void main() {
         tester.getTopLeft(find.text('Next process')).dx,
         greaterThan(tester.getTopLeft(find.text('Current process')).dx),
       );
-      expect(find.byTooltip('Notifications (1)'), findsOneWidget);
+      expect(find.byTooltip('Notifications (3)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -276,14 +503,14 @@ void main() {
       final api = ReceivingApiFake(count: 1)
         ..lotStatuses['lot-0'] = 'READY_FOR_DISPATCH'
         ..lotTrolleys['lot-0'] = 'trolley-1';
-      await mount(tester, api);
+      await mount(tester, api, readyToDispatch: true);
       await tester.tap(find.widgetWithText(FilledButton, 'Dispatch'));
       await tester.pumpAndSettle();
       expect(find.text('LOT-0'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await mount(tester, api);
       expect(find.text('LOT-0'), findsNothing);
-      expect(find.byTooltip('Notifications (0)'), findsOneWidget);
+      expect(find.byTooltip('Notifications (1)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -294,7 +521,7 @@ void main() {
       final api = ReceivingApiFake(count: 1)
         ..lotStatuses['lot-0'] = 'READY_FOR_DISPATCH'
         ..lotTrolleys['lot-0'] = 'trolley-1';
-      await mount(tester, api);
+      await mount(tester, api, readyToDispatch: true);
       await tester.tap(find.widgetWithText(FilledButton, 'Dispatch'));
       await tester.pumpAndSettle();
       api.records.insert(0, {
@@ -312,6 +539,8 @@ void main() {
       api.lotVisitIds['lot-0'] = 'visit-new';
       await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Awaiting acceptance'));
+      await tester.pumpAndSettle();
       expect(find.text('LOT-0'), findsOneWidget);
       expect(find.text('Accept'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -328,9 +557,12 @@ void main() {
             'other-station';
       }
       await mount(tester, api);
-      expect(api.requests, contains('GET notifications?page=1&size=20'));
+      expect(
+        api.requests,
+        contains('GET notifications?page=1&size=20$activeStatusQuery'),
+      );
       expect(find.text('LOT-20'), findsOneWidget);
-      expect(find.byTooltip('Notifications (5)'), findsOneWidget);
+      expect(find.byTooltip('Notifications (25)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -348,7 +580,7 @@ void main() {
       if (status == 'READY_FOR_DISPATCH') {
         api.lotTrolleys['lot-0'] = 'trolley-1';
       }
-      await mount(tester, api);
+      await mount(tester, api, readyToDispatch: status == 'READY_FOR_DISPATCH');
       expect(find.byType(LotLocationField), findsOneWidget);
       expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
       expect(
@@ -549,7 +781,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Manage processes'), findsNothing);
       await tester.pumpAndSettle();
-      expect(find.text('Ready for dispatch'), findsOneWidget);
+      await selectReady(tester);
+      expect(
+        find.descendant(
+          of: find.byType(ProcessManagerDispatchCard),
+          matching: find.text('Ready For Dispatch'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Link trolley'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Dispatch'), findsNothing);
       api.tagOverride = {
@@ -568,13 +807,13 @@ void main() {
         api.requests,
         containsAllInOrder([
           'POST process-executions/execution-1/start',
-          'GET notifications?page=0&size=20',
+          'GET notifications?page=0&size=20$activeStatusQuery',
           'POST process-executions/execution-1/pause',
-          'GET notifications?page=0&size=20',
+          'GET notifications?page=0&size=20$activeStatusQuery',
           'POST process-executions/execution-1/resume',
-          'GET notifications?page=0&size=20',
+          'GET notifications?page=0&size=20$activeStatusQuery',
           'POST process-executions/execution-1/complete',
-          'GET notifications?page=0&size=20',
+          'GET notifications?page=0&size=20$activeStatusQuery',
           'POST lots/lot-0/trolley-link',
           'POST lots/lot-0/dispatch',
         ]),
@@ -637,7 +876,11 @@ void main() {
       api.processRows.first.addAll({'quality': true, 'status': 'IN_PROGRESS'});
       await mount(tester, api);
       await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsNothing);
+      expect(
+        find.widgetWithText(TextField, 'Search lots, styles or trolleys'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TextField, 'Passed quantity'), findsNothing);
       await tester.tap(find.widgetWithText(FilledButton, 'Complete'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -737,12 +980,16 @@ void main() {
       expect(find.text('LOT-1'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Dispatch'), findsOneWidget);
+      await selectReady(tester);
+      expect(find.text('LOT-0'), findsNothing);
+      expect(find.text('LOT-1'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Dispatch'), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
 
-  testWidgets('bell counts unique actionable cards and opens no sheet', (
+  testWidgets('bell includes duplicate notification records in backend total', (
     tester,
   ) async {
     final api = ReceivingApiFake(count: 4);
@@ -750,15 +997,15 @@ void main() {
     api.lotStatuses['lot-2'] = 'READY_FOR_DISPATCH';
     api.lotStatuses['lot-3'] = 'COMPLETED';
     await mount(tester, api);
-    expect(find.byTooltip('Notifications (2)'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
+    expect(find.byTooltip('Notifications (3)'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.notifications_outlined));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     api.lotStatuses['lot-0'] = 'AT_STATION';
     await tester.pump(const Duration(seconds: 15));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Notifications (2)'), findsOneWidget);
+    expect(find.byTooltip('Notifications (3)'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -778,8 +1025,14 @@ void main() {
         ..lotStatuses['lot-0'] = 'READY_FOR_DISPATCH'
         ..lotTrolleys['lot-0'] = 'trolley-1'
         ..dispatchGate = Completer<Map<String, Object?>>();
-      await mount(tester, api);
-      expect(find.text('Ready for dispatch'), findsOneWidget);
+      await mount(tester, api, readyToDispatch: true);
+      expect(
+        find.descendant(
+          of: find.byType(ProcessManagerDispatchCard),
+          matching: find.text('Ready For Dispatch'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(ProcessManagerDispatchCard), findsOneWidget);
       expect(find.text('Accept'), findsNothing);
       final action = find.widgetWithText(FilledButton, 'Dispatch');
@@ -826,7 +1079,7 @@ void main() {
         'trolley_id': 'trolley-1',
       };
     final nfc = ControlledNfc();
-    await mount(tester, api, nfc: nfc);
+    await mount(tester, api, nfc: nfc, readyToDispatch: true);
     expect(find.widgetWithText(FilledButton, 'Dispatch'), findsNothing);
     await tester.tap(find.text('Link trolley'));
     await tester.pump();
@@ -855,7 +1108,7 @@ void main() {
       ..lotTrolleys['lot-0'] = 'trolley-1'
       ..failurePath = 'lots/lot-0/dispatch'
       ..scanFailure = const ApiFailure(ApiFailureKind.access, status: 403);
-    await mount(tester, api);
+    await mount(tester, api, readyToDispatch: true);
     await tester.tap(find.widgetWithText(FilledButton, 'Dispatch'));
     await tester.pumpAndSettle();
     expect(find.text('LOT-0'), findsOneWidget);
@@ -885,6 +1138,7 @@ void main() {
       api.lotTrolleys['lot-0'] = 'trolley-1';
       await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
+      await selectReady(tester);
       expect(find.byType(ProcessManagerDispatchCard), findsOneWidget);
       expect(find.text('Dispatch'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -1004,7 +1258,7 @@ void main() {
     await tester.pump();
     expect(api.requests.skip(oldReads), [
       'GET auth/me',
-      'GET notifications?page=0&size=20',
+      'GET notifications?page=0&size=20$activeStatusQuery',
     ]);
     expect(find.text('LOT-0'), findsOneWidget);
     expect(
@@ -1036,17 +1290,25 @@ void main() {
   ) async {
     final api = ReceivingApiFake(count: 25);
     await mount(tester, api);
+    expect(find.byTooltip('Notifications (25)'), findsOneWidget);
     final list = find.byType(Scrollable).first;
     expect(find.text('Load more'), findsNothing);
     expect(find.byTooltip('Scroll to top'), findsNothing);
     await tester.scrollUntilVisible(find.text('LOT-24'), 500, scrollable: list);
     await tester.pumpAndSettle();
-    expect(api.requests, contains('GET notifications?page=1&size=20'));
+    expect(find.byTooltip('Notifications (25)'), findsOneWidget);
+    expect(
+      api.requests,
+      contains('GET notifications?page=1&size=20$activeStatusQuery'),
+    );
     expect(find.text('LOT-24'), findsOneWidget);
     expect(find.byTooltip('Scroll to top'), findsOneWidget);
     expect(
       api.requests
-          .where((path) => path == 'GET notifications?page=1&size=20')
+          .where(
+            (path) =>
+                path == 'GET notifications?page=1&size=20$activeStatusQuery',
+          )
           .length,
       1,
     );
@@ -1065,7 +1327,7 @@ void main() {
     'infinite notification paging keeps cards and retries a failed page',
     (tester) async {
       final api = ReceivingApiFake(count: 25)
-        ..failurePath = 'notifications?page=1&size=20'
+        ..failurePath = 'notifications?page=1&size=20$activeStatusQuery'
         ..scanFailure = const ApiFailure(ApiFailureKind.network);
       await mount(tester, api);
       final list = find.byType(Scrollable).first;
@@ -1077,7 +1339,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         api.requests
-            .where((path) => path == 'GET notifications?page=1&size=20')
+            .where(
+              (path) =>
+                  path == 'GET notifications?page=1&size=20$activeStatusQuery',
+            )
             .length,
         1,
       );
@@ -1094,7 +1359,10 @@ void main() {
       expect(find.text('LOT-24'), findsOneWidget);
       expect(
         api.requests
-            .where((path) => path == 'GET notifications?page=1&size=20')
+            .where(
+              (path) =>
+                  path == 'GET notifications?page=1&size=20$activeStatusQuery',
+            )
             .length,
         2,
       );

@@ -139,7 +139,10 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     previous?.dispose();
   }
 
-  Future<void> _linkTrolley(Lot lot) async {
+  Future<void> _linkTrolley(Lot lot, {bool reassign = false}) async {
+    if (reassign && (!widget.auth.isStyleConfigurator || !lot.canReassign)) {
+      return;
+    }
     final service = widget.nfcService;
     final owner = _lots;
     if (service == null || owner == null || _trolleyLinkRoute != null) {
@@ -155,6 +158,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
         ),
         lotId: lot.id,
         lotNumber: lot.number,
+        reassign: reassign,
         dispatchOnLink: widget.auth.isStyleConfigurator,
       ),
     );
@@ -166,7 +170,9 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
         unawaited(owner.updateLinkedLot(updated));
         showAppFeedback(
           context,
-          updated.status == 'DISPATCHED'
+          reassign
+              ? AppLocalizations.of(context).trolleyReassignSucceeded
+              : updated.status == 'DISPATCHED'
               ? AppLocalizations.of(context).trolleyLinkAndDispatchSucceeded
               : AppLocalizations.of(context).trolleyLinkSucceeded,
         );
@@ -277,6 +283,10 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
             onDelinkTrolley: _delinkingTrolley
                 ? null
                 : (lot) => unawaited(_delinkTrolley(lot)),
+            onReassignTrolley:
+                widget.auth.isStyleConfigurator && widget.nfcService != null
+                ? (lot) => unawaited(_linkTrolley(lot, reassign: true))
+                : null,
           ),
         if (_tagsOpen)
           TagManagementPage(

@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:nw_pad/core/network/authenticated_api_client.dart';
 import 'package:nw_pad/features/auth/domain/auth_models.dart';
 import 'auth_fakes.dart';
+
+const activeStatusQuery =
+    '&status=DISPATCHED%2CAT_STATION%2CIN_PROCESS%2CIN_STORAGE%2CAT_QC%2CREADY_FOR_DISPATCH';
 
 class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
   ReceivingApiFake({int count = 2})
@@ -217,11 +221,22 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
     if (path.startsWith('notifications?')) {
       if (notificationGate case final gate?) return gate.future;
       final page = int.parse(Uri.parse(path).queryParameters['page']!);
+      final search = (Uri.parse(path).queryParameters['search'] ?? '')
+          .toLowerCase();
+      final statuses = Uri.parse(path).queryParameters['status']?.split(',');
+      final matching = liveRecords
+          .where(
+            (row) =>
+                jsonEncode(row).toLowerCase().contains(search) &&
+                (statuses == null ||
+                    statuses.contains((row['payload'] as Map)['lotStatus'])),
+          )
+          .toList();
       return {
-        'items': liveRecords.skip(page * 20).take(20).toList(),
-        'page': 0,
+        'items': matching.skip(page * 20).take(20).toList(),
+        'page': page,
         'size': 20,
-        'totalElements': records.length,
+        'totalElements': matching.length,
       };
     }
     if (path == 'nfc/resolve') {

@@ -14,6 +14,7 @@ import '../../nfc/presentation/scan_sheet.dart';
 import '../../notifications/presentation/notifications_controller.dart';
 import '../../notifications/presentation/widgets/notification_count.dart';
 import '../../notifications/domain/app_notification.dart';
+import '../../notifications/domain/manager_lot_filter.dart';
 import '../data/lot_receiving_repository.dart';
 import '../domain/incoming_lot.dart';
 import '../domain/lot.dart';
@@ -24,6 +25,7 @@ import 'trolley_scan_sheet.dart';
 import 'widgets/process_manager_dispatch_card.dart';
 import 'widgets/incoming_lot_card.dart';
 import 'widgets/process_manager_work_card.dart';
+import 'widgets/lot_card_stage.dart';
 
 class LotReceivingPage extends StatefulWidget {
   const LotReceivingPage({
@@ -46,6 +48,7 @@ class _LotReceivingPageState extends State<LotReceivingPage>
   late final Listenable _changes;
   bool get _busy => _receiving || _dispatch.busy || _processingWork;
   bool _processingWork = false;
+  final _search = TextEditingController();
   final _received = <String>{};
   final _placementScans = <String, PlacementScan>{};
   bool _receiving = false;
@@ -129,6 +132,7 @@ class _LotReceivingPageState extends State<LotReceivingPage>
 
   @override
   void dispose() {
+    _search.dispose();
     _notificationPoll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _removeOwnedRoute(_scanRoute);
@@ -283,9 +287,21 @@ class _LotReceivingPageState extends State<LotReceivingPage>
     listenable: _changes,
     builder: (context, _) {
       final labels = AppLocalizations.of(context);
-      final lots = _incoming;
-      final ready = _ready;
-      final working = _working;
+      final incoming = _incoming;
+      final dispatchReady = _ready;
+      final inProgress = _working;
+      final lots = incoming;
+      final ready = dispatchReady;
+      final working = inProgress;
+      String filterLabel(ManagerLotFilter filter) => switch (filter) {
+        ManagerLotFilter.all => labels.allLotStates,
+        ManagerLotFilter.incoming => LotCardStage.incoming.label(labels),
+        ManagerLotFilter.atStation => LotCardStage.ready.label(labels),
+        ManagerLotFilter.inProcess => LotCardStage.running.label(labels),
+        ManagerLotFilter.inStorage => LotCardStage.storage.label(labels),
+        ManagerLotFilter.atQc => labels.managerAtQcFilter,
+        ManagerLotFilter.readyToDispatch => LotCardStage.dispatch.label(labels),
+      };
       final details = {for (final item in _feed.itemsByLot) item.lotId: item};
       final locations = {
         for (final item in _feed.itemsByLot) item.lotId: item.locationType,
@@ -295,13 +311,12 @@ class _LotReceivingPageState extends State<LotReceivingPage>
       };
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
-        headerActions: [
-          NotificationCount(count: lots.length + ready.length + working.length),
-        ],
+        headerActions: [NotificationCount(count: _feed.total)],
         body: RefreshIndicator(
           onRefresh: () =>
               _busy ? Future<void>.value() : _feed.load(reset: true),
           child: InfiniteScrollView(
+            key: PageStorageKey('manager-${_feed.filter.name}'),
             active: !_busy,
             showScrollToTop: true,
             canLoadMore:
@@ -309,17 +324,47 @@ class _LotReceivingPageState extends State<LotReceivingPage>
             onLoadMore: () => _feed.load(),
             slivers: [
               SliverToBoxAdapter(
-                child: ListingHeader(
-                  title: labels.incomingLotsTitle,
-                  description: labels.processManagerLotsDescription,
-                  onRefresh: _feed.loading || _busy
-                      ? null
-                      : () => _feed.load(reset: true),
-                  refreshing:
-                      _feed.loading &&
-                      _feed.refreshing &&
-                      !_feed.backgroundRefresh &&
-                      _feed.items.isNotEmpty,
+                child: Column(
+                  children: [
+                    ListingHeader(
+                      title: labels.processManagerLotsTitle,
+                      description: labels.processManagerLotsDescription,
+                      onRefresh: _feed.loading || _feed.searching || _busy
+                          ? null
+                          : () => _feed.load(reset: true),
+                      refreshing:
+                          _feed.loading &&
+                          _feed.refreshing &&
+                          !_feed.backgroundRefresh &&
+                          _feed.items.isNotEmpty,
+                    ),
+                    ListingSearchField(
+                      controller: _search,
+                      hint: labels.searchNotifications,
+                      loadingLabel: labels.searchingNotifications,
+                      onChanged: _feed.searchNotifications,
+                      searching: _feed.searching,
+                    ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Row(
+                        children: [
+                          for (final filter in ManagerLotFilter.values) ...[
+                            if (filter != ManagerLotFilter.all)
+                              const SizedBox(width: 8),
+                            ListingFilterChip(
+                              label: filterLabel(filter),
+                              selected: _feed.filter == filter,
+                              onSelected: _busy
+                                  ? null
+                                  : () => unawaited(_feed.setFilter(filter)),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (_feed.failed && _feed.items.isEmpty)
@@ -329,16 +374,24 @@ class _LotReceivingPageState extends State<LotReceivingPage>
                     onRetry: _feed.loading ? null : _feed.retry,
                   ),
                 ),
-              if ((!_feed.loading || _feed.backgroundRefresh) &&
+              if (!_feed.searching &&
+                  (!_feed.loading || _feed.backgroundRefresh) &&
                   !_feed.hasMore &&
                   lots.isEmpty &&
                   ready.isEmpty &&
                   working.isEmpty &&
                   !_feed.failed)
                 SliverToBoxAdapter(
-                  child: ListingMessage(labels.incomingLotsEmpty),
+                  child: ListingMessage(
+                    _feed.search.isNotEmpty
+                        ? labels.noProcessManagerLotsMatch
+                        : _feed.filter == ManagerLotFilter.readyToDispatch
+                        ? labels.noLotsReadyToDispatch
+                        : labels.noProcessManagerLotsInFilter,
+                  ),
                 ),
               if (_feed.loading &&
+                  !_feed.searching &&
                   _feed.items.isEmpty &&
                   !_feed.backgroundRefresh)
                 InitialListLoader(label: labels.loadingIncomingLots),
@@ -389,18 +442,6 @@ class _LotReceivingPageState extends State<LotReceivingPage>
                   ),
                 ),
               if (ready.isNotEmpty) ...[
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  sliver: SliverToBoxAdapter(
-                    child: Text(
-                      labels.readyForDispatchTitle,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppColors.paper,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppTheme.listHorizontalPadding,

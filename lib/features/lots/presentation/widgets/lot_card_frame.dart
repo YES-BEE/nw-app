@@ -4,8 +4,10 @@ import '../../../../app/widgets/production_card_layout.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import 'lot_card_stage.dart';
 import 'lot_location_field.dart';
+import 'lot_processing_time.dart';
+import '../../domain/process_execution.dart';
 
-/// Compact, equal-height surface used by both lot workflows.
+/// Shared lot surface that contracts when no process section is displayed.
 class LotCardFrame extends StatelessWidget {
   const LotCardFrame({
     required this.number,
@@ -19,6 +21,7 @@ class LotCardFrame extends StatelessWidget {
     this.locationName,
     this.stageLabel,
     this.feedback,
+    this.processingExecution,
     this.showProcessFlow = true,
     this.showNextProcess = true,
     super.key,
@@ -26,6 +29,12 @@ class LotCardFrame extends StatelessWidget {
   static const sectionSpacing = ProductionCardLayout.lotSectionSpacing;
   static const columnSpacing = 32.0;
   static const columnInset = 10.0;
+  static const processingTimePadding = EdgeInsets.fromLTRB(
+    columnInset,
+    16,
+    columnInset,
+    8,
+  );
 
   final String number;
   final String? styleNumber;
@@ -36,10 +45,15 @@ class LotCardFrame extends StatelessWidget {
   final String? nextProcess;
   final String? locationType;
   final String? locationName;
-  final Widget actions;
+  final Widget? actions;
   final Widget? feedback;
+  final ProcessExecution? processingExecution;
   final bool showProcessFlow;
   final bool showNextProcess;
+  bool get displaysProcessFlow =>
+      showProcessFlow &&
+      ((currentProcess?.trim().isNotEmpty ?? false) ||
+          (showNextProcess && (nextProcess?.trim().isNotEmpty ?? false)));
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +61,9 @@ class LotCardFrame extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final color = stage.color;
     final label = stageLabel ?? stage.label(labels);
+    final compact = !displaysProcessFlow && feedback == null;
+    final startedAt = processingExecution?.startedAt;
+    Widget fillBody(Widget child) => compact ? child : Expanded(child: child);
     Widget process(
       String caption,
       String? value,
@@ -97,7 +114,7 @@ class LotCardFrame extends StatelessWidget {
     );
     final Widget middle =
         feedback ??
-        (showProcessFlow
+        (displaysProcessFlow
             ? Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: columnInset,
@@ -146,15 +163,23 @@ class LotCardFrame extends StatelessWidget {
         shape: const RoundedRectangleBorder(borderRadius: AppTheme.radius),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          height: ProductionCardLayout.height(context, constraints.maxWidth),
+          height: compact
+              ? null
+              : ProductionCardLayout.height(context, constraints.maxWidth) +
+                    (startedAt == null
+                        ? 0
+                        : LotProcessingTime.lineHeight(context) +
+                              processingTimePadding.vertical),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(height: 4, color: color),
-              Expanded(
-                child: Padding(
+              fillBody(
+                Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
@@ -240,6 +265,14 @@ class LotCardFrame extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (startedAt != null)
+                        Padding(
+                          padding: processingTimePadding,
+                          child: LotProcessingTime(
+                            startedAt: startedAt,
+                            completedAt: processingExecution?.completedAt,
+                          ),
+                        ),
                       const SizedBox(height: sectionSpacing),
                       Padding(
                         padding: const EdgeInsets.symmetric(
@@ -302,15 +335,19 @@ class LotCardFrame extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: sectionSpacing),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: middle,
+                      if (!compact) ...[
+                        const SizedBox(height: sectionSpacing),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: middle,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: sectionSpacing),
-                      SizedBox(height: 48, child: actions),
+                      ],
+                      if (actions != null) ...[
+                        const SizedBox(height: sectionSpacing),
+                        SizedBox(height: 48, child: actions),
+                      ],
                     ],
                   ),
                 ),

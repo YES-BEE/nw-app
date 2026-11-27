@@ -11,6 +11,7 @@ import 'package:nw_pad/features/lots/domain/process_execution.dart';
 import 'package:nw_pad/features/lots/domain/lot.dart';
 import 'package:nw_pad/features/lots/presentation/widgets/incoming_lot_card.dart';
 import 'package:nw_pad/features/lots/presentation/widgets/lot_card_frame.dart';
+import 'package:nw_pad/features/lots/presentation/widgets/lot_processing_time.dart';
 import 'package:nw_pad/features/lots/presentation/widgets/lot_list_item.dart';
 import 'package:nw_pad/features/lots/presentation/widgets/process_manager_work_card.dart';
 import 'package:nw_pad/features/notifications/domain/app_notification.dart';
@@ -64,7 +65,10 @@ void main() {
             quantity: 12,
             locationType: 'PROCESS_AREA',
             locationName: 'Washer 02',
-            currentProcess: const NotificationProcess(name: 'Quality Check'),
+            currentProcess: NotificationProcess(
+              name: 'Quality Check',
+              executionId: id,
+            ),
             nextProcess: id == '006'
                 ? const NotificationProcess()
                 : const NotificationProcess(name: 'Dispatch'),
@@ -76,6 +80,9 @@ void main() {
                 status: status,
                 nfcMode: 'DEVICES',
                 quality: quality,
+                startedAt: status == 'PENDING'
+                    ? null
+                    : DateTime.now().subtract(const Duration(hours: 1)),
               ),
               if (id == '005')
                 const ProcessExecution(
@@ -144,6 +151,32 @@ void main() {
                             locationName: 'Trolley 01',
                             onReceive: () {},
                           ),
+                          const LotListItem(
+                            key: ValueKey('sc-linked-compact'),
+                            lot: Lot(
+                              id: 'sc-linked',
+                              number: 'LOT-SC-002',
+                              quantity: 12,
+                              status: 'DISPATCHED',
+                              trolleyId: 'trolley',
+                              trolleyCode: 'Trolley 01',
+                            ),
+                            styleNumber: 'Style 001',
+                          ),
+                          LotListItem(
+                            key: const ValueKey('sc-reassign'),
+                            lot: const Lot(
+                              id: 'sc-reassign',
+                              number: 'LOT-SC-003',
+                              quantity: 12,
+                              status: 'DISPATCHED',
+                              currentRouteSequence: 1,
+                              trolleyId: 'trolley',
+                              trolleyCode: 'Trolley 01',
+                            ),
+                            styleNumber: 'Style 001',
+                            onReassign: () {},
+                          ),
                           for (final state in [
                             (id: '003', status: 'PENDING'),
                             (id: '001', status: 'IN_PROGRESS'),
@@ -185,6 +218,7 @@ void main() {
               )
               .height;
           for (final card in find.byType(LotCardFrame).evaluate()) {
+            final frame = card.widget as LotCardFrame;
             expect(
               tester
                   .getSize(
@@ -194,7 +228,11 @@ void main() {
                     ),
                   )
                   .height,
-              closeTo(styleHeight, 0.1),
+              frame.displaysProcessFlow
+                  ? frame.processingExecution?.startedAt != null
+                        ? greaterThan(styleHeight)
+                        : closeTo(styleHeight, 0.1)
+                  : lessThan(styleHeight),
             );
             final scope = find.byWidget(card.widget);
             double gap(Finder parent) =>
@@ -216,8 +254,32 @@ void main() {
                     .dy;
             expect(
               gap(scope),
-              closeTo(gap(find.byKey(const ValueKey('sc-spacing'))), 0.1),
+              frame.processingExecution?.startedAt != null
+                  ? greaterThan(gap(find.byKey(const ValueKey('sc-spacing'))))
+                  : closeTo(gap(find.byKey(const ValueKey('sc-spacing'))), 0.1),
             );
+            if (frame.processingExecution?.startedAt != null) {
+              final timer = find.descendant(
+                of: scope,
+                matching: find.byType(LotProcessingTime),
+              );
+              final style = find.descendant(
+                of: scope,
+                matching: find.text('Style 001'),
+              );
+              final quantityLabel = find.descendant(
+                of: scope,
+                matching: find.text('Quantity'),
+              );
+              expect(
+                tester.getTopLeft(timer).dy,
+                greaterThan(tester.getBottomLeft(style).dy),
+              );
+              expect(
+                tester.getBottomLeft(timer).dy,
+                lessThan(tester.getTopLeft(quantityLabel).dy),
+              );
+            }
             Rect column(String key) => tester.getRect(
               find.descendant(of: scope, matching: find.byKey(ValueKey(key))),
             );
@@ -228,8 +290,7 @@ void main() {
               location.left - quantity.right,
               closeTo(LotCardFrame.columnSpacing, 0.1),
             );
-            final frame = card.widget as LotCardFrame;
-            if (frame.showProcessFlow && frame.showNextProcess) {
+            if (frame.displaysProcessFlow && frame.showNextProcess) {
               final current = column('lot-current-process-column');
               final next = column('lot-next-process-column');
               final arrow = tester.getRect(
@@ -252,6 +313,22 @@ void main() {
             }
           }
           expect(find.byType(TextField), findsNothing);
+          final linkedCard = find.byKey(const ValueKey('sc-linked-compact'));
+          final unlinkedCard = find.byKey(const ValueKey('sc-spacing'));
+          double surfaceHeight(Finder card) => tester
+              .getSize(find.descendant(of: card, matching: find.byType(Card)))
+              .height;
+          expect(
+            surfaceHeight(unlinkedCard) - surfaceHeight(linkedCard),
+            closeTo(48 + LotCardFrame.sectionSpacing, 0.1),
+          );
+          expect(
+            find.descendant(
+              of: linkedCard,
+              matching: find.byType(FilledButton),
+            ),
+            findsNothing,
+          );
           final finalCard = find.byKey(const ValueKey('006'));
           expect(
             find.descendant(of: finalCard, matching: find.text('Next process')),

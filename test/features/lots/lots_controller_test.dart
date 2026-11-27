@@ -26,6 +26,69 @@ LotsRepository fixtureRepository(LotsReader read) =>
 
 void main() {
   test(
+    'SC status filters restart pages and linking does not skip shifted rows',
+    () async {
+      final rows = List.generate(
+        5,
+        (index) => <String, Object?>{
+          'id': 'lot-$index',
+          'status': 'READY',
+          'current_route_sequence': 1,
+        },
+      );
+      final requests = <Map<String, String>>[];
+      final controller = LotsController(
+        repository: fixtureRepository((path) async {
+          final query = Uri.parse(path).queryParameters;
+          requests.add(query);
+          final filtered = rows
+              .where((row) => row['status'] == query['status'])
+              .toList();
+          final page = int.parse(query['page']!);
+          return {
+            'items': filtered.skip(page * 2).take(2).toList(),
+            'page': page,
+            'size': 2,
+            'totalElements': filtered.length,
+          };
+        }),
+        styleId: 'style',
+        styleNumber: 'Style',
+        pageSize: 2,
+        initialStageOnly: true,
+      )..search = 'denim';
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      expect(controller.lots.map((lot) => lot.id), ['lot-0', 'lot-1']);
+      rows.first.addAll({'status': 'DISPATCHED', 'trolley_id': 'trolley'});
+      await controller.updateLinkedLot(
+        const Lot(
+          id: 'lot-0',
+          status: 'DISPATCHED',
+          trolleyId: 'trolley',
+          currentRouteSequence: 1,
+        ),
+      );
+      await controller.loadMore();
+      expect(controller.lots.map((lot) => lot.id), [
+        'lot-1',
+        'lot-2',
+        'lot-3',
+        'lot-4',
+      ]);
+      expect(controller.hasMore, isFalse);
+      await controller.setTrolleyLinked(true);
+      expect(controller.lots.single.id, 'lot-0');
+      expect(requests.last['status'], 'DISPATCHED');
+      expect(requests.last['page'], '0');
+      expect(requests.every((query) => query['search'] == 'denim'), isTrue);
+      await controller.setTrolleyLinked(false);
+      expect(requests.last['status'], 'READY');
+      expect(requests.last['page'], '0');
+    },
+  );
+
+  test(
     'Style Configurator partitions by status regardless of trolley ID at route sequence one',
     () async {
       final rows = <Map<String, Object?>>[
@@ -109,7 +172,7 @@ void main() {
         ),
       );
       expect(controller.lots.map((lot) => lot.id), ['unlinked', 'linked']);
-      controller.setTrolleyLinked(true);
+      await controller.setTrolleyLinked(true);
       expect(controller.lots.map((lot) => lot.id), [
         'dispatched-linked',
         'DISPATCHED',
@@ -117,9 +180,9 @@ void main() {
       rows.first['status'] = 'DISPATCHED';
       rows.first['trolley_id'] = null;
       await controller.refresh();
-      controller.setTrolleyLinked(false);
+      await controller.setTrolleyLinked(false);
       expect(controller.lots.map((lot) => lot.id), ['linked']);
-      controller.setTrolleyLinked(true);
+      await controller.setTrolleyLinked(true);
       expect(controller.lots.map((lot) => lot.id), [
         'unlinked',
         'dispatched-linked',
@@ -177,11 +240,11 @@ void main() {
       addTearDown(controller.dispose);
 
       await controller.refresh();
-      controller.setTrolleyLinked(true);
+      await controller.setTrolleyLinked(true);
       expect(controller.lots, isEmpty);
       await controller.loadMore();
       expect(controller.lots.map((lot) => lot.id), ['linked-1']);
-      controller.setTrolleyLinked(false);
+      await controller.setTrolleyLinked(false);
       expect(controller.lots.map((lot) => lot.id), ['unlinked-0']);
       expect(requests.map((query) => query['page']), ['0', '1']);
       expect(requests, everyElement(isNot(contains('trolleyLinked'))));
