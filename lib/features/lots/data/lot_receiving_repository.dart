@@ -1,6 +1,7 @@
 import '../domain/incoming_lot.dart';
 import '../domain/placement_scan.dart';
 import '../domain/process_execution.dart';
+import '../../nfc/domain/nfc_tag.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../notifications/domain/app_notification.dart';
 
@@ -22,9 +23,11 @@ class LotReceivingRepository {
     final result = await _client.request(
       'storage-locations/${Uri.encodeComponent(locationId)}/retrieve',
       method: 'POST',
-      body: {'lotId': lotId, 'trolleyId': _id(tag, 'trolley_id', 'trolleyId')},
+      body: {'lotId': lotId, 'trolleyId': tag.trolleyId},
     );
-    if (result['retrieved'] != true || result['lotId'] != lotId) {
+    if (result['retrieved'] != true ||
+        result['lotId'] != lotId ||
+        result['trolleyId'] != tag.trolleyId) {
       throw const FormatException('Unconfirmed storage retrieval');
     }
   }
@@ -39,11 +42,14 @@ class LotReceivingRepository {
       TrolleyLinkRepository((path, method, body) async {
         if (method == 'PUT' && path.endsWith('/trolley')) {
           final lotPath = path.substring(0, path.length - '/trolley'.length);
-          await _client.request(
+          final result = await _client.request(
             '$lotPath/trolley-link',
             method: 'POST',
             body: body,
           );
+          if (result['trolley_id'] != body['trolleyId']) {
+            throw const FormatException('Unconfirmed trolley link');
+          }
           return _client.get(lotPath);
         }
         return _client.request(path, method: method, body: body);
@@ -60,8 +66,9 @@ class LotReceivingRepository {
     );
   }
 
-  Future<Map<String, Object?>> _resolve(String uid) =>
-      _client.request('nfc/resolve', method: 'POST', body: {'uid': uid});
+  Future<NfcTag> _resolve(String uid) async => NfcTag.fromJson(
+    await _client.request('nfc/resolve', method: 'POST', body: {'uid': uid}),
+  );
 
   Future<PlacementScan?> receive(
     IncomingLot lot,
@@ -71,19 +78,14 @@ class LotReceivingRepository {
     final tag = await _resolve(uid);
     final visit = Uri.encodeComponent(lot.visitId);
     final Map<String, Object?> body;
-    final storageId = _id(tag, 'storage_location_id', 'storageLocationId');
-    final storageAreaId = _id(tag, 'storage_area_id', 'storageAreaId');
-    final processId = _id(tag, 'process_id', 'processId');
-    final executionId = _id(tag, 'process_execution_id', 'processExecutionId');
-    final assetType = _id(tag, 'asset_type', 'assetType');
-    if (assetType == 'STORAGE_AREA' || assetType == 'STROAGE_AREA') {
+    final processId = tag.processId;
+    final assetType = tag.assetType;
+    if (assetType == 'STORAGE_UNIT') {
       body = {
-        'destinationType': 'STORAGE_AREA',
-        'storageAreaId': storageAreaId,
+        'destinationType': 'STORAGE',
+        'storageLocationId': tag.storageLocationId,
       };
-    } else if (storageId != null || assetType == 'STORAGE_UNIT') {
-      body = {'destinationType': 'STORAGE', 'storageLocationId': storageId};
-    } else {
+    } else if (assetType == 'PROCESS' || assetType == 'MACHINE') {
       // Translate the scanned process to the execution ID required by the API.
       // Eligibility, station and process state are validated by the backend.
       String? knownExecution;
@@ -94,13 +96,14 @@ class LotReceivingRepository {
         }
       }
       final execution =
-          executionId ??
           knownExecution ??
           (processId == null ? null : await _findExecution(visit, processId));
       body = {
         'destinationType': 'PROCESS_AREA',
         'processExecutionId': execution,
       };
+    } else {
+      throw FormatException('Unsupported placement asset type: $assetType');
     }
     final result = await _client.request(
       'station-visits/$visit/receive-and-place',
@@ -108,7 +111,8 @@ class LotReceivingRepository {
       body: body,
     );
     if (result['lotId'] != lot.lotId ||
-        result['destinationType'] != body['destinationType']) {
+        result['destinationType'] != body['destinationType'] ||
+        jsonDate(result, 'placedAt') == null) {
       throw const FormatException('Unconfirmed lot receipt');
     }
     final execution = body['processExecutionId'];
@@ -118,21 +122,10 @@ class LotReceivingRepository {
       return PlacementScan(
         visitId: lot.visitId,
         executionId: execution,
-        assetType: assetType!,
+        assetType: assetType,
         uid: uid,
+        machineName: tag.machineName,
       );
-    }
-    return null;
-  }
-
-  static String? _id(
-    Map<String, Object?> row,
-    String snakeCase,
-    String camelCase,
-  ) {
-    for (final key in [snakeCase, camelCase]) {
-      final value = jsonString(row, key)?.trim();
-      if (value != null && value.isNotEmpty) return value;
     }
     return null;
   }
@@ -145,9 +138,8 @@ class LotReceivingRepository {
         (row) => row,
       );
       for (final row in batch.items) {
-        if (_id(row, 'process_id', 'processId') == processId) {
-          return _id(row, 'process_execution_id', 'processExecutionId') ??
-              jsonId(row);
+        if (jsonRequiredString(row, 'process_id') == processId) {
+          return jsonId(row);
         }
       }
       loaded += batch.items.length;

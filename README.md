@@ -71,6 +71,10 @@ controllers, and handles navigation. Each page renders controller state and
 forwards user events; API calls, paging, debounce, errors, and cancellation live
 in controllers and repositories. The styles page stays mounted when viewing
 lots, preserving its search, loaded pages, and scroll position when returning.
+Style cards read `total_quantity` directly from the paginated `/styles` response.
+The backend calculates the actual sum of lot quantities, matching style details,
+and returns zero when no lot quantity is available. Loading a style page makes
+one listing request and no per-style detail requests.
 Both lists share the header, loading widgets, and spacing in `AppTheme` (24px
 between cards and 16px of extra bottom space). Trolley-link buttons are
 enabled for eligible unlinked lots. They open the NFC bottom sheet, validate
@@ -99,17 +103,19 @@ feature repositories do not depend on it. API JSON is parsed into typed models
 at the repository boundary. Repositories return failure codes, while presentation
 maps those codes to localized messages in `lib/l10n/app_en.arb`.
 
-Style Configurator lot pages require READY status and route sequence exactly 1.
+Style Configurator lot pages accept READY or DISPATCHED status and require route sequence exactly 1.
 Missing or null sequences are excluded. Linked/Unlinked chips partition these
-lots by current trolley assignment. Dispatched and later-stage lots are excluded
+lots by status alone: READY is Unlinked and DISPATCHED is Linked, regardless of trolley_id. Other statuses and later-route lots are excluded
 from both views, including after trolley release, refresh and reopening. Paging
 still counts the full backend response so hidden rows cannot skip later lots.
 Linking updates the selected lot, while delinking refreshes the list.
 
-Style Configurator lot cards expose trolley linking and delinking only.
-They do not expose Dispatch or call `POST /lots/{id}/dispatch`, which the
-backend blocks for this role. Process Managers retain their existing Dispatch
-action for eligible lots.
+Style Configurator READY lot cards expose **Link trolley & dispatch**: the
+existing trolley-linking API now automatically dispatches a READY lot. The
+confirmed DISPATCHED response moves the card into Linked while its route sequence remains 1.
+They do not make a separate `POST /lots/{id}/dispatch` request, which the backend
+blocks for this role. Process Managers retain separate linking and dispatch
+actions for their completed station work.
 
 Assigned, on-shift Process Managers see the resulting notification in Incoming
 lots. That view refreshes every 15 seconds while foregrounded and on resume,
@@ -117,7 +123,7 @@ retains its loaded pages, and pauses polling during NFC receipt operations.
 Both roles share the same lot-card surface, header, typography, spacing,
 button sizing and current-location field. A normal Current location label sits
 above the bold actual location value, without a row background or border.
-Trolley codes come from the lot response; other asset names use existing scoped
+Trolley codes come from the lot or live notification response; other asset names use existing scoped
 asset reads. Active Process Manager cards show the loaded current process name.
 When a name cannot be read, the field falls back to the provided location type.
 Incoming lots uses the same listing-header refresh icon.
@@ -129,20 +135,30 @@ There is no separate notification sheet. The header bell shows the
 number of loaded incoming and ready-for-dispatch cards, counting each lot once.
 Each card offers its
 status-based receive, trolley-link or dispatch action directly.
-The feed reads each referenced lot's current status through `GET /lots/{id}`,
-with at most three concurrent reads and one read per distinct lot per page.
+The feed uses the live lot status, route, visit, trolley and progress returned by
+`GET /notifications`; it does not make per-card `GET /lots/{id}` requests.
 Each refresh checks `/auth/me` for active, on-shift process/station assignments.
-Cards require a matching notification destination and current route sequence,
-plus fresh executions for one of the manager's own processes. Completed/skipped
+Cards require a matching live notification destination and current route step,
+plus live embedded executions for one of the manager's own processes. Completed/skipped
 work is hidden unless the lot is ready for trolley linking and dispatch.
 Dispatched visits and later-route lots disappear on subsequent refreshes and
 after app restart; a later valid return to the same manager is a separate visit.
-Notifications missing destination/route identity are excluded rather than
-assuming an old visit is current. Backend record counts still drive paging when
-a page's cards are filtered out. Process lists are shared with the cards to avoid
-loading the same visit twice. Quantity, trolley and destination data are accepted
-from the expanded notification payload; progress and next-process text are shown
-only while its version matches the live lot. Actions always use fresh work data.
+The updated backend overlays live fields onto older stored notifications too.
+Malformed responses missing destination/route identity are excluded.
+Backend record counts still drive paging when
+a page's cards are filtered out. The required `processExecutions` array is parsed
+from each notification and filtered by the manager's current on-shift assignments.
+Cards reuse those executions without per-notification station-visit requests.
+Quantity, trolley and destination data are accepted
+from the expanded live notification payload, including progress and next-process
+text. Current/next process summaries also accept NFC mode, quality and reason.
+For device work, live `currentMachineId`/`currentMachineName` identify the active
+machine and supply Current location across refresh and reopening. Successful
+machine placement uses the resolved tag name until Start creates machine usage.
+Missing or malformed execution arrays fail response validation without a request
+fallback. Successful process actions refresh the notification feed directly;
+they do not trigger a station-visit execution read. The existing
+15-second polling and post-action refresh fetch current notification values.
 Incoming cards require `DISPATCHED` status, independent of event type.
 Process Managers also see Ready for dispatch lots when their current status is
 `READY_FOR_DISPATCH`. They can link a trolley through the operator
@@ -151,7 +167,7 @@ Process Managers also see Ready for dispatch lots when their current status is
 incoming-lot notification. Completed final lots have no dispatch action.
 Active `AT_STATION`, `IN_PROCESS`, `IN_STORAGE` and `AT_QC` lots remain in the main
 list and bell count. Process actions appear directly inside each lot card, with
-no Manage processes button or process sheet. Cards load assigned executions and
+no Manage processes button or process sheet. Cards use assigned embedded executions and
 support NFC start (process or one device), pause, resume, unblock and completion.
 Start, Pause, Resume and Complete use concise labels with icons. Pause is amber and Complete is green. Ready lots show Link trolley until linked,
 then show Dispatch; an unlinked lot has no disabled Dispatch button.
@@ -160,7 +176,15 @@ visit and execution. Start reuses that UID when it matches the process NFC mode,
 so no second scan is needed. Evidence is consumed on the first start attempt;
 other processes, incompatible tag types and sessions without that evidence still
 use the backend-required scan. Nothing is persisted across logout or restart.
-Quality completion collects passed/rejected quantities and remarks. Backend
+Lot cards use the attached compact design: a colored state edge and badge,
+quantity and location on one row, and a blue/teal current-to-next process panel.
+Their shared responsive height matches style cards at the same width and text
+scale, with 48 dp action buttons. Extra assigned process actions remain available
+by scrolling the action row horizontally. Accept is blue, Start teal, Pause amber,
+Resume purple and Complete green.
+Quality Complete opens a bottom sheet to collect passed/rejected quantities and
+remarks, keeping the listing cards equal in height. The sheet retains entered
+values and backend errors on failure, and closes on successful completion. Backend
 errors are shown verbatim when supplied. Stored lots with a storage-unit location
 can be retrieved by scanning a trolley through the existing retrieval endpoint.
 Receiving and every process action refresh lot status immediately, so a ready

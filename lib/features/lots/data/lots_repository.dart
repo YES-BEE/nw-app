@@ -26,9 +26,15 @@ class LotsRepository {
       while (next < batch.items.length) {
         final index = next++;
         final row = batch.items[index];
-        lots[index] = Lot.fromJson(
-          row,
-        ).withLocationName(await resolver.resolve(row));
+        final lot = Lot.fromJson(row);
+        final location = lot.linked
+            ? <String, Object?>{
+                'current_location_type': 'TROLLEY',
+                'current_location_id': lot.trolleyId,
+                'trolley_code': lot.trolleyCode,
+              }
+            : row;
+        lots[index] = lot.withLocationName(await resolver.resolve(location));
       }
     }
 

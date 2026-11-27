@@ -1,4 +1,3 @@
-import 'dart:convert';
 import '../../../core/data/json_fields.dart';
 import '../../lots/domain/process_execution.dart';
 import 'notification_route.dart';
@@ -34,7 +33,9 @@ class AppNotification {
     this.currentStep = const NotificationStep(),
     this.nextStep = const NotificationStep(),
     this.processes = const [],
-    this.snapshotIsCurrent = false,
+    this.processExecutions = const [],
+    this.currentMachineId,
+    this.currentMachineName,
   });
 
   final String id;
@@ -43,6 +44,8 @@ class AppNotification {
   final String? locationType;
   final String? locationName;
   final String? locationId;
+  final String? currentMachineId;
+  final String? currentMachineName;
   final String? stationId;
   final String? stationName;
   final String? styleId;
@@ -59,10 +62,17 @@ class AppNotification {
   final NotificationProcess nextProcess;
   final NotificationStep currentStep;
   final NotificationStep nextStep;
+  bool get hasNextProcess =>
+      nextStep.id != null ||
+      nextProcess.id != null ||
+      nextProcess.executionId != null ||
+      nextProcess.name != null;
 
-  /// Fresh executions belonging to this manager at this visit, after scope checks.
+  /// Live executions in the notification, before on-shift ownership filtering.
+  final List<ProcessExecution> processExecutions;
+
+  /// Executions belonging to this on-shift manager after scope checks.
   final List<ProcessExecution> processes;
-  final bool snapshotIsCurrent;
   bool get working =>
       hasLotContext &&
       const {
@@ -90,19 +100,12 @@ class AppNotification {
       station != null &&
       station!.isNotEmpty;
 
-  AppNotification withLotStatus(
-    String status, {
-    String? trolleyId,
-    String? locationType,
+  AppNotification withWorkContext({
     String? locationName,
-    String? locationId,
-    String? trolleyCode,
-    num? quantity,
-    List<ProcessExecution>? processes,
-    bool snapshotIsCurrent = false,
+    required List<ProcessExecution> processes,
   }) => AppNotification(
     id: id,
-    lotStatus: status,
+    lotStatus: lotStatus,
     trolleyId: trolleyId,
     locationType: locationType,
     locationName: locationName,
@@ -129,17 +132,29 @@ class AppNotification {
     nextProcess: nextProcess,
     currentStep: currentStep,
     nextStep: nextStep,
-    processes: processes ?? this.processes,
-    snapshotIsCurrent: snapshotIsCurrent,
+    processes: processes,
+    processExecutions: processExecutions,
+    currentMachineId: currentMachineId,
+    currentMachineName: currentMachineName,
   );
 
   factory AppNotification.fromJson(Map<String, Object?> row) {
-    final raw = row['payload'];
-    final encoded = raw is Map && raw['type'] == 'jsonb' ? raw['value'] : raw;
-    final decoded = encoded is String ? jsonDecode(encoded) : encoded;
+    final decoded = row['payload'];
     if (decoded is! Map<String, Object?>) {
       throw const FormatException('Invalid notification payload');
     }
+    final executions = decoded['processExecutions'];
+    if (executions is! List) {
+      throw const FormatException('Invalid processExecutions');
+    }
+    final processExecutions = List<ProcessExecution>.unmodifiable(
+      executions.map((Object? row) {
+        if (row is! Map<String, Object?>) {
+          throw const FormatException('Invalid process execution');
+        }
+        return ProcessExecution.fromJson(row);
+      }),
+    );
     String? field(String key) => jsonString(decoded, key);
     num? number(String key) {
       final value = decoded[key];
@@ -148,19 +163,20 @@ class AppNotification {
       throw FormatException('Invalid $key');
     }
 
-    DateTime? date(String key) {
-      final value = field(key);
+    DateTime? epochDate(String key) {
+      final value = decoded[key];
       if (value == null) return null;
-      final parsed = DateTime.tryParse(value);
-      if (parsed == null) throw FormatException('Invalid $key');
-      return parsed;
+      if (value is int && value.abs() <= 8640000000000000) {
+        return DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
+      }
+      throw FormatException('Invalid $key');
     }
 
     return AppNotification(
       id: jsonId(row),
-      createdAt: DateTime.tryParse(jsonString(row, 'created_at') ?? ''),
+      createdAt: jsonDate(row, 'created_at'),
       visitId: field('visitId'),
-      lotId: field('lotId'),
+      lotId: jsonRequiredString(decoded, 'lotId'),
       lotNumber: field('lotNumber'),
       styleNumber: field('styleNumber'),
       station: field('destinationStation'),
@@ -172,10 +188,12 @@ class AppNotification {
       locationType: field('currentLocationType'),
       locationId: field('currentLocationId'),
       styleId: field('styleId'),
-      quantity: number('quantity'),
+      quantity: jsonInt(decoded, 'quantity'),
       routeSequence: jsonInt(decoded, 'routeSequence'),
-      lotCreatedAt: date('createdAt'),
-      completedAt: date('completedAt'),
+      // Stored payload timestamps are epoch milliseconds. The live completedAt
+      // overlay is a PostgreSQL JSON timestamp string, as is row created_at.
+      lotCreatedAt: epochDate('createdAt'),
+      completedAt: jsonDate(decoded, 'completedAt'),
       version: jsonInt(decoded, 'version'),
       progressPercent: number('progressPercent')?.toDouble(),
       completedRouteSteps: jsonInt(decoded, 'completedRouteSteps'),
@@ -184,6 +202,9 @@ class AppNotification {
       nextProcess: NotificationProcess.fromJson(decoded, 'next'),
       currentStep: NotificationStep.fromJson(decoded, 'current'),
       nextStep: NotificationStep.fromJson(decoded, 'next'),
+      processExecutions: processExecutions,
+      currentMachineId: field('currentMachineId'),
+      currentMachineName: field('currentMachineName'),
     );
   }
 }

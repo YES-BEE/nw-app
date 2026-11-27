@@ -58,10 +58,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     super.initState();
     widget.auth.addListener(_accessChanged);
     _styles = StylesController(
-      repository: StylesRepository(
-        widget.client.get,
-        resolveMissingTotals: true,
-      ),
+      repository: StylesRepository(widget.client.get),
       pageSize: widget.settings.stylePageSize,
     );
     unawaited(_styles.refresh());
@@ -158,6 +155,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
         ),
         lotId: lot.id,
         lotNumber: lot.number,
+        dispatchOnLink: widget.auth.isStyleConfigurator,
       ),
     );
     _trolleyLinkRoute = route;
@@ -168,7 +166,9 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
         unawaited(owner.updateLinkedLot(updated));
         showAppFeedback(
           context,
-          AppLocalizations.of(context).trolleyLinkSucceeded,
+          updated.status == 'DISPATCHED'
+              ? AppLocalizations.of(context).trolleyLinkAndDispatchSucceeded
+              : AppLocalizations.of(context).trolleyLinkSucceeded,
         );
       }
     } finally {
@@ -265,6 +265,7 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
           LotsPage(
             active: !_tagsOpen,
             key: ValueKey(controller.styleId),
+            dispatchOnLink: widget.auth.isStyleConfigurator,
             controller: controller,
             onBack: _back,
             onLogout: _logout,

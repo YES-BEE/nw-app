@@ -5,11 +5,13 @@ class PlacementScan {
     required this.executionId,
     required this.assetType,
     required this.uid,
+    this.machineName,
   });
   final String visitId;
   final String executionId;
   final String assetType;
   final String uid;
+  final String? machineName;
 
   Map<String, Object?>? startRequest({
     required String visit,

@@ -92,8 +92,6 @@ class LotWorkController extends ChangeNotifier {
     notifyListeners();
     try {
       await _repository.transition(id, action, body);
-      if (_disposed) return true;
-      items = await _processes();
       return true;
     } on ApiFailure catch (error) {
       failed = true;

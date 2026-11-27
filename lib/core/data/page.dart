@@ -14,10 +14,14 @@ class Page<T> {
     final items = json['items'];
     final total = json['totalElements'];
     if (items is! List ||
-        total is! num ||
-        !total.isFinite ||
+        total is! int ||
         total < 0 ||
-        total != total.toInt()) {
+        json['page'] is! int ||
+        (json['page'] as int) < 0 ||
+        json['size'] is! int ||
+        (json['size'] as int) < 1 ||
+        items.length > (json['size'] as int) ||
+        items.length > total) {
       throw const FormatException('Invalid page response');
     }
     return Page(
@@ -29,7 +33,7 @@ class Page<T> {
           return decode(Map<String, Object?>.from(item));
         }),
       ),
-      total: total.toInt(),
+      total: total,
     );
   }
 }

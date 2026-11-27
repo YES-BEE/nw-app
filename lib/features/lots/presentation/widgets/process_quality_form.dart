@@ -30,24 +30,40 @@ class _ProcessQualityFormState extends State<ProcessQualityForm> {
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: passed,
-          enabled: !widget.busy,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: labels.passedQuantity),
-        ),
-        TextField(
-          controller: rejected,
-          enabled: !widget.busy,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: labels.rejectedQuantity),
-        ),
-        TextField(
-          controller: remarks,
-          enabled: !widget.busy,
-          decoration: InputDecoration(labelText: labels.qualityRemarks),
+        Flexible(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: passed,
+                  enabled: !widget.busy,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: labels.passedQuantity),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: rejected,
+                  enabled: !widget.busy,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: labels.rejectedQuantity,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: remarks,
+                  enabled: !widget.busy,
+                  decoration: InputDecoration(labelText: labels.qualityRemarks),
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 12),
         FilledButton.icon(

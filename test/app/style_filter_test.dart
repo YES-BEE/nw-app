@@ -55,10 +55,7 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,
     );
-    expect(
-      api.resourceRequests.last,
-      'styles/style-2/lots?page=0&size=10',
-    );
+    expect(api.resourceRequests.last, 'styles/style-2/lots?page=0&size=10');
     await tester.tap(find.byTooltip('Back to styles'));
     await tester.pumpAndSettle();
     expect(find.text('My styles'), findsOneWidget);
@@ -103,10 +100,7 @@ void main() {
     await tester.tap(find.text('FOUND-1'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Filter styles: FOUND-1'), findsOneWidget);
-    expect(
-      api.resourceRequests.last,
-      'styles/result-1/lots?page=0&size=10',
-    );
+    expect(api.resourceRequests.last, 'styles/result-1/lots?page=0&size=10');
     await tester.tap(find.byTooltip('Back to styles'));
     await tester.pumpAndSettle();
     expect(find.text('STYLE-01'), findsOneWidget);

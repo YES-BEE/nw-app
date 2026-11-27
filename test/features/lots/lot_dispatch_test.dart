@@ -60,8 +60,17 @@ class DispatchApi extends ProductionApiFake {
     if (path.startsWith('station-visits/visit-1/processes?')) {
       return {
         'items': [
-          {'id': 'execution-1', 'process_id': 'process-1', 'status': 'PENDING'},
+          {
+            'id': 'execution-1',
+            'process_id': 'process-1',
+            'status': 'PENDING',
+            'name': 'Washing',
+            'nfc_mode': 'PROCESS',
+            'quality': false,
+          },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
       };
     }
@@ -83,6 +92,8 @@ class DispatchApi extends ProductionApiFake {
             'trolley_code': linked ? 'T-01' : null,
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
       };
     }
@@ -94,9 +105,27 @@ class DispatchApi extends ProductionApiFake {
             {
               'id': 'notification-1',
               'event_type': 'INCOMING_LOT',
-              'payload': receipt,
+              'payload': {
+                ...receipt,
+                'lotStatus': status,
+                'currentLocationType': 'TROLLEY',
+                'trolleyCode': 'T-01',
+                'routeSequence': sequence,
+                'processExecutions': [
+                  {
+                    'id': 'execution-1',
+                    'process_id': 'process-1',
+                    'name': 'Washing',
+                    'status': 'PENDING',
+                    'nfc_mode': 'PROCESS',
+                    'quality': false,
+                  },
+                ],
+              },
             },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': notified ? 1 : 0,
       };
     }
@@ -129,7 +158,7 @@ Future<AuthController> mountLots(WidgetTester tester, DispatchApi api) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text('View lots'));
   await tester.pumpAndSettle();
-  if (api.linked) {
+  if (api.status == 'DISPATCHED') {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Linked'));
     await tester.pumpAndSettle();
   }
@@ -159,7 +188,7 @@ void main() {
   });
 
   testWidgets(
-    'lots dispatched elsewhere stay hidden after refresh and reopening',
+    'initial dispatched lots without a trolley appear in Linked after refresh and reopening',
     (tester) async {
       final api = DispatchApi();
       final auth = await mountLots(tester, api);
@@ -170,6 +199,9 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'Unlinked'));
       await tester.pumpAndSettle();
       expect(find.text('LOT-01'), findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Linked'));
+      await tester.pumpAndSettle();
+      expect(find.text('LOT-01'), findsOneWidget);
       await tester.tap(find.byTooltip('Back to styles'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('View lots'));
@@ -177,7 +209,7 @@ void main() {
       expect(find.text('LOT-01'), findsNothing);
       await tester.tap(find.widgetWithText(ChoiceChip, 'Linked'));
       await tester.pumpAndSettle();
-      expect(find.text('LOT-01'), findsNothing);
+      expect(find.text('LOT-01'), findsOneWidget);
       expect(find.text('Dispatch'), findsNothing);
       expect(api.dispatchCalls, 0);
       await tester.pumpWidget(const SizedBox());
@@ -231,7 +263,8 @@ void main() {
       final auth = await mountLots(tester, api);
       expect(
         find.text('LOT-01'),
-        state.status == 'READY' && state.sequence == 1
+        const {'READY', 'DISPATCHED'}.contains(state.status) &&
+                state.sequence == 1
             ? findsOneWidget
             : findsNothing,
       );

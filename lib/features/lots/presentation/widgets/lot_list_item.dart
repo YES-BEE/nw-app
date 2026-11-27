@@ -1,5 +1,5 @@
 import 'lot_card_frame.dart';
-import 'lot_location_field.dart';
+import 'lot_card_stage.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/lot.dart';
 
@@ -9,95 +9,56 @@ import '../../../../app/app_theme.dart';
 import '../../../../app/formatters/status_label.dart';
 
 class LotListItem extends StatelessWidget {
-  const LotListItem({required this.lot, this.onLink, this.onDelink, super.key});
+  const LotListItem({
+    required this.lot,
+    this.styleNumber,
+    this.onLink,
+    this.onDelink,
+    this.dispatchOnLink = false,
+    super.key,
+  });
 
   final Lot lot;
+  final String? styleNumber;
   final VoidCallback? onLink;
   final VoidCallback? onDelink;
+  final bool dispatchOnLink;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final number = lot.number;
-    final location = lot.currentLocation;
-    final trolley = lot.trolleyCode;
-    const linkedColor = AppColors.plannedLotsIcon;
+    final labels = AppLocalizations.of(context);
     return LotCardFrame(
-      number: number,
-      badge: lot.linked
-          ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Color.alphaBlend(
-                  linkedColor.withValues(alpha: 0.16),
-                  AppColors.paper,
-                ),
-                borderRadius: BorderRadius.circular(999),
+      number: lot.number,
+      styleNumber: styleNumber,
+      quantity: lot.quantity,
+      stage: lot.status == 'DISPATCHED'
+          ? LotCardStage.linked
+          : LotCardStage.ready,
+      stageLabel: statusLabel(lot.status, labels),
+      locationType: lot.linked ? 'TROLLEY' : lot.currentLocation,
+      locationName: lot.linked
+          ? lot.trolleyCode ?? lot.currentLocationName
+          : lot.currentLocationName,
+      showProcessFlow: false,
+      actions: !lot.linked || lot.canDelink
+          ? FilledButton.icon(
+              style: lotActionStyle(AppColors.secondaryActionBackground),
+              onPressed: lot.linked ? onDelink : (lot.canLink ? onLink : null),
+              icon: Icon(
+                lot.linked ? Icons.link_off : Icons.add_link,
+                size: 19,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 5,
-                    height: 5,
-                    decoration: const BoxDecoration(
-                      color: linkedColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    AppLocalizations.of(context).trolleyAlreadyLinkedLabel,
-                    style: text.labelSmall?.copyWith(
-                      color: linkedColor,
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
+              label: Text(
+                lot.linked
+                    ? labels.delinkTrolley
+                    : dispatchOnLink
+                    ? labels.linkTrolleyAndDispatch
+                    : labels.linkTrolley,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             )
-          : null,
-      children: [
-        Text(
-          AppLocalizations.of(
-            context,
-          ).quantityLabel(lot.quantity == null ? '—' : '${lot.quantity} kg'),
-          style: text.bodyMedium,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          AppLocalizations.of(
-            context,
-          ).statusLabel(statusLabel(lot.status, AppLocalizations.of(context))),
-          style: text.bodyMedium,
-        ),
-        const SizedBox(height: 8),
-        LotLocationField(
-          locationType: location,
-          locationName: lot.currentLocationName,
-        ),
-        if (lot.linked && trolley != null && trolley.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            AppLocalizations.of(context).lotTrolleyLabel(trolley),
-            style: text.bodyMedium,
-          ),
-        ],
-        if (!lot.linked || lot.canDelink) ...[
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            style: AppTheme.navyButtonStyle,
-            onPressed: lot.linked ? onDelink : (lot.canLink ? onLink : null),
-            icon: Icon(lot.linked ? Icons.link_off : Icons.add_link),
-            label: Text(
-              lot.linked
-                  ? AppLocalizations.of(context).delinkTrolley
-                  : AppLocalizations.of(context).linkTrolley,
-            ),
-          ),
-        ],
-      ],
+          : const SizedBox(),
     );
   }
 }

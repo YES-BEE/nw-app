@@ -32,6 +32,8 @@ class _Transport implements ResourceApi {
         executionRows != null) {
       final page = int.parse(Uri.parse(path).queryParameters['page']!);
       return {
+        'page': 0,
+        'size': 20,
         'totalElements': executionRows!.length,
         'items': executionRows!.skip(page * 20).take(20).toList(),
       };
@@ -39,6 +41,8 @@ class _Transport implements ResourceApi {
     return switch (path) {
       'lots/lot' => {'id': 'lot', 'status': 'DISPATCHED'},
       'notifications?page=0&size=20' => {
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
         'items': [
           {
@@ -53,11 +57,13 @@ class _Transport implements ResourceApi {
           },
         ],
       },
-      'nfc/resolve' =>
-        tagOverride ??
-            switch (body?['uid']) {
+      'nfc/resolve' => {
+        'uid': body!['uid'],
+        ...(tagOverride ??
+            switch (body['uid']) {
               'trolley' => {
                 'asset_type': 'TROLLEY',
+                'trolley_id': 'trolley',
                 'lot_id': 'lot',
                 'lot_status': 'DISPATCHED',
               },
@@ -71,9 +77,16 @@ class _Transport implements ResourceApi {
                 'station_code': 'OTHER',
                 'storage_location_id': 'storage',
               },
-              _ => {'asset_type': 'STATION', 'station_code': 'OTHER'},
-            },
+              _ => {
+                'asset_type': 'STATION',
+                'station_code': 'OTHER',
+                'station_id': 'station',
+              },
+            }),
+      },
       'station-visits/visit/processes?page=0&size=20' => {
+        'page': 0,
+        'size': 20,
         'totalElements': secondPage
             ? 2
             : includeProcess
@@ -90,6 +103,8 @@ class _Transport implements ResourceApi {
         ],
       },
       'station-visits/visit/processes?page=1&size=20' => {
+        'page': 0,
+        'size': 20,
         'totalElements': 2,
         'items': [
           {'id': 'second-execution', 'process_id': 'process'},
@@ -103,7 +118,11 @@ class _Transport implements ResourceApi {
   Map<String, Object?> _place(Map<String, Object?>? body) {
     placement = body;
     if (placementFailure case final failure?) throw failure;
-    return {'lotId': 'lot', 'destinationType': body?['destinationType']};
+    return {
+      'lotId': 'lot',
+      'destinationType': body?['destinationType'],
+      'placedAt': '2026-11-26T13:33:08Z',
+    };
   }
 }
 
@@ -166,82 +185,34 @@ void main() {
     );
   }
 
-  for (final key in ['storage_area_id', 'storageAreaId']) {
-    test('sends $key as storageAreaId without looking up units', () async {
-      final transport = _Transport()
-        ..tagOverride = {'asset_type': 'STORAGE_AREA', key: 'area-id'};
-      final repository = LotReceivingRepository(
-        AuthenticatedApiClient(transport: transport, session: _Session()),
-      );
-      await repository.receive((
-        visitId: 'visit',
-        lotId: 'lot',
-        number: 'LOT-01',
-        station: 'STATION-01',
-        styleNumber: null,
-      ), 'tag');
-      expect(transport.placement, {
-        'destinationType': 'STORAGE_AREA',
-        'storageAreaId': 'area-id',
-      });
-      expect(
-        transport.requests.any((path) => path.contains('storage-locations')),
-        isFalse,
-      );
-    });
-  }
-
-  test(
-    'prefers storage location ID when both location and area are returned',
-    () async {
-      final transport = _Transport()
-        ..tagOverride = {
-          'asset_type': 'STORAGE_UNIT',
-          'storage_location_id': 'unit-id',
-          'storage_area_id': 'area-id',
-        };
-      final repository = LotReceivingRepository(
-        AuthenticatedApiClient(transport: transport, session: _Session()),
-      );
-      await repository.receive((
-        visitId: 'visit',
-        lotId: 'lot',
-        number: 'LOT-01',
-        station: 'STATION-01',
-        styleNumber: null,
-      ), 'tag');
-      expect(transport.placement, {
-        'destinationType': 'STORAGE',
-        'storageLocationId': 'unit-id',
-      });
-    },
+  const lot = (
+    visitId: 'visit',
+    lotId: 'lot',
+    number: 'LOT-01',
+    station: 'STATION-01',
+    styleNumber: null,
   );
+  LotReceivingRepository repository(_Transport transport) =>
+      LotReceivingRepository(
+        AuthenticatedApiClient(transport: transport, session: _Session()),
+      );
 
   for (final type in ['PROCESS', 'MACHINE', 'STORAGE_UNIT']) {
-    test('maps backend $type tag to its required placement ID', () async {
+    test('uses canonical backend fields for $type placement', () async {
       final storage = type == 'STORAGE_UNIT';
       final transport = _Transport()
         ..tagOverride = {
           'asset_type': type,
           if (storage)
-            'storage_location_id': 'unit-id'
+            'storage_location_id': 'unit'
           else
             'process_id': 'process',
         };
-      final repository = LotReceivingRepository(
-        AuthenticatedApiClient(transport: transport, session: _Session()),
-      );
-      await repository.receive((
-        visitId: 'visit',
-        lotId: 'lot',
-        number: 'LOT-01',
-        station: 'STATION-01',
-        styleNumber: null,
-      ), 'tag');
+      await repository(transport).receive(lot, 'tag');
       expect(
         transport.placement,
         storage
-            ? {'destinationType': 'STORAGE', 'storageLocationId': 'unit-id'}
+            ? {'destinationType': 'STORAGE', 'storageLocationId': 'unit'}
             : {
                 'destinationType': 'PROCESS_AREA',
                 'processExecutionId': 'execution',
@@ -249,185 +220,65 @@ void main() {
       );
     });
   }
-  for (final type in ['STATION', 'TROLLEY', 'STORAGE_AREA']) {
-    test(
-      '$type without destination ID keeps backend validation authoritative',
-      () async {
-        final storage = type == 'STORAGE_AREA';
-        final failure = ApiFailure(
-          ApiFailureKind.request,
-          status: 409,
-          message: storage
-              ? 'Storage Area is required'
-              : 'Process execution is required',
-        );
-        final transport = _Transport()
-          ..tagOverride = {'asset_type': type}
-          ..placementFailure = failure;
-        final repository = LotReceivingRepository(
-          AuthenticatedApiClient(transport: transport, session: _Session()),
-        );
-        await expectLater(
-          repository.receive((
-            visitId: 'visit',
-            lotId: 'lot',
-            number: 'LOT-01',
-            station: 'STATION-01',
-            styleNumber: null,
-          ), 'tag'),
-          throwsA(same(failure)),
-        );
-        expect(
-          transport.placement,
-          storage
-              ? {'destinationType': 'STORAGE_AREA', 'storageAreaId': null}
-              : {'destinationType': 'PROCESS_AREA', 'processExecutionId': null},
-        );
-      },
-    );
-  }
-
-  for (final variant in [
-    'camelProcess',
-    'camelStorage',
-    'directExecution',
-    'snakeExecution',
-    'secondPage',
+  test('execution lookup pages until canonical process_id matches', () async {
+    final transport = _Transport()..secondPage = true;
+    await repository(transport).receive(lot, 'machine');
+    expect(transport.placement, {
+      'destinationType': 'PROCESS_AREA',
+      'processExecutionId': 'second-execution',
+    });
+  });
+  for (final tag in <Map<String, Object?>>[
+    {'assetType': 'PROCESS', 'processId': 'process'},
+    {'asset_type': 'PROCESS', 'processId': 'process'},
+    {'asset_type': 'PROCESS', 'processExecutionId': 'execution'},
+    {'asset_type': 'PROCESS', 'process_execution_id': 'execution'},
+    {'asset_type': 'STORAGE_UNIT', 'storageLocationId': 'unit'},
+    {'asset_type': 'STROAGE_AREA', 'storage_area_id': 'area'},
   ]) {
-    test('placement includes resolved destination ID for $variant', () async {
-      final transport = _Transport();
-      final Map<String, Object?> expected;
-      switch (variant) {
-        case 'camelStorage':
-          transport.tagOverride = {
-            'assetType': 'STORAGE_UNIT',
-            'storageLocationId': 'unit-123',
-          };
-          expected = {
-            'destinationType': 'STORAGE',
-            'storageLocationId': 'unit-123',
-          };
-        case 'directExecution':
-          transport.tagOverride = {
-            'assetType': 'PROCESS',
-            'processExecutionId': 'execution-123',
-          };
-          expected = {
-            'destinationType': 'PROCESS_AREA',
-            'processExecutionId': 'execution-123',
-          };
-        case 'snakeExecution':
-          transport.tagOverride = {
-            'asset_type': 'PROCESS',
-            'process_execution_id': 'execution-123',
-          };
-          expected = {
-            'destinationType': 'PROCESS_AREA',
-            'processExecutionId': 'execution-123',
-          };
-        case 'secondPage':
-          transport.secondPage = true;
-          expected = {
-            'destinationType': 'PROCESS_AREA',
-            'processExecutionId': 'second-execution',
-          };
-        default:
-          transport.tagOverride = {
-            'assetType': 'MACHINE',
-            'processId': 'process',
-          };
-          transport.executionOverride = {
-            'processId': 'process',
-            'processExecutionId': 'execution-123',
-          };
-          expected = {
-            'destinationType': 'PROCESS_AREA',
-            'processExecutionId': 'execution-123',
-          };
-      }
-      final repository = LotReceivingRepository(
-        AuthenticatedApiClient(transport: transport, session: _Session()),
+    test('rejects noncontract NFC aliases: $tag', () async {
+      final transport = _Transport()..tagOverride = tag;
+      await expectLater(
+        repository(transport).receive(lot, 'tag'),
+        throwsFormatException,
       );
-      await repository.receive((
-        visitId: 'visit',
-        lotId: 'lot',
-        number: 'LOT-01',
-        station: 'STATION-01',
-        styleNumber: null,
-      ), 'machine');
-      expect(transport.placement, expected);
-      if (variant == 'directExecution' ||
-          variant == 'snakeExecution' ||
-          variant == 'camelStorage') {
-        expect(
-          transport.requests.where((path) => path.contains('/processes?')),
-          isEmpty,
-        );
-      }
+      expect(transport.placement, isNull);
     });
   }
-
+  for (final tag in <Map<String, Object?>>[
+    {'asset_type': 'STORAGE_AREA', 'storage_area_id': 'area'},
+    {'asset_type': 'STATION', 'station_id': 'station'},
+    {'asset_type': 'TROLLEY', 'trolley_id': 'trolley'},
+  ]) {
+    test('does not invent a placement destination for $tag', () async {
+      final transport = _Transport()..tagOverride = tag;
+      await expectLater(
+        repository(transport).receive(lot, 'tag'),
+        throwsFormatException,
+      );
+      expect(transport.placement, isNull);
+    });
+  }
   test(
-    'sends the scanned device process execution without station or status validation',
+    'missing execution is sent as nullable command field for backend validation',
     () async {
-      final transport = _Transport();
-      final repository = LotReceivingRepository(
-        AuthenticatedApiClient(transport: transport, session: _Session()),
+      const failure = ApiFailure(
+        ApiFailureKind.request,
+        status: 409,
+        code: 'PROCESS_REQUIRED',
+        message: 'Process execution is required',
       );
-      final lot = (
-        visitId: 'visit',
-        lotId: 'lot',
-        number: 'LOT-01',
-        station: 'STATION-01',
-        styleNumber: null,
-      );
-      transport.processStatus = 'IN_PROGRESS';
-      await repository.receive(lot, 'machine');
-      expect(
-        transport.requests.last,
-        'POST station-visits/visit/receive-and-place',
+      final transport = _Transport()
+        ..includeProcess = false
+        ..placementFailure = failure;
+      await expectLater(
+        repository(transport).receive(lot, 'machine'),
+        throwsA(same(failure)),
       );
       expect(transport.placement, {
         'destinationType': 'PROCESS_AREA',
-        'processExecutionId': 'execution',
-      });
-      await repository.receive(lot, 'storage');
-      expect(transport.placement, {
-        'destinationType': 'STORAGE',
-        'storageLocationId': 'storage',
+        'processExecutionId': null,
       });
     },
   );
-
-  for (final uid in ['machine', 'other']) {
-    test(
-      'backend handles missing execution for $uid and its error is preserved',
-      () async {
-        const failure = ApiFailure(
-          ApiFailureKind.request,
-          status: 409,
-          code: 'PROCESS_REQUIRED',
-          message: 'Process execution is required',
-        );
-        final transport = _Transport()
-          ..includeProcess = false
-          ..placementFailure = failure;
-        final repository = LotReceivingRepository(
-          AuthenticatedApiClient(transport: transport, session: _Session()),
-        );
-        final lot = (
-          visitId: 'visit',
-          lotId: 'lot',
-          number: 'LOT-01',
-          station: 'STATION-01',
-          styleNumber: null,
-        );
-        await expectLater(repository.receive(lot, uid), throwsA(same(failure)));
-        expect(transport.placement, {
-          'destinationType': 'PROCESS_AREA',
-          'processExecutionId': null,
-        });
-      },
-    );
-  }
 }

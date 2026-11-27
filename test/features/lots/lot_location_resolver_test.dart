@@ -1,8 +1,42 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nw_pad/features/lots/data/lot_location_resolver.dart';
+import 'package:nw_pad/features/lots/data/lots_repository.dart';
 import 'package:nw_pad/core/network/api_failure.dart';
 
 void main() {
+  test(
+    'linked lot location uses trolley identity instead of an older process location',
+    () async {
+      final requests = <String>[];
+      final repository = LotsRepository((path) async {
+        requests.add(path);
+        return {
+          'items': [
+            {
+              'id': 'lot',
+              'lot_number': 'LOT-01',
+              'status': 'DISPATCHED',
+              'trolley_id': 'trolley',
+              'trolley_code': 'Trolley 01',
+              'current_location_type': 'PROCESS_AREA',
+              'current_location_id': 'station',
+            },
+          ],
+          'page': 0,
+          'size': 10,
+          'totalElements': 1,
+        };
+      });
+      final page = await repository.fetchPage(
+        styleId: 'style',
+        page: 0,
+        size: 10,
+      );
+      expect(page.items.single.currentLocationName, 'Trolley 01');
+      expect(requests, ['styles/style/lots?page=0&size=10']);
+    },
+  );
+
   test('uses actual trolley code without another request', () async {
     final resolver = LotLocationResolver(
       (_) async => throw StateError('Unnecessary asset lookup'),
@@ -34,35 +68,44 @@ void main() {
           'current_location_type': resource.key,
           'current_location_id': 'location-id',
         };
-        expect(await resolver.resolve(row), 'Wet Processing');
-        expect(await resolver.resolve(row), 'Wet Processing');
+        expect(
+          await resolver.resolve(row),
+          resource.key == 'TROLLEY' ? 'WP-01' : 'Wet Processing',
+        );
+        expect(
+          await resolver.resolve(row),
+          resource.key == 'TROLLEY' ? 'WP-01' : 'Wet Processing',
+        );
         expect(requests, ['${resource.value}/location-id']);
       },
     );
   }
-  test('unavailable optional asset metadata does not hide lot cards', () async {
+  test('asset lookup errors are propagated without fallback labels', () async {
     final resolver = LotLocationResolver(
       (_) async => throw const ApiFailure(ApiFailureKind.access, status: 403),
     );
     expect(
-      await resolver.resolve({
+      resolver.resolve({
         'current_location_type': 'PROCESS_AREA',
         'current_location_id': 'station-id',
       }),
-      isNull,
+      throwsA(isA<ApiFailure>()),
     );
   });
-  test('preserves a current process name supplied by the backend', () async {
-    final resolver = LotLocationResolver(
-      (_) async => throw StateError('Unnecessary lookup'),
-    );
-    expect(
-      await resolver.resolve({
-        'current_location_type': 'PROCESS_AREA',
-        'current_process': 'Garment Washing',
-        'current_location_id': 'station-id',
-      }),
-      'Garment Washing',
-    );
-  });
+  test(
+    'ignores noncontract location aliases and reads the station name',
+    () async {
+      final resolver = LotLocationResolver(
+        (_) async => {'name': 'Actual station'},
+      );
+      expect(
+        await resolver.resolve({
+          'current_location_type': 'PROCESS_AREA',
+          'current_process': 'Garment Washing',
+          'current_location_id': 'station-id',
+        }),
+        'Actual station',
+      );
+    },
+  );
 }

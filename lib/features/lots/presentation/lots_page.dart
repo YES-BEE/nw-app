@@ -20,6 +20,7 @@ class LotsPage extends StatefulWidget {
     this.active = true,
     this.onLinkTrolley,
     this.onDelinkTrolley,
+    this.dispatchOnLink = false,
     super.key,
   });
   final LotsController controller;
@@ -30,6 +31,7 @@ class LotsPage extends StatefulWidget {
   final bool active;
   final ValueChanged<Lot>? onLinkTrolley;
   final ValueChanged<Lot>? onDelinkTrolley;
+  final bool dispatchOnLink;
 
   @override
   State<LotsPage> createState() => _LotsPageState();
@@ -179,6 +181,8 @@ class _LotsPageState extends State<LotsPage> {
                 itemCount: lots.length,
                 itemBuilder: (context, index) => LotListItem(
                   lot: lots[index],
+                  styleNumber: state.styleNumber,
+                  dispatchOnLink: widget.dispatchOnLink,
                   onLink: widget.onLinkTrolley == null
                       ? null
                       : () => widget.onLinkTrolley!(lots[index]),

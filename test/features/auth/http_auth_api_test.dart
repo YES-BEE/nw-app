@@ -21,6 +21,8 @@ Map<String, Object?> profileResponse() => {
   'must_change_password': false,
   'initial_password_expires_at': null,
   'clientType': 'PAD',
+  'role': 'PROCESS_MANAGER',
+  'modules': [],
 };
 
 void main() {
@@ -52,24 +54,25 @@ void main() {
     expect(() => profile.moduleKeys.add('storage'), throwsUnsupportedError);
   });
 
-  test(
-    'missing or empty modules never grants tag access from role or permissions',
-    () {
-      for (final extra in <Map<String, Object?>>[
-        {},
-        {'modules': null},
-        {'modules': []},
-      ]) {
-        final profile = AuthProfile.fromResponse({
-          ...profileResponse(),
-          'role': 'STYLE_CONFIGURATOR',
-          'permissions': ['CONFIGURE'],
-          ...extra,
-        });
-        expect(profile.hasModule('tags'), isFalse);
-      }
-    },
-  );
+  test('missing modules are rejected and empty modules grant no access', () {
+    for (final extra in <Map<String, Object?>>[
+      {'modules': []},
+    ]) {
+      final profile = AuthProfile.fromResponse({
+        ...profileResponse(),
+        'role': 'STYLE_CONFIGURATOR',
+        'permissions': ['CONFIGURE'],
+        ...extra,
+      });
+      expect(profile.hasModule('tags'), isFalse);
+    }
+    final missing = profileResponse()..remove('modules');
+    expect(() => AuthProfile.fromResponse(missing), throwsA(isA<ApiFailure>()));
+    expect(
+      () => AuthProfile.fromResponse({...profileResponse(), 'modules': null}),
+      throwsA(isA<ApiFailure>()),
+    );
+  });
 
   test('malformed module grants are rejected', () {
     for (final modules in <Object>[
@@ -127,6 +130,68 @@ void main() {
           'message',
           'Tag 04:AB is retired and cannot be used.',
         ),
+      ),
+    );
+  });
+
+  test('error aliases cannot replace the ProblemDetail detail field', () async {
+    for (final key in ['message', 'title', 'error']) {
+      final api = HttpAuthApi(
+        baseUrl: 'https://backend.example',
+        client: MockClient(
+          (_) async => http.Response(jsonEncode({key: 'Alias message'}), 409),
+        ),
+      );
+      addTearDown(api.close);
+      await expectLater(
+        api.request(
+          'access',
+          'nfc/resolve',
+          method: 'POST',
+          body: {'uid': '04AA'},
+        ),
+        throwsA(
+          isA<ApiFailure>()
+              .having(
+                (error) => error.kind,
+                'kind',
+                ApiFailureKind.invalidResponse,
+              )
+              .having((error) => error.message, 'message', isNull),
+        ),
+      );
+    }
+  });
+
+  test('ProblemDetail fieldErrors preserve tag editor field names', () async {
+    final api = HttpAuthApi(
+      baseUrl: 'https://backend.example',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'detail': 'Request validation failed',
+            'fieldErrors': {
+              'name': 'Name is required',
+              'uid': 'UID is required',
+            },
+          }),
+          400,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    await expectLater(
+      api.request(
+        'access',
+        'nfc-tags',
+        method: 'POST',
+        body: {'name': '', 'uid': ''},
+      ),
+      throwsA(
+        isA<ApiFailure>().having((error) => error.fieldErrors, 'fieldErrors', {
+          'name': 'Name is required',
+          'uid': 'UID is required',
+        }),
       ),
     );
   });

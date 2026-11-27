@@ -6,7 +6,7 @@ class Lot {
     this.number = '—',
     this.quantity,
     this.status = '',
-    this.currentLocation = '',
+    this.currentLocation,
     this.currentLocationName,
     this.trolleyId,
     this.trolleyCode,
@@ -17,7 +17,7 @@ class Lot {
   final String number;
   final int? quantity;
   final String status;
-  final String currentLocation;
+  final String? currentLocation;
   final String? currentLocationName;
   final String? trolleyId;
   final String? trolleyCode;
@@ -41,16 +41,10 @@ class Lot {
 
   factory Lot.fromJson(Map<String, Object?> json) => Lot(
     id: jsonId(json),
-    number: jsonString(json, 'lot_number') ?? '—',
+    number: jsonRequiredString(json, 'lot_number'),
     quantity: jsonInt(json, 'quantity'),
-    status: jsonString(json, 'status') ?? '',
-    currentLocation: (jsonString(json, 'current_location_type') ?? '').trim(),
-    currentLocationName:
-        jsonString(json, 'current_location_name') ??
-        jsonString(json, 'location_label') ??
-        (json['current_location_type'] == 'TROLLEY'
-            ? jsonString(json, 'trolley_code')
-            : null),
+    status: jsonRequiredString(json, 'status'),
+    currentLocation: jsonString(json, 'current_location_type'),
     trolleyId: jsonString(json, 'trolley_id'),
     trolleyCode: jsonString(json, 'trolley_code')?.trim(),
     currentRouteSequence: jsonInt(json, 'current_route_sequence'),

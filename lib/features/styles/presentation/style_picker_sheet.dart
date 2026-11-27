@@ -141,7 +141,9 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                                         color: AppColors.paper,
                                       ),
                                     ),
-                                    subtitle: description.isEmpty
+                                    subtitle:
+                                        description == null ||
+                                            description.isEmpty
                                         ? null
                                         : Text(
                                             description,

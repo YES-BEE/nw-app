@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../app/app_theme.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import 'lot_card_stage.dart';
 
 class LotReceiveButton extends StatelessWidget {
   const LotReceiveButton({
@@ -15,7 +16,7 @@ class LotReceiveButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
     return FilledButton.icon(
-      style: AppTheme.navyButtonStyle,
+      style: lotActionStyle(LotCardStage.incoming.color),
       onPressed: receiving ? null : onReceive,
       icon: receiving
           ? const SizedBox.square(
@@ -52,7 +53,7 @@ class LotDispatchActions extends StatelessWidget {
       children: [
         if (!linked) ...[
           FilledButton.icon(
-            style: AppTheme.navyButtonStyle,
+            style: lotActionStyle(AppColors.secondaryActionBackground),
             onPressed: onLink,
             icon: const Icon(Icons.nfc),
             label: Text(labels.linkTrolley),
@@ -60,7 +61,7 @@ class LotDispatchActions extends StatelessWidget {
         ],
         if (linked)
           FilledButton.icon(
-            style: AppTheme.dispatchButtonStyle,
+            style: lotActionStyle(AppColors.dispatchBackground),
             onPressed: dispatching || !linked ? null : onDispatch,
             icon: dispatching
                 ? const SizedBox.square(

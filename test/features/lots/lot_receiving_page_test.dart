@@ -10,6 +10,7 @@ import 'package:nw_pad/features/lots/presentation/widgets/incoming_lot_card.dart
 import 'package:nw_pad/features/lots/presentation/widgets/lot_card_frame.dart';
 import 'package:nw_pad/features/lots/presentation/widgets/lot_location_field.dart';
 import 'package:nw_pad/features/lots/presentation/widgets/process_manager_dispatch_card.dart';
+import 'package:nw_pad/features/lots/presentation/widgets/process_quality_sheet.dart';
 import 'package:nw_pad/features/nfc/domain/nfc_service.dart';
 import '../../support/auth_fakes.dart';
 import '../../support/nfc_fakes.dart';
@@ -59,6 +60,174 @@ Future<void> mount(
 }
 
 void main() {
+  testWidgets('QC Complete stays above navigation and the keyboard', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake(count: 1)
+      ..lotStatuses['lot-0'] = 'AT_QC'
+      ..finalQuality = true;
+    api.processRows.first.addAll({'quality': true, 'status': 'IN_PROGRESS'});
+    await mount(tester, api);
+    tester.view.physicalSize = const Size(390, 700);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Complete'));
+    await tester.pumpAndSettle();
+    final complete = find.descendant(
+      of: find.byType(ProcessQualitySheet),
+      matching: find.widgetWithText(FilledButton, 'Complete'),
+    );
+    expect(tester.getBottomRight(complete).dy, lessThanOrEqualTo(676));
+    await tester.tap(find.widgetWithText(TextField, 'Passed quantity'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    tester.view.padding = const FakeViewPadding();
+    await tester.pumpAndSettle();
+    expect(tester.getBottomRight(complete).dy, lessThanOrEqualTo(400));
+    expect(complete.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('missing location is displayed as a dash', (tester) async {
+    final api = ReceivingApiFake(count: 1);
+    api.omittedPayloadFields['lot-0'] = {
+      'currentLocationType',
+      'currentLocationId',
+    };
+    await mount(tester, api);
+    expect(
+      find.descendant(
+        of: find.byType(LotLocationField),
+        matching: find.text('—'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Not provided'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'QC sheet preserves entered values and backend errors for retry',
+    (tester) async {
+      final api = ReceivingApiFake(count: 1)
+        ..lotStatuses['lot-0'] = 'AT_QC'
+        ..finalQuality = true;
+      api.processRows.first.addAll({'quality': true, 'status': 'IN_PROGRESS'});
+      await mount(tester, api);
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Passed quantity'),
+        '23',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Rejected quantity'),
+        '2',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Remarks'),
+        'Checked',
+      );
+      api.failurePath = 'process-executions/execution-1/complete';
+      api.scanFailure = const ApiFailure(
+        ApiFailureKind.request,
+        message: 'QC result needs verification',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProcessQualitySheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ProcessQualitySheet),
+          matching: find.text('QC result needs verification'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.widgetWithText(TextField, 'Passed quantity'),
+            )
+            .controller!
+            .text,
+        '23',
+      );
+      api.failurePath = null;
+      api.scanFailure = null;
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProcessQualitySheet), findsNothing);
+      expect(find.text('LOT-0'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'backend machine location survives refresh and reopening without a scan',
+    (tester) async {
+      final api = ReceivingApiFake(count: 1)
+        ..lotStatuses['lot-0'] = 'IN_PROCESS';
+      api.processRows.first.addAll({
+        'status': 'IN_PROGRESS',
+        'nfc_mode': 'DEVICES',
+      });
+      final payload = api.records.first['payload'] as Map<String, Object?>;
+      payload.addAll({
+        'currentMachineId': 'machine-1',
+        'currentMachineName': 'Persistent washer',
+        'currentProcessName': 'Washing',
+      });
+      final nfc = ControlledNfc();
+      await mount(tester, api, nfc: nfc);
+      Finder location(String name) => find.descendant(
+        of: find.byType(LotLocationField),
+        matching: find.text(name),
+      );
+      expect(location('Persistent washer'), findsOneWidget);
+      payload.addAll({
+        'currentMachineId': 'machine-2',
+        'currentMachineName': 'Replacement washer',
+      });
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(location('Replacement washer'), findsOneWidget);
+      expect(location('Persistent washer'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await mount(tester, api, nfc: nfc);
+      expect(location('Replacement washer'), findsOneWidget);
+      expect(nfc.scans, 0);
+      payload.addAll({'currentMachineId': null, 'currentMachineName': null});
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(location('Replacement washer'), findsNothing);
+      expect(location('Washing'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('incoming lot with backend epoch timestamp shows Accept', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake(count: 1);
+    (api.records.first['payload'] as Map<String, Object?>).addAll({
+      'createdAt': 1795699988155,
+      'completedAt': null,
+    });
+    await mount(tester, api);
+    expect(find.text('LOT-0'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
+    expect(find.byTooltip('Notifications (1)'), findsOneWidget);
+    expect(
+      api.requests.where((request) => request.startsWith('GET lots/')),
+      isEmpty,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'only own active process cards show verified notification metadata',
     (tester) async {
@@ -66,6 +235,7 @@ void main() {
       (api.records[0]['payload'] as Map<String, Object?>).addAll({
         'destinationStationName': 'Washing station',
         'progressPercent': 35,
+        'currentProcessName': 'Washing',
         'nextProcessName': 'Drying',
       });
       api.lotProcessRows['lot-1'] = [
@@ -80,10 +250,21 @@ void main() {
       expect(find.text('LOT-0'), findsOneWidget);
       expect(find.text('LOT-1'), findsNothing);
       expect(find.text('LOT-2'), findsNothing);
-      expect(find.text('Quantity: 100 kg'), findsOneWidget);
-      expect(find.text('Destination: Washing station'), findsOneWidget);
-      expect(find.text('35% complete'), findsOneWidget);
-      expect(find.text('Next process: Drying'), findsOneWidget);
+      expect(find.text('100 kg'), findsOneWidget);
+      expect(find.text('Destination station: Washing station'), findsNothing);
+      expect(find.text('35% complete'), findsNothing);
+      expect(find.textContaining('Status:'), findsNothing);
+      expect(find.text('Current process'), findsOneWidget);
+      expect(find.text('Next process'), findsOneWidget);
+      expect(find.text('Drying'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Current process')).dy,
+        closeTo(tester.getTopLeft(find.text('Next process')).dy, 0.1),
+      );
+      expect(
+        tester.getTopLeft(find.text('Next process')).dx,
+        greaterThan(tester.getTopLeft(find.text('Current process')).dx),
+      );
       expect(find.byTooltip('Notifications (1)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
@@ -127,6 +308,8 @@ void main() {
           'routeSequence': 2,
         },
       });
+      api.lotStationIds['lot-0'] = 'station-1';
+      api.lotVisitIds['lot-0'] = 'visit-new';
       await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
       expect(find.text('LOT-0'), findsOneWidget);
@@ -140,7 +323,8 @@ void main() {
     (tester) async {
       final api = ReceivingApiFake(count: 25);
       for (final row in api.records.take(20)) {
-        (row['payload'] as Map<String, Object?>)['destinationStationId'] =
+        api.lotStationIds[(row['payload'] as Map<String, Object?>)['lotId']
+                as String] =
             'other-station';
       }
       await mount(tester, api);
@@ -168,14 +352,17 @@ void main() {
       expect(find.byType(LotLocationField), findsOneWidget);
       expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
       expect(
-        find.text(
-          status == 'IN_STORAGE'
-              ? 'Storage Bay 1'
-              : status == 'READY_FOR_DISPATCH'
-              ? 'Trolley 01'
-              : status == 'AT_STATION'
-              ? 'Washing'
-              : 'Process Area',
+        find.descendant(
+          of: find.byType(LotLocationField),
+          matching: find.text(
+            status == 'IN_STORAGE'
+                ? 'Storage Bay 1'
+                : status == 'READY_FOR_DISPATCH'
+                ? 'Trolley 01'
+                : status == 'AT_STATION'
+                ? 'Washing'
+                : 'Process Area',
+          ),
         ),
         findsOneWidget,
       );
@@ -193,6 +380,10 @@ void main() {
           'asset_type': mode == 'PROCESS' ? 'PROCESS' : 'MACHINE',
           'process_id': 'process-1',
           'uid': 'placement-uid',
+          if (mode == 'DEVICES') ...{
+            'machine_id': 'machine-1',
+            'machine_name': 'Washer 01',
+          },
         };
       api.processRows.first['nfc_mode'] = mode;
       final nfc = ControlledNfc();
@@ -203,6 +394,15 @@ void main() {
       nfc.detect('placement-uid');
       await tester.pumpAndSettle();
       expect(nfc.scans, 1);
+      if (mode == 'DEVICES') {
+        expect(
+          find.descendant(
+            of: find.byType(LotLocationField),
+            matching: find.text('Washer 01'),
+          ),
+          findsOneWidget,
+        );
+      }
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start'));
       await tester.pumpAndSettle();
@@ -216,6 +416,42 @@ void main() {
               },
       );
       expect(find.text('Pause'), findsOneWidget);
+      if (mode == 'DEVICES') {
+        expect(
+          find.descendant(
+            of: find.byType(LotLocationField),
+            matching: find.text('Washer 01'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Pause'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Refresh'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(LotLocationField),
+            matching: find.text('Washer 01'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Resume'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(LotLocationField),
+            matching: find.text('Washer 01'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          api.requests.where((request) => request == 'POST nfc/resolve').length,
+          1,
+        );
+        await tester.tap(find.text('Complete'));
+        await tester.pumpAndSettle();
+        expect(find.text('Washer 01'), findsNothing);
+      }
       await tester.pumpWidget(const SizedBox());
     });
   }
@@ -234,6 +470,12 @@ void main() {
       nfc.detect('process-uid');
       await tester.pumpAndSettle();
       await tester.pumpAndSettle();
+      api.tagOverride = {
+        'asset_type': 'MACHINE',
+        'process_id': 'process-1',
+        'machine_id': 'machine-1',
+        'machine_name': 'Washer from device scan',
+      };
       await tester.tap(find.text('Start'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -244,6 +486,22 @@ void main() {
       expect(api.processBody, {
         'machineNfcUids': ['required-device'],
       });
+      expect(
+        find.descendant(
+          of: find.byType(LotLocationField),
+          matching: find.text('Washer from device scan'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(LotLocationField),
+          matching: find.text('Washer from device scan'),
+        ),
+        findsOneWidget,
+      );
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -257,7 +515,7 @@ void main() {
       await mount(tester, api, nfc: nfc);
       expect(find.text('LOT-0'), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(find.text('Washing'), findsOneWidget);
+      expect(find.text('Washing'), findsWidgets);
       await tester.tap(find.text('Start'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -272,7 +530,7 @@ void main() {
             .style!
             .backgroundColor!
             .resolve({}),
-        AppColors.pauseBackground,
+        const Color(0xFFD97706),
       );
       expect(
         tester
@@ -310,12 +568,22 @@ void main() {
         api.requests,
         containsAllInOrder([
           'POST process-executions/execution-1/start',
+          'GET notifications?page=0&size=20',
           'POST process-executions/execution-1/pause',
+          'GET notifications?page=0&size=20',
           'POST process-executions/execution-1/resume',
+          'GET notifications?page=0&size=20',
           'POST process-executions/execution-1/complete',
+          'GET notifications?page=0&size=20',
           'POST lots/lot-0/trolley-link',
           'POST lots/lot-0/dispatch',
         ]),
+      );
+      expect(
+        api.requests.where(
+          (request) => request.startsWith('GET station-visits/'),
+        ),
+        isEmpty,
       );
       expect(find.text('Lot dispatched to STATION-02.'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -326,7 +594,13 @@ void main() {
     'device mode sends one machine UID and preserves the in-process card',
     (tester) async {
       final api = ReceivingApiFake(count: 1)
-        ..lotStatuses['lot-0'] = 'AT_STATION';
+        ..lotStatuses['lot-0'] = 'AT_STATION'
+        ..tagOverride = {
+          'asset_type': 'MACHINE',
+          'process_id': 'process-1',
+          'machine_id': 'machine-1',
+          'machine_name': 'Dryer 02',
+        };
       api.processRows.first['nfc_mode'] = 'DEVICES';
       final nfc = ControlledNfc();
       await mount(tester, api, nfc: nfc);
@@ -341,7 +615,14 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(find.text('LOT-0'), findsOneWidget);
-      expect(find.text('Status: In Process'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(LotLocationField),
+          matching: find.text('Dryer 02'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Status:'), findsNothing);
       expect(find.text('Dispatch'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
@@ -356,6 +637,9 @@ void main() {
       api.processRows.first.addAll({'quality': true, 'status': 'IN_PROGRESS'});
       await mount(tester, api);
       await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Passed quantity'),
         '23',
@@ -368,8 +652,10 @@ void main() {
         find.widgetWithText(TextField, 'Remarks'),
         'Checked',
       );
-      await tester.ensureVisible(find.text('Complete'));
-      await tester.tap(find.text('Complete'));
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Complete').last,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Complete').last);
       await tester.pumpAndSettle();
       expect(api.processBody, {
         'passedQuantity': 23,
@@ -406,7 +692,7 @@ void main() {
         contains('POST storage-locations/storage-1/retrieve'),
       );
       expect(api.retrievalBody, {'lotId': 'lot-0', 'trolleyId': 'trolley-1'});
-      expect(find.text('Status: At Station'), findsOneWidget);
+      expect(find.textContaining('Status:'), findsNothing);
       expect(find.text('Start'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
@@ -502,7 +788,7 @@ void main() {
         button.style!.backgroundColor!.resolve({}),
         AppColors.dispatchBackground,
       );
-      expect(tester.getSize(action).height, 56);
+      expect(tester.getSize(action).height, 48);
       await tester.tap(action);
       await tester.pump();
       expect(find.text('Dispatching…'), findsOneWidget);
@@ -623,30 +909,27 @@ void main() {
   );
 
   for (final type in ['STORAGE_AREA', 'STROAGE_AREA']) {
-    testWidgets(
-      '$type scan places the lot using its area ID without selecting a unit',
-      (tester) async {
-        final api = ReceivingApiFake()
-          ..tagOverride = {'asset_type': type, 'storage_area_id': 'area-1'};
-        final nfc = ControlledNfc();
-        await mount(tester, api, nfc: nfc);
-        await tester.tap(find.widgetWithText(FilledButton, 'Accept').first);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 500));
-        nfc.detect('storage-area');
-        await tester.pumpAndSettle();
-        expect(api.placement, {
-          'destinationType': 'STORAGE_AREA',
-          'storageAreaId': 'area-1',
-        });
-        expect(find.text('LOT-0'), findsOneWidget);
-        expect(
-          api.requests.any((path) => path.contains('storage-locations')),
-          isFalse,
-        );
-        await tester.pumpWidget(const SizedBox());
-      },
-    );
+    testWidgets('$type does not send an unsupported backend destination', (
+      tester,
+    ) async {
+      final api = ReceivingApiFake()
+        ..tagOverride = {'asset_type': type, 'storage_area_id': 'area-1'};
+      final nfc = ControlledNfc();
+      await mount(tester, api, nfc: nfc);
+      await tester.tap(find.widgetWithText(FilledButton, 'Accept').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      nfc.detect('storage-area');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(api.placement, isNull);
+      expect(find.text('LOT-0'), findsOneWidget);
+      expect(
+        api.requests.any((path) => path.contains('storage-locations')),
+        isFalse,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
   }
 
   for (final path in [
@@ -703,7 +986,7 @@ void main() {
       AppTheme.listItemGap,
     );
     final accept = find.widgetWithText(FilledButton, 'Accept');
-    expect(tester.getSize(accept.first).height, 56);
+    expect(tester.getSize(accept.first).height, 48);
     final refresh = find.byTooltip('Refresh');
     expect(
       tester
@@ -731,7 +1014,12 @@ void main() {
       ),
       findsOneWidget,
     );
-    gate.complete({'items': api.records, 'totalElements': 2});
+    gate.complete({
+      'items': api.liveRecords,
+      'page': 0,
+      'size': 20,
+      'totalElements': 2,
+    });
     await tester.pumpAndSettle();
     expect(
       find.descendant(

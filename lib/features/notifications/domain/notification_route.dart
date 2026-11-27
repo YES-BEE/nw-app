@@ -1,6 +1,6 @@
 import '../../../core/data/json_fields.dart';
 
-/// Process and route information captured when the lot was dispatched.
+/// Process and route information supplied by the live notification payload.
 class NotificationProcess {
   const NotificationProcess({
     this.executionId,
@@ -8,12 +8,18 @@ class NotificationProcess {
     this.name,
     this.code,
     this.status,
+    this.nfcMode,
+    this.quality,
+    this.reason,
   });
   final String? executionId;
   final String? id;
   final String? name;
   final String? code;
   final String? status;
+  final String? nfcMode;
+  final bool? quality;
+  final String? reason;
 
   factory NotificationProcess.fromJson(
     Map<String, Object?> json,
@@ -24,6 +30,11 @@ class NotificationProcess {
     name: jsonString(json, '${prefix}ProcessName'),
     code: jsonString(json, '${prefix}ProcessCode'),
     status: jsonString(json, '${prefix}ProcessStatus'),
+    nfcMode: jsonString(json, '${prefix}ProcessNfcMode'),
+    quality: json['${prefix}ProcessQuality'] == null
+        ? null
+        : jsonBool(json, '${prefix}ProcessQuality'),
+    reason: jsonString(json, '${prefix}ProcessReason'),
   );
 }
 

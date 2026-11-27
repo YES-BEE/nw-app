@@ -143,21 +143,24 @@ class HttpAuthApi implements AuthApi, ResourceApi {
   }
 
   static ApiFailure _failure(Object? decoded, int status) {
-    final problem = decoded is Map<String, dynamic>
-        ? decoded
-        : const <String, dynamic>{};
+    if (decoded is! Map<String, dynamic> ||
+        decoded['detail'] is! String ||
+        (decoded['code'] != null && decoded['code'] is! String)) {
+      return ApiFailure(ApiFailureKind.invalidResponse, status: status);
+    }
+    final problem = decoded;
     final fields = problem['fieldErrors'];
     final errors = <String, String>{};
-    if (fields is Map<String, dynamic>) {
-      for (final field in [
-        'username',
-        'password',
-        'clientType',
-        'currentPassword',
-        'newPassword',
-      ]) {
-        final text = _safeText(fields[field]);
-        if (text != null) errors[field] = text;
+    if (fields != null) {
+      if (fields is! Map<String, dynamic>) {
+        return ApiFailure(ApiFailureKind.invalidResponse, status: status);
+      }
+      for (final field in fields.entries) {
+        if (field.value is! String) {
+          return ApiFailure(ApiFailureKind.invalidResponse, status: status);
+        }
+        final text = _safeText(field.value);
+        if (text != null) errors[field.key] = text;
       }
     }
     return ApiFailure(
@@ -170,16 +173,7 @@ class HttpAuthApi implements AuthApi, ResourceApi {
           : ApiFailureKind.request,
       status: status,
       code: _safeText(problem['code']),
-      message:
-          _safeText(problem['detail']) ??
-          _safeText(problem['message']) ??
-          _safeText(problem['title']) ??
-          _safeText(problem['error']) ??
-          (decoded is String &&
-                  !decoded.trimLeft().startsWith('{') &&
-                  !decoded.trimLeft().startsWith('[')
-              ? _safeText(decoded)
-              : null),
+      message: _safeText(problem['detail']),
       fieldErrors: errors,
     );
   }

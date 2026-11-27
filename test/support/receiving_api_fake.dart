@@ -32,6 +32,11 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
   ApiFailure? scanFailure;
   Map<String, Object?>? tagOverride;
   final lotStatuses = <String, String>{};
+  final lotStationIds = <String, String>{};
+  final lotVisitIds = <String, String>{};
+  final lotProgress = <String, num>{};
+  final lotQuantities = <String, num?>{};
+  final omittedPayloadFields = <String, Set<String>>{};
   bool preserveProcessStatuses = false;
   final lotRouteSequences = <String, int>{};
   final lotVersions = <String, int>{};
@@ -62,6 +67,67 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
   Map<String, Object?>? processBody;
   Map<String, Object?>? retrievalBody;
   bool finalQuality = false;
+
+  List<Map<String, Object?>> executionsFor(String lotId) => [
+    for (final (index, row) in (lotProcessRows[lotId] ?? processRows).indexed)
+      <String, Object?>{
+        'name': 'Washing',
+        'code': 'P-01',
+        'quality': false,
+        'nfc_mode': 'PROCESS',
+        'sequence_no': index + 1,
+        'started_at': null,
+        'completed_at': null,
+        'reason': null,
+        'version': 1,
+        ...row,
+        if (!preserveProcessStatuses &&
+            lotStatuses[lotId] == 'READY_FOR_DISPATCH')
+          'status': 'COMPLETED',
+      },
+  ];
+
+  Map<String, Object?> liveRecord(Map<String, Object?> record) {
+    final stored = Map<String, Object?>.from(record['payload'] as Map);
+    final id = stored['lotId'] as String;
+    final sequence = lotRouteSequences[id] ?? 1;
+    final station = lotStationIds[id] ?? 'station-$sequence';
+    final payload = <String, Object?>{
+      ...stored,
+      'lotStatus': lotStatuses[id] ?? 'DISPATCHED',
+      'routeSequence': sequence,
+      'destinationStationId': station,
+      'destinationStation': station == 'station-1'
+          ? 'STATION-01'
+          : 'STATION-02',
+      'visitId':
+          lotVisitIds[id] ??
+          (sequence == 1
+              ? 'visit-${id.substring(4)}'
+              : 'visit-${id.substring(4)}-step-$sequence'),
+      'currentStepStationId': station,
+      'currentStepSequence': sequence,
+      'quantity': lotQuantities.containsKey(id) ? lotQuantities[id] : 100,
+      'version': lotVersions[id] ?? 7,
+      'progressPercent': lotProgress[id] ?? stored['progressPercent'],
+      'trolleyId': lotTrolleys[id],
+      'trolleyCode': lotTrolleys.containsKey(id) ? 'Trolley 01' : null,
+      'currentLocationType': lotTrolleys.containsKey(id)
+          ? 'TROLLEY'
+          : lotLocations.containsKey(id)
+          ? 'STORAGE'
+          : 'PROCESS_AREA',
+      'currentLocationId': lotLocations[id],
+      'processExecutions': executionsFor(id),
+    };
+    for (final key in omittedPayloadFields[id] ?? <String>{}) {
+      payload.remove(key);
+    }
+    return {...record, 'payload': payload};
+  }
+
+  List<Map<String, Object?>> get liveRecords =>
+      records.map(liveRecord).toList();
 
   @override
   Future<AuthProfile> profile(String token) async => const AuthProfile(
@@ -103,7 +169,11 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
       retrievalBody = body;
       lotStatuses['lot-0'] = 'AT_STATION';
       lotTrolleys['lot-0'] = body!['trolleyId'] as String;
-      return {'retrieved': true, 'lotId': body['lotId']};
+      return {
+        'retrieved': true,
+        'lotId': body['lotId'],
+        'trolleyId': body['trolleyId'],
+      };
     }
     if (path.endsWith('/dispatch')) {
       dispatchBody = body;
@@ -123,7 +193,7 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
     if (path.endsWith('/trolley-link')) {
       final id = path.split('/')[1];
       lotTrolleys[id] = body!['trolleyId']! as String;
-      return {};
+      return {'trolley_id': body['trolleyId']};
     }
     if (path.startsWith('lots/')) {
       final id = Uri.decodeComponent(path.substring(5));
@@ -148,45 +218,55 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
       if (notificationGate case final gate?) return gate.future;
       final page = int.parse(Uri.parse(path).queryParameters['page']!);
       return {
-        'items': records.skip(page * 20).take(20).toList(),
+        'items': liveRecords.skip(page * 20).take(20).toList(),
+        'page': 0,
+        'size': 20,
         'totalElements': records.length,
       };
     }
     if (path == 'nfc/resolve') {
-      if (tagOverride case final tag?) return tag;
+      if (tagOverride case final tag?) return {'uid': body!['uid'], ...tag};
       return body?['uid'] == 'trolley'
           ? {
+              'uid': body!['uid'],
               'asset_type': 'TROLLEY',
+              'trolley_id': 'trolley-1',
               'lot_id': 'lot-0',
               'lot_status': 'DISPATCHED',
             }
           : {
+              'uid': body!['uid'],
               'asset_type': 'MACHINE',
               'process_id': 'process-1',
               'station_code': 'STATION-01',
             };
     }
     if (path.startsWith('station-visits/') && path.contains('/processes?')) {
-      final lotId = path.split('/')[1].replaceFirst('visit-', 'lot-');
-      final rows = lotProcessRows[lotId] ?? processRows;
-      final view = rows
-          .map(
-            (row) => <String, Object?>{
-              ...row,
-              if (!preserveProcessStatuses &&
-                  lotStatuses[lotId] == 'READY_FOR_DISPATCH')
-                'status': 'COMPLETED',
-            },
-          )
-          .toList();
-      return {'items': view, 'totalElements': view.length};
+      final visit = path.split('/')[1];
+      final matches = lotVisitIds.entries.where(
+        (entry) => entry.value == visit,
+      );
+      final lotId = matches.isNotEmpty
+          ? matches.first.key
+          : visit.replaceFirst('visit-', 'lot-').split('-step-').first;
+      final view = executionsFor(lotId);
+      return {
+        'items': view,
+        'page': 0,
+        'size': 20,
+        'totalElements': view.length,
+      };
     }
     if (path == 'station-visits/visit-0/receive-and-place') {
       placement = body;
       lotStatuses['lot-0'] = body?['destinationType'] == 'PROCESS_AREA'
           ? 'AT_STATION'
           : 'IN_STORAGE';
-      return {'lotId': 'lot-0', 'destinationType': body?['destinationType']};
+      return {
+        'lotId': 'lot-0',
+        'destinationType': body?['destinationType'],
+        'placedAt': '2026-11-26T13:33:08Z',
+      };
     }
     throw StateError('Unexpected request: $method $path');
   }

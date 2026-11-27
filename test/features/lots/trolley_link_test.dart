@@ -43,7 +43,7 @@ Map<String, Object?> linkedLot() => {
   'lot_number': 'LOT-01',
   'current_route_sequence': 1,
   'quantity': 100,
-  'status': 'READY',
+  'status': 'DISPATCHED',
   'trolley_id': 'trolley-1',
   'trolley_code': 'T-01',
   'current_location_type': 'TROLLEY',
@@ -53,6 +53,7 @@ class LinkApi extends ProductionApiFake {
   ApiFailure? linkFailure;
   Completer<Map<String, Object?>>? linkGate;
   int linkCalls = 0;
+  bool dispatched = false;
   Map<String, Object?> resolvedTag = {
     'uid': '04:AA:BB:CC',
     'asset_type': 'TROLLEY',
@@ -75,7 +76,17 @@ class LinkApi extends ProductionApiFake {
       expect(path, 'lots/lot-1/trolley');
       expect(body, {'trolleyId': 'trolley-1'});
       linkCalls++;
-      return linkGate == null ? linkedLot() : linkGate!.future;
+      final lot = linkGate == null ? linkedLot() : await linkGate!.future;
+      dispatched = lot['status'] == 'DISPATCHED';
+      return lot;
+    }
+    if (dispatched && path.startsWith('styles/style-1/lots?')) {
+      return {
+        'items': [linkedLot()],
+        'page': 0,
+        'size': 20,
+        'totalElements': 1,
+      };
     }
     return super.request(token, path, method: method, body: body);
   }
@@ -104,10 +115,11 @@ Future<AuthController> openScanner(
   await tester.pumpAndSettle();
   await tester.tap(find.text('View lots'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Link trolley'));
+  await tester.tap(find.text('Link trolley & dispatch'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
   expect(find.byType(TrolleyScanSheet), findsOneWidget);
+  expect(find.text('Link trolley and dispatch LOT-01'), findsOneWidget);
   expect(
     find.ancestor(
       of: find.byType(TrolleyScanSheet),
@@ -123,29 +135,51 @@ Future<AuthController> openScanner(
 }
 
 void main() {
-  testWidgets('successful NFC match removes the newly linked lot', (
-    tester,
-  ) async {
-    final api = LinkApi();
-    final nfc = PendingNfc();
-    final auth = await openScanner(tester, api, nfc);
-    nfc.detect('04:AA:BB:CC');
-    await tester.pumpAndSettle();
-    expect(api.linkCalls, 1);
-    expect(find.byType(TrolleyScanSheet), findsNothing);
-    expect(find.text('LOT-01'), findsNothing);
-    expect(
-      find.text('No unlinked lots available for this style.'),
-      findsOneWidget,
-    );
-    expect(find.text('Trolley linked successfully.'), findsOneWidget);
-    final feedback = tester.widget<SnackBar>(find.byType(SnackBar));
-    expect(feedback.backgroundColor, const Color(0xFF15803D));
-    expect(feedback.behavior, SnackBarBehavior.fixed);
-    expect(feedback.content, isA<Text>());
-    await tester.pumpWidget(const SizedBox());
-    auth.dispose();
-  });
+  testWidgets(
+    'automatic dispatch remains in Linked after refresh and reopening',
+    (tester) async {
+      final api = LinkApi();
+      final nfc = PendingNfc();
+      final auth = await openScanner(tester, api, nfc);
+      nfc.detect('04:AA:BB:CC');
+      await tester.pumpAndSettle();
+      expect(api.linkCalls, 1);
+      expect(find.byType(TrolleyScanSheet), findsNothing);
+      expect(find.text('LOT-01'), findsNothing);
+      expect(
+        find.text('No unlinked lots available for this style.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Trolley linked and lot dispatched successfully.'),
+        findsOneWidget,
+      );
+      final feedback = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(feedback.backgroundColor, const Color(0xFF15803D));
+      expect(feedback.behavior, SnackBarBehavior.fixed);
+      expect(feedback.content, isA<Text>());
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Linked'));
+      await tester.pumpAndSettle();
+      expect(find.text('LOT-01'), findsOneWidget);
+      expect(find.text('T-01'), findsOneWidget);
+      expect(find.text('Trolley: T-01'), findsNothing);
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('LOT-01'), findsOneWidget);
+      expect(find.text('T-01'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to styles'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View lots'));
+      await tester.pumpAndSettle();
+      expect(find.text('LOT-01'), findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Linked'));
+      await tester.pumpAndSettle();
+      expect(find.text('LOT-01'), findsOneWidget);
+      expect(api.linkCalls, 1);
+      await tester.pumpWidget(const SizedBox());
+      auth.dispose();
+    },
+  );
 
   for (final entry in {
     'UNKNOWN_NFC': 'No registered tag matches the scanned UID.',
@@ -199,6 +233,7 @@ void main() {
           ..resolvedTag = {
             'uid': mismatch ? 'FF:AA:BB:CC' : '04:AA:BB:CC',
             'asset_type': mismatch ? 'TROLLEY' : 'STATION',
+            'station_id': 'station-1',
             'trolley_id': mismatch ? 'trolley-1' : null,
           };
         final nfc = PendingNfc();
@@ -238,7 +273,10 @@ void main() {
       gate.complete(linkedLot());
       await tester.pumpAndSettle();
       expect(find.text('LOT-01'), findsNothing);
-      expect(find.text('Trolley linked successfully.'), findsOneWidget);
+      expect(
+        find.text('Trolley linked and lot dispatched successfully.'),
+        findsOneWidget,
+      );
       await tester.pumpWidget(const SizedBox());
       auth.dispose();
     },

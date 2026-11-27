@@ -29,10 +29,10 @@ class LotsController extends ChangeNotifier {
   bool get trolleyLinked => _trolleyLinked;
   List<Lot> get lots => List.unmodifiable(
     _lots.where(
-      (lot) =>
-          lot.linked == _trolleyLinked &&
-          (!initialStageOnly ||
-              (lot.status == 'READY' && lot.currentRouteSequence == 1)),
+      (lot) => initialStageOnly
+          ? lot.currentRouteSequence == 1 &&
+                lot.status == (_trolleyLinked ? 'DISPATCHED' : 'READY')
+          : lot.linked == _trolleyLinked,
     ),
   );
   LotsLoading? loading = LotsLoading.initial;

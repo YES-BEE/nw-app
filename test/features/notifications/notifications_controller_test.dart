@@ -14,6 +14,78 @@ class Session implements RequestAuthorizer {
 }
 
 void main() {
+  test(
+    'notification timestamps use their exact backend field representations',
+    () {
+      final item = AppNotification.fromJson({
+        'id': 'notice',
+        'created_at': '2026-11-26T13:52:51.202Z',
+        'payload': {
+          'lotId': 'lot',
+          'processExecutions': <Map<String, Object?>>[],
+          'createdAt': 1795699988155,
+          'completedAt': '2026-11-26T13:33:08.155Z',
+        },
+      });
+      final expected = DateTime.fromMillisecondsSinceEpoch(
+        1795699988155,
+        isUtc: true,
+      );
+      expect(item.lotCreatedAt, expected);
+      expect(item.completedAt, expected);
+      expect(item.createdAt, DateTime.parse('2026-11-26T13:52:51.202Z'));
+      expect(
+        () => AppNotification.fromJson({
+          'id': 'notice',
+          'payload': {
+            'lotId': 'lot',
+            'processExecutions': <Map<String, Object?>>[],
+            'createdAt': '2026-11-26T13:33:08.155Z',
+          },
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => AppNotification.fromJson({
+          'id': 'notice',
+          'payload': {
+            'lotId': 'lot',
+            'processExecutions': <Map<String, Object?>>[],
+            'completedAt': 1795699988155,
+          },
+        }),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test('invalid notification payload dates fail with a format error', () {
+    for (final key in ['createdAt', 'completedAt']) {
+      for (final value in [
+        double.nan,
+        double.infinity,
+        1.5,
+        8640000000000001,
+        true,
+        'invalid',
+        <String, Object?>{},
+      ]) {
+        expect(
+          () => AppNotification.fromJson({
+            'id': 'notice',
+            'payload': {
+              'lotId': 'lot',
+              'processExecutions': <Map<String, Object?>>[],
+              key: value,
+            },
+          }),
+          throwsFormatException,
+          reason: '$key: $value',
+        );
+      }
+    }
+  });
+
   NotificationsRepository repository(ReceivingApiFake api) =>
       NotificationsRepository(
         AuthenticatedApiClient(transport: api, session: Session()),
@@ -25,12 +97,30 @@ void main() {
       'created_at': '2026-11-25T09:00:00Z',
       'payload': {
         'lotId': 'lot',
+        'processExecutions': [
+          {
+            'id': 'execution',
+            'process_id': 'process',
+            'code': 'P-01',
+            'name': 'Washing',
+            'status': 'PAUSED',
+            'nfc_mode': 'DEVICES',
+            'quality': false,
+            'reason': 'Waiting',
+            'sequence_no': 1,
+            'started_at': '2026-11-25T08:00:00Z',
+            'completed_at': null,
+            'version': 3,
+          },
+        ],
+        'currentMachineId': 'machine',
+        'currentMachineName': 'Washer 01',
         'lotNumber': 'LOT-01',
         'visitId': 'visit',
         'styleId': 'style',
         'styleNumber': 'STYLE-01',
         'lotStatus': 'DISPATCHED',
-        'quantity': 120.5,
+        'quantity': 120,
         'trolleyId': 'trolley',
         'trolleyCode': 'T-01',
         'routeSequence': 2,
@@ -39,7 +129,9 @@ void main() {
         'destinationStationName': 'Washing station',
         'currentLocationType': 'TROLLEY',
         'currentLocationId': 'trolley',
-        'createdAt': '2026-11-25T08:00:00Z',
+        'createdAt': DateTime.parse(
+          '2026-11-25T08:00:00Z',
+        ).millisecondsSinceEpoch,
         'completedAt': null,
         'version': 8,
         'progressPercent': 33.33,
@@ -51,6 +143,9 @@ void main() {
           '${prefix}ProcessName': '$prefix name',
           '${prefix}ProcessCode': '$prefix-code',
           '${prefix}ProcessStatus': 'PENDING',
+          '${prefix}ProcessNfcMode': 'PROCESS',
+          '${prefix}ProcessQuality': false,
+          '${prefix}ProcessReason': 'Waiting',
           '${prefix}StepId': '$prefix-step',
           '${prefix}StepSequence': prefix == 'current' ? 2 : 3,
           '${prefix}StepStatus': 'DISPATCHED',
@@ -60,7 +155,7 @@ void main() {
         },
       },
     });
-    expect(item.quantity, 120.5);
+    expect(item.quantity, 120);
     expect(item.lotStatus, 'DISPATCHED');
     expect(item.styleId, 'style');
     expect(item.trolleyCode, 'T-01');
@@ -76,12 +171,34 @@ void main() {
     expect(item.progressPercent, 33.33);
     expect(item.completedRouteSteps, 1);
     expect(item.totalRouteSteps, 3);
+    expect(item.currentMachineId, 'machine');
+    expect(item.currentMachineName, 'Washer 01');
+    expect(item.withWorkContext(processes: []).currentMachineName, 'Washer 01');
+    final execution = item.processExecutions.single;
+    expect(execution.id, 'execution');
+    expect(execution.processId, 'process');
+    expect(execution.nfcMode, 'DEVICES');
+    expect(execution.quality, isFalse);
+    expect(execution.reason, 'Waiting');
+    expect(execution.code, 'P-01');
+    expect(execution.sequence, 1);
+    expect(execution.startedAt, DateTime.parse('2026-11-25T08:00:00Z'));
+    expect(execution.completedAt, isNull);
+    expect(execution.version, 3);
+    expect(() => item.processExecutions.clear(), throwsUnsupportedError);
+    expect(
+      item.withWorkContext(processes: [execution]).processExecutions,
+      same(item.processExecutions),
+    );
     for (final process in [item.currentProcess, item.nextProcess]) {
       expect(process.executionId, endsWith('-execution'));
       expect(process.id, endsWith('-process'));
       expect(process.name, endsWith(' name'));
       expect(process.code, endsWith('-code'));
       expect(process.status, 'PENDING');
+      expect(process.nfcMode, 'PROCESS');
+      expect(process.quality, isFalse);
+      expect(process.reason, 'Waiting');
     }
     for (final step in [item.currentStep, item.nextStep]) {
       expect(step.id, endsWith('-step'));
@@ -90,6 +207,67 @@ void main() {
       expect(step.stationId, endsWith('-station'));
       expect(step.stationCode, endsWith('-station-code'));
       expect(step.stationName, endsWith(' station name'));
+    }
+  });
+
+  test(
+    'missing or malformed embedded executions fail without visit-read fallback',
+    () async {
+      final api = ReceivingApiFake(count: 1);
+      api.omittedPayloadFields['lot-0'] = {'processExecutions'};
+      await expectLater(repository(api).fetchPage(0), throwsFormatException);
+      expect(
+        api.requests.where((path) => path.startsWith('GET station-visits/')),
+        isEmpty,
+      );
+      for (final value in <Object?>[
+        null,
+        '{}',
+        [null],
+        [
+          {'processId': 'alias'},
+        ],
+      ]) {
+        expect(
+          () => AppNotification.fromJson({
+            'id': 'notice',
+            'payload': {'lotId': 'lot', 'processExecutions': value},
+          }),
+          throwsFormatException,
+        );
+      }
+      expect(
+        AppNotification.fromJson({
+          'id': 'notice',
+          'payload': {
+            'lotId': 'lot',
+            'processExecutions': <Map<String, Object?>>[],
+          },
+        }).processExecutions,
+        isEmpty,
+      );
+    },
+  );
+
+  test('summary metadata rejects mistyped quality, NFC mode and reason', () {
+    for (final prefix in ['current', 'next']) {
+      for (final entry in <String, Object?>{
+        '${prefix}ProcessQuality': 'false',
+        '${prefix}ProcessNfcMode': 1,
+        '${prefix}ProcessReason': false,
+      }.entries) {
+        expect(
+          () => AppNotification.fromJson({
+            'id': 'notice',
+            'payload': {
+              'lotId': 'lot',
+              'processExecutions': <Map<String, Object?>>[],
+              entry.key: entry.value,
+            },
+          }),
+          throwsFormatException,
+        );
+      }
     }
   });
 
@@ -141,7 +319,7 @@ void main() {
   );
 
   test(
-    'old visits are filtered before deduplicating a lot at its later step',
+    'historical notifications use the live current visit before deduplication',
     () async {
       final api = ReceivingApiFake(count: 2);
       (api.records[1]['payload'] as Map<String, Object?>).addAll({
@@ -150,6 +328,8 @@ void main() {
         'routeSequence': 2,
       });
       api.lotRouteSequences['lot-0'] = 2;
+      api.lotStationIds['lot-0'] = 'station-1';
+      api.lotVisitIds['lot-0'] = 'visit-new';
       final feed = NotificationsController(repository(api));
       addTearDown(feed.dispose);
       await feed.load(reset: true);
@@ -163,7 +343,8 @@ void main() {
     () async {
       final api = ReceivingApiFake(count: 25);
       for (final row in api.records.take(20)) {
-        (row['payload'] as Map<String, Object?>)['destinationStationId'] =
+        api.lotStationIds[(row['payload'] as Map<String, Object?>)['lotId']
+                as String] =
             'other-station';
       }
       final feed = NotificationsController(repository(api));
@@ -181,12 +362,8 @@ void main() {
     'missing route identity and superseded process work cannot create cards',
     () async {
       final api = ReceivingApiFake(count: 3)..preserveProcessStatuses = true;
-      (api.records[0]['payload'] as Map<String, Object?>).remove(
-        'routeSequence',
-      );
-      (api.records[1]['payload'] as Map<String, Object?>).remove(
-        'destinationStationId',
-      );
+      api.omittedPayloadFields['lot-0'] = {'routeSequence'};
+      api.omittedPayloadFields['lot-1'] = {'destinationStationId'};
       api.lotStatuses['lot-2'] = 'READY_FOR_DISPATCH';
       api.lotProcessRows['lot-2'] = [
         {
@@ -201,17 +378,22 @@ void main() {
   );
 
   test(
-    'snapshot metadata is not current after the live lot version changes',
+    'live notification metadata updates without a separate version lookup',
     () async {
       final api = ReceivingApiFake(count: 1);
       (api.records[0]['payload'] as Map<String, Object?>)['progressPercent'] =
           30.5;
       var item = (await repository(api).fetchPage(0)).items.single;
-      expect(item.snapshotIsCurrent, isTrue);
       expect(item.progressPercent, 30.5);
       api.lotVersions['lot-0'] = 8;
+      api.lotProgress['lot-0'] = 60;
       item = (await repository(api).fetchPage(0)).items.single;
-      expect(item.snapshotIsCurrent, isFalse);
+      expect(item.version, 8);
+      expect(item.progressPercent, 60);
+      expect(
+        api.requests.where((path) => path.startsWith('GET lots/')),
+        isEmpty,
+      );
     },
   );
   test(
@@ -273,29 +455,34 @@ void main() {
     );
     final pending = feed.load(reset: true);
     feed.dispose();
-    gate.complete({'items': api.records, 'totalElements': 2});
+    gate.complete({
+      'items': api.records,
+      'page': 0,
+      'size': 20,
+      'totalElements': 2,
+    });
     await pending;
     expect(feed.items, isEmpty);
   });
 
-  test('notification parser supports the existing JSONB payload format', () {
-    final item = AppNotification.fromJson({
-      'id': 'notice',
-      'event_type': 'INCOMING_LOT',
-      'payload': {
-        'type': 'jsonb',
-        'value': jsonEncode({
-          'visitId': 'visit',
-          'lotId': 'lot',
-          'lotNumber': 'LOT-01',
-          'destinationStation': 'STATION-01',
-        }),
-      },
-    });
-    expect(item.incoming, isFalse);
-    expect(item.withLotStatus('DISPATCHED').incoming, isTrue);
-    expect(item.lotNumber, 'LOT-01');
-    expect(item.station, 'STATION-01');
+  test('notification parser rejects legacy JSONB payload wrappers', () {
+    expect(
+      () => AppNotification.fromJson({
+        'id': 'notice',
+        'event_type': 'INCOMING_LOT',
+        'payload': {
+          'type': 'jsonb',
+          'value': jsonEncode({
+            'visitId': 'visit',
+            'lotId': 'lot',
+            'lotNumber': 'LOT-01',
+            'destinationStation': 'STATION-01',
+            'lotStatus': 'DISPATCHED',
+          }),
+        },
+      }),
+      throwsFormatException,
+    );
     expect(
       () => AppNotification.fromJson({
         'id': 'notice',
@@ -307,7 +494,7 @@ void main() {
   });
 
   test(
-    'incoming status follows current lot status regardless of event type or payload snapshot',
+    'incoming status follows the live notification payload regardless of stored event type',
     () async {
       final api = ReceivingApiFake(count: 2);
       api.records[0]['event_type'] = 'ANOTHER_EVENT';
@@ -333,7 +520,7 @@ void main() {
   );
 
   test(
-    'duplicate notifications read the current lot only once per page',
+    'notification cards use embedded executions without visit or lot reads',
     () async {
       final api = ReceivingApiFake(count: 2);
       (api.records[1]['payload'] as Map<String, Object?>)['lotId'] = 'lot-0';
@@ -342,7 +529,14 @@ void main() {
       );
       final batch = await repository.fetchPage(0);
       expect(batch.items.every((item) => item.incoming), isTrue);
-      expect(api.requests.where((path) => path == 'GET lots/lot-0').length, 1);
+      expect(
+        api.requests.where((path) => path.startsWith('GET lots/')),
+        isEmpty,
+      );
+      expect(
+        api.requests.where((path) => path.startsWith('GET station-visits/')),
+        isEmpty,
+      );
       final feed = NotificationsController(repository);
       addTearDown(feed.dispose);
       await feed.load(reset: true);

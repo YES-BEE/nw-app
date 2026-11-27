@@ -16,7 +16,6 @@ class ManagerProcessScope {
 
   factory ManagerProcessScope.fromJson(Map<String, Object?> json) {
     final rows = json['processAssignments'];
-    if (rows == null) return const ManagerProcessScope({});
     if (rows is! List) {
       throw const FormatException('Invalid process assignments');
     }
@@ -25,9 +24,10 @@ class ManagerProcessScope {
       if (row is! Map<String, Object?>) {
         throw const FormatException('Invalid process assignment');
       }
-      if (row['activeOnShift'] != true ||
-          row['processActive'] != true ||
-          row['stationActive'] != true) {
+      final active = jsonBool(row, 'activeOnShift');
+      final processActive = jsonBool(row, 'processActive');
+      final stationActive = jsonBool(row, 'stationActive');
+      if (!active || !processActive || !stationActive) {
         continue;
       }
       final process = jsonString(row, 'processId');

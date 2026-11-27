@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../../../app/app_theme.dart';
-import '../../../../app/formatters/status_label.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../notifications/domain/app_notification.dart';
 import '../../../nfc/domain/nfc_service.dart';
@@ -13,9 +12,8 @@ import '../../domain/process_execution.dart';
 import '../../domain/placement_scan.dart';
 import '../lot_work_controller.dart';
 import 'lot_card_frame.dart';
-import 'process_quality_form.dart';
-import 'lot_location_field.dart';
-import 'notification_lot_metadata.dart';
+import 'process_quality_sheet.dart';
+import 'lot_card_stage.dart';
 
 class ProcessManagerWorkCard extends StatefulWidget {
   const ProcessManagerWorkCard({
@@ -49,9 +47,12 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
   late final LotWorkController controller;
   ModalBottomSheetRoute<bool>? _scanRoute;
   bool _placementScanUsed = false;
+  ModalBottomSheetRoute<bool>? _qualityRoute;
+  PlacementScan? _machinePlacement;
   @override
   void initState() {
     super.initState();
+    _machinePlacement = widget.placementScan;
     controller = LotWorkController(
       widget.repository,
       widget.item.visitId!,
@@ -62,6 +63,15 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
   @override
   void didUpdateWidget(covariant ProcessManagerWorkCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Refreshing notifications must not replay older placement evidence over a
+    // machine resolved by a later Start scan.
+    if (widget.placementScan != null &&
+        widget.placementScan != oldWidget.placementScan) {
+      _machinePlacement = widget.placementScan;
+    }
+    if (widget.item.locationType != 'PROCESS_AREA') {
+      _machinePlacement = null;
+    }
     if (oldWidget.revision != widget.revision &&
         widget.item.lotStatus != 'IN_STORAGE') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -78,6 +88,12 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
     if (route != null && route.isActive) {
       scheduleMicrotask(() {
         if (route.isActive) route.navigator?.removeRoute(route);
+      });
+    }
+    final quality = _qualityRoute;
+    if (quality != null && quality.isActive) {
+      scheduleMicrotask(() {
+        if (quality.isActive) quality.navigator?.removeRoute(quality);
       });
     }
     controller.dispose();
@@ -128,6 +144,9 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
             : AppLocalizations.of(scanContext).scanMachineToStart,
         processResult: (scan) async {
           final labels = AppLocalizations.of(scanContext);
+          final machine = process.nfcMode == 'DEVICES'
+              ? await widget.repository.resolveTag(scan.identifier)
+              : null;
           final success = await controller.perform(
             process.id,
             'start',
@@ -141,6 +160,17 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
             throw ScanProcessingFailure(
               controller.errorMessage ?? labels.processActionFailed,
             );
+          }
+          if (mounted && machine?.assetType == 'MACHINE') {
+            setState(() {
+              _machinePlacement = PlacementScan(
+                visitId: widget.item.visitId!,
+                executionId: process.id,
+                assetType: 'MACHINE',
+                uid: scan.identifier,
+                machineName: machine!.machineName,
+              );
+            });
           }
           if (scanContext.mounted) Navigator.pop(scanContext, true);
           return '';
@@ -159,6 +189,29 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
     if (mounted && started == true) await widget.onChanged();
   }
 
+  Future<void> _completeQuality(ProcessExecution process) async {
+    if (!widget.enabled || controller.busy || _qualityRoute != null) return;
+    final route = ModalBottomSheetRoute<bool>(
+      builder: (_) => ProcessQualitySheet(
+        onComplete: (body) => _perform(process, 'complete', body),
+        errorMessage: () => controller.errorMessage,
+      ),
+      isScrollControlled: true,
+      backgroundColor: AppColors.background,
+      useSafeArea: true,
+      showDragHandle: true,
+      isDismissible: false,
+      enableDrag: false,
+    );
+    _qualityRoute = route;
+    try {
+      await Navigator.of(context).push(route);
+      await route.completed;
+    } finally {
+      _qualityRoute = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
@@ -166,133 +219,179 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
       final labels = AppLocalizations.of(context);
       final text = Theme.of(context).textTheme;
       final enabled = widget.enabled && !controller.busy;
+      final placement = _machinePlacement;
+      final placedMachine =
+          placement != null &&
+              placement.assetType == 'MACHINE' &&
+              placement.visitId == widget.item.visitId &&
+              controller.items.any(
+                (process) =>
+                    process.id == placement.executionId && !process.finished,
+              )
+          ? placement.machineName
+          : null;
       final locationName = widget.item.locationType == 'PROCESS_AREA'
-          ? controller.currentProcessName ?? widget.item.locationName
+          ? widget.item.currentMachineName ??
+                placedMachine ??
+                widget.item.locationName ??
+                controller.currentProcessName
           : widget.item.locationName;
+      final pending = controller.items
+          .where((process) => !process.finished)
+          .toList();
+      final stage = widget.item.lotStatus == 'IN_STORAGE'
+          ? LotCardStage.storage
+          : pending.any((process) => process.status == 'IN_PROGRESS')
+          ? LotCardStage.running
+          : pending.any((process) => process.status == 'PAUSED')
+          ? LotCardStage.paused
+          : pending.any((process) => process.status == 'BLOCKED')
+          ? LotCardStage.blocked
+          : LotCardStage.ready;
+      Widget button(
+        String label,
+        IconData icon,
+        Color color,
+        VoidCallback? onPressed, {
+        Color foreground = AppColors.paper,
+      }) => FilledButton.icon(
+        style: lotActionStyle(color, foreground: foreground),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      );
+      Widget processActions(ProcessExecution process) {
+        switch (process.status) {
+          case 'PENDING':
+            return button(
+              labels.startProcess,
+              Icons.play_arrow,
+              LotCardStage.ready.color,
+              enabled ? () => _start(process) : null,
+            );
+          case 'PAUSED':
+            return button(
+              labels.resumeProcess,
+              Icons.play_arrow,
+              const Color(0xFF9333EA),
+              enabled ? () => _perform(process, 'resume', {}) : null,
+            );
+          case 'BLOCKED':
+            return button(
+              labels.unblockProcess,
+              Icons.lock_open,
+              LotCardStage.incoming.color,
+              enabled ? () => _perform(process, 'unblock', {}) : null,
+            );
+          case 'IN_PROGRESS':
+            return Row(
+              children: [
+                Expanded(
+                  child: button(
+                    labels.pauseProcess,
+                    Icons.pause,
+                    LotCardStage.paused.color,
+                    enabled ? () => _perform(process, 'pause', {}) : null,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: button(
+                    labels.completeProcess,
+                    Icons.check_circle_outline,
+                    AppColors.dispatchBackground,
+                    enabled
+                        ? () => process.quality
+                              ? _completeQuality(process)
+                              : _perform(process, 'complete', {})
+                        : null,
+                  ),
+                ),
+              ],
+            );
+          default:
+            return const SizedBox();
+        }
+      }
+
+      final Widget actions;
+      if (controller.failed) {
+        actions = button(
+          labels.retry,
+          Icons.refresh,
+          AppColors.secondaryActionBackground,
+          enabled ? controller.load : null,
+        );
+      } else if (widget.item.lotStatus == 'IN_STORAGE') {
+        actions = button(
+          labels.retrieveToTrolley,
+          Icons.nfc,
+          AppColors.secondaryActionBackground,
+          widget.onRetrieve,
+        );
+      } else if (pending.length == 1) {
+        actions = processActions(pending.single);
+      } else if (pending.isEmpty) {
+        actions = Center(
+          child: Text(labels.noLotProcesses, style: text.bodySmall),
+        );
+      } else {
+        actions = LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final process in pending)
+                  SizedBox(
+                    width: constraints.maxWidth,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 70,
+                          child: Text(
+                            process.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelSmall,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: processActions(process)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
       return LotCardFrame(
         number: widget.item.lotNumber!,
-        children: [
-          if (widget.item.styleNumber case final style?
-              when style.isNotEmpty) ...[
-            Text(labels.incomingStyleLabel(style), style: text.bodyMedium),
-            const SizedBox(height: 4),
-          ],
-          Text(
-            labels.statusLabel(statusLabel(widget.item.lotStatus, labels)),
-            style: text.bodyMedium,
-          ),
-          NotificationLotMetadata(item: widget.item),
-          const SizedBox(height: 12),
-          LotLocationField(
-            locationType: widget.item.locationType,
-            locationName: locationName,
-          ),
-          const SizedBox(height: 12),
-          if (widget.item.lotStatus == 'IN_STORAGE')
-            FilledButton.icon(
-              style: AppTheme.navyButtonStyle,
-              onPressed: widget.onRetrieve,
-              icon: const Icon(Icons.nfc),
-              label: Text(labels.retrieveToTrolley),
-            )
-          else ...[
-            if (controller.busy) const LinearProgressIndicator(),
-            if (controller.failed) ...[
-              Text(
-                controller.errorMessage ?? labels.processActionFailed,
-                style: const TextStyle(color: Color(0xFFB91C1C)),
-              ),
-              TextButton(
-                onPressed: enabled ? controller.load : null,
-                child: Text(labels.retry),
-              ),
-            ],
-            if (!controller.busy &&
-                !controller.failed &&
-                controller.items.isEmpty)
-              Text(labels.noLotProcesses, style: text.bodyMedium),
-            for (final process in controller.items) ...[
-              const SizedBox(height: 8),
-              if (controller.items.length > 1 || process.name != locationName)
-                Text(process.name, style: text.titleSmall),
-              Text(
-                labels.statusLabel(statusLabel(process.status, labels)),
-                style: text.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              if (process.status == 'PENDING')
-                FilledButton.icon(
-                  style: AppTheme.navyButtonStyle,
-                  onPressed: enabled ? () => _start(process) : null,
-                  icon: const Icon(Icons.play_arrow),
-                  label: Text(labels.startProcess),
-                ),
-              if (process.status == 'PAUSED' || process.status == 'BLOCKED')
-                FilledButton.icon(
-                  style: AppTheme.navyButtonStyle,
-                  onPressed: enabled
-                      ? () => _perform(
-                          process,
-                          process.status == 'PAUSED' ? 'resume' : 'unblock',
-                          {},
-                        )
-                      : null,
-                  icon: Icon(
-                    process.status == 'PAUSED'
-                        ? Icons.play_arrow
-                        : Icons.lock_open,
-                  ),
-                  label: Text(
-                    process.status == 'PAUSED'
-                        ? labels.resumeProcess
-                        : labels.unblockProcess,
+        styleNumber: widget.item.styleNumber,
+        quantity: widget.item.quantity,
+        stage: stage,
+        currentProcess:
+            widget.item.currentProcess.name ?? controller.currentProcessName,
+        nextProcess: widget.item.nextProcess.name,
+        showNextProcess: widget.item.hasNextProcess,
+        locationType: widget.item.locationType,
+        locationName: locationName,
+        actions: actions,
+        feedback: controller.failed
+            ? Tooltip(
+                message: controller.errorMessage ?? labels.processActionFailed,
+                child: Text(
+                  controller.errorMessage ?? labels.processActionFailed,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall?.copyWith(
+                    color: const Color(0xFFB91C1C),
                   ),
                 ),
-              if (process.status == 'IN_PROGRESS')
-                if (process.quality) ...[
-                  FilledButton.icon(
-                    style: AppTheme.pauseButtonStyle,
-                    onPressed: enabled
-                        ? () => _perform(process, 'pause', {})
-                        : null,
-                    icon: const Icon(Icons.pause),
-                    label: Text(labels.pauseProcess),
-                  ),
-                  const SizedBox(height: 8),
-                  ProcessQualityForm(
-                    key: ValueKey(process.id),
-                    busy: !enabled,
-                    onComplete: (body) => _perform(process, 'complete', body),
-                  ),
-                ] else
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: AppTheme.pauseButtonStyle,
-                          onPressed: enabled
-                              ? () => _perform(process, 'pause', {})
-                              : null,
-                          icon: const Icon(Icons.pause),
-                          label: Text(labels.pauseProcess),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: AppTheme.dispatchButtonStyle,
-                          onPressed: enabled
-                              ? () => _perform(process, 'complete', {})
-                              : null,
-                          icon: const Icon(Icons.check_circle_outline),
-                          label: Text(labels.completeProcess),
-                        ),
-                      ),
-                    ],
-                  ),
-            ],
-          ],
-        ],
+              )
+            : controller.busy
+            ? const LinearProgressIndicator()
+            : null,
       );
     },
   );

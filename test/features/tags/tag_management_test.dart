@@ -78,6 +78,8 @@ class TagsApi implements ResourceApi {
           .toList();
       return {
         'items': filtered.skip(page * size).take(size).toList(),
+        'page': 0,
+        'size': 20,
         'totalElements': filtered.length,
       };
     }
@@ -151,6 +153,8 @@ class TagWorkspaceApi extends ProductionApiFake {
       tagRequests++;
       return Future.value({
         'items': [tagJson()],
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
       });
     }
@@ -303,7 +307,12 @@ void main() {
       final slow = controller.refresh();
       controller.search = 'Trolley';
       await controller.refresh();
-      api.oldSearch!.complete({'items': [], 'totalElements': 0});
+      api.oldSearch!.complete({
+        'items': [],
+        'page': 0,
+        'size': 20,
+        'totalElements': 0,
+      });
       await slow;
       expect(controller.tags.length, 2);
       controller.setStatus('DELETED');

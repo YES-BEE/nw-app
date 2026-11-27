@@ -13,8 +13,7 @@ class AccessToken {
     if (token is! String ||
         token.trim().isEmpty ||
         json['tokenType'] != 'Bearer' ||
-        seconds is! num ||
-        !seconds.isFinite ||
+        seconds is! int ||
         seconds <= 0 ||
         seconds > 315360000 ||
         json['username'] is! String ||
@@ -91,20 +90,20 @@ class AuthProfile {
     }
     final rawModules = json['modules'];
     final moduleKeys = <String>{};
-    if (rawModules != null) {
-      if (rawModules is! List) {
+    if (rawModules is! List ||
+        json['role'] is! String ||
+        (json['role'] as String).trim().isEmpty) {
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
+    }
+    for (final module in rawModules) {
+      final key = module is Map ? module['key'] : null;
+      if (key is! String || key.trim().isEmpty) {
         throw const ApiFailure(ApiFailureKind.invalidResponse);
       }
-      for (final module in rawModules) {
-        final key = module is Map ? module['key'] : null;
-        if (key is! String || key.trim().isEmpty) {
-          throw const ApiFailure(ApiFailureKind.invalidResponse);
-        }
-        moduleKeys.add(key.trim());
-      }
+      moduleKeys.add(key.trim());
     }
     return AuthProfile(
-      role: json['role'] as String? ?? '',
+      role: json['role'] as String,
       moduleKeys: Set.unmodifiable(moduleKeys),
       username: username,
       displayName: displayName,

@@ -34,25 +34,27 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
     expect(token, 'test-access');
     expect(method, 'GET');
     resourceRequests.add(path);
-    if (!path.contains('?') && path.startsWith('styles/')) {
-      return {'id': path.substring('styles/'.length), 'total_quantity': 0};
-    }
     if (path.startsWith('styles?page=')) styleRequests.add(path);
     if (pendingResponses[path] case final pending?) return pending.future;
     final query = Uri.parse(path).queryParameters['search'];
     if (query != null && path.startsWith('styles?page=')) {
       if (query == 'slow') return delayedSearch!.future;
-      if (query == 'missing') return {'items': [], 'totalElements': 0};
+      if (query == 'missing') {
+        return {'items': [], 'page': 0, 'size': 20, 'totalElements': 0};
+      }
       final page = Uri.parse(path).queryParameters['page'];
       return {
         'items': [
           {
             'id': 'result-$page',
             'style_number': 'FOUND-$page',
+            'total_quantity': 0,
             'status': 'RELEASED',
             'released_at': '2026-11-12T12:00:00Z',
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 2,
       };
     }
@@ -63,8 +65,15 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
       }
       return {
         'items': [
-          {'id': 'style-2', 'style_number': 'STYLE-02', 'status': 'READY'},
+          {
+            'id': 'style-2',
+            'style_number': 'STYLE-02',
+            'status': 'RELEASED',
+            'total_quantity': 0,
+          },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 2,
       };
     }
@@ -84,17 +93,22 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             {
               'id': 'style-2',
               'style_number': 'STYLE-02',
+              'total_quantity': 0,
               'description':
                   'A longer style description that uses the reserved description area without changing the card height.',
               'status': 'READY',
               'lot_count': 12,
             },
         ],
-        'totalElements': paginated ? 2 : 1,
+        'page': 0,
+        'size': 20,
+        'totalElements': paginated || variedCards ? 2 : 1,
       };
     }
     if (path.startsWith('styles/style-1/lots?') && query != null) {
-      if (query == 'missing') return {'items': [], 'totalElements': 0};
+      if (query == 'missing') {
+        return {'items': [], 'page': 0, 'size': 20, 'totalElements': 0};
+      }
       final page = Uri.parse(path).queryParameters['page'];
       return {
         'items': [
@@ -106,6 +120,8 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'current_location_type': 'STORAGE',
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 2,
       };
     }
@@ -122,6 +138,8 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'current_location_type': 'STORAGE',
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
       };
     }
@@ -137,6 +155,8 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'current_location_type': 'TROLLEY',
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 2,
       };
     }
@@ -157,7 +177,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'id': 'lot-2',
             'lot_number': 'LOT-02',
             'current_route_sequence': 1,
-            'status': 'READY',
+            'status': 'DISPATCHED',
             'trolley_id': 'trolley-2',
             'trolley_code': 'T-02',
             'current_location_type': 'STORAGE',
@@ -171,6 +191,8 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           },
         ],
       ],
+      'page': 0,
+      'size': 20,
       'totalElements': paginateLots
           ? 2
           : variedCards

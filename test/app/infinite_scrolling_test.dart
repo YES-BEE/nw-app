@@ -28,6 +28,8 @@ class InfiniteApi extends ProductionApiFake {
         'total_quantity': 1100,
       };
     }),
+    'page': 0,
+    'size': 20,
     'totalElements': 21,
   };
 
@@ -59,11 +61,14 @@ class InfiniteApi extends ProductionApiFake {
         (offset) => {
           'id': 'lot-${page * 10 + offset}',
           'lot_number': 'LOT-${page * 10 + offset}',
+          'current_location_type': 'PROCESS_AREA',
           'current_route_sequence': 1,
           'status': 'READY',
           'quantity': 100,
         },
       ),
+      'page': 0,
+      'size': 20,
       'totalElements': 11,
     };
   }

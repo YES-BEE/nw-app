@@ -374,6 +374,14 @@
     "description": "linkingTrolley interface text."
   },
   "trolleyLinkSucceeded": "Trolley linked successfully.",
+  "linkTrolleyAndDispatch": "Link trolley & dispatch",
+  "@linkTrolleyAndDispatch": {"description": "Style Configurator action that links a trolley and automatically dispatches a ready lot."},
+  "linkTrolleyAndDispatchTo": "Link trolley and dispatch {lotNumber}",
+  "@linkTrolleyAndDispatchTo": {"description": "NFC sheet heading explaining automatic dispatch.", "placeholders": {"lotNumber": {"type": "String"}}},
+  "linkingTrolleyAndDispatching": "Linking trolley and dispatching lot…",
+  "@linkingTrolleyAndDispatching": {"description": "Automatic trolley linking and dispatch progress label."},
+  "trolleyLinkAndDispatchSucceeded": "Trolley linked and lot dispatched successfully.",
+  "@trolleyLinkAndDispatchSucceeded": {"description": "Confirmed automatic dispatch following Style Configurator trolley linking."},
   "@trolleyLinkSucceeded": {
     "description": "trolleyLinkSucceeded interface text."
   },
@@ -473,9 +481,9 @@
   "@linkTrolley": {
     "description": "linkTrolley interface text."
   },
-  "notProvided": "Not provided",
+  "notProvided": "—",
   "@notProvided": {
-    "description": "notProvided interface text."
+    "description": "Dash placeholder for missing information."
   },
   "viewLots": "View lots",
   "@viewLots": {
@@ -792,7 +800,7 @@
       }
     }
   },
-  "incomingDestination": "Destination: {station}",
+  "incomingDestination": "Destination station: {station}",
   "@incomingDestination": {
     "description": "incomingDestination interface text.",
     "placeholders": {
@@ -871,9 +879,23 @@
   "@tagAssetType": {"description": "Assigned asset type label."},
   "tagNotAssigned": "Not assigned",
   "notificationProgress": "{progress}% complete",
-  "@notificationProgress": {"description": "Verified lot progress from the notification payload.", "placeholders": {"progress": {"type": "String"}}},
+  "@notificationProgress": {"description": "Live lot progress from the notification payload.", "placeholders": {"progress": {"type": "String"}}},
+  "lotAwaitingAcceptance": "Awaiting acceptance",
+  "@lotAwaitingAcceptance": {"description": "Compact lot card lotAwaitingAcceptance label."},
+  "lotReadyToStart": "Ready to start",
+  "@lotReadyToStart": {"description": "Compact lot card lotReadyToStart label."},
+  "lotInProgress": "In progress",
+  "@lotInProgress": {"description": "Compact lot card lotInProgress label."},
+  "lotQuantityTitle": "Quantity",
+  "@lotQuantityTitle": {"description": "Compact lot card lotQuantityTitle label."},
+  "lotCurrentProcessTitle": "Current process",
+  "@lotCurrentProcessTitle": {"description": "Compact lot card lotCurrentProcessTitle label."},
+  "lotNextProcessTitle": "Next process",
+  "@lotNextProcessTitle": {"description": "Compact lot card lotNextProcessTitle label."},
   "notificationNextProcess": "Next process: {name}",
-  "@notificationNextProcess": {"description": "Next process in the verified lot route.", "placeholders": {"name": {"type": "String"}}},
+  "notificationCurrentProcess": "Current process: {name}",
+  "@notificationCurrentProcess": {"description": "Current process in the live lot route.", "placeholders": {"name": {"type": "String"}}},
+  "@notificationNextProcess": {"description": "Next process in the current live lot route.", "placeholders": {"name": {"type": "String"}}},
   "@tagNotAssigned": {"description": "Asset type value when a tag has no asset assignment."},
   "tagCancel": "Cancel",
   "@tagCancel": {"description": "Cancel tag editing or deletion."},

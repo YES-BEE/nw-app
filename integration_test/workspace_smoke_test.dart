@@ -47,7 +47,8 @@ class SmokeApi extends FakeAuthApi implements ResourceApi {
       return {
         'id': 'lot-1',
         'lot_number': 'LOT-01',
-        'status': 'READY',
+        'status': 'DISPATCHED',
+        'current_route_sequence': 1,
         'trolley_id': 'trolley-1',
         'quantity': 100,
       };
@@ -64,6 +65,8 @@ class SmokeApi extends FakeAuthApi implements ResourceApi {
             'lot_quantity': 100,
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
       };
     }
@@ -75,10 +78,13 @@ class SmokeApi extends FakeAuthApi implements ResourceApi {
               'id': 'lot-1',
               'lot_number': 'LOT-01',
               'status': 'READY',
+              'current_route_sequence': 1,
               'quantity': 100,
               'trolley_id': null,
             },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': linked ? 0 : 1,
       };
     }
@@ -132,8 +138,8 @@ void main() {
     await tester.tap(find.text('View lots'));
     await tester.pumpAndSettle();
     expect(find.text('LOT-01'), findsOneWidget);
-    await tester.ensureVisible(find.text('Link trolley'));
-    await tester.tap(find.text('Link trolley'));
+    await tester.ensureVisible(find.text('Link trolley & dispatch'));
+    await tester.tap(find.text('Link trolley & dispatch'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     nfc.detect('00:00');
@@ -144,7 +150,10 @@ void main() {
     await tester.pump();
     nfc.detect('04:AA:BB:CC');
     await tester.pumpAndSettle();
-    expect(find.text('Trolley linked successfully.'), findsOneWidget);
+    expect(
+      find.text('Trolley linked and lot dispatched successfully.'),
+      findsOneWidget,
+    );
     expect(find.text('LOT-01'), findsNothing);
     await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();

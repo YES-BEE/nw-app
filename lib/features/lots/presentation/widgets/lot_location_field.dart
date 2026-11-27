@@ -7,45 +7,59 @@ class LotLocationField extends StatelessWidget {
   const LotLocationField({
     required this.locationType,
     this.locationName,
+    this.compact = false,
     super.key,
   });
   final String? locationType;
   final String? locationName;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
     final type = locationType?.trim() ?? '';
     final name = locationName?.trim() ?? '';
+    final location = name.isNotEmpty
+        ? name
+        : type.isEmpty
+        ? labels.notProvided
+        : statusLabel(type, labels);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(
+        Icon(
           Icons.location_on_outlined,
-          size: 20,
+          size: compact ? 17 : 20,
           color: AppColors.textSecondary,
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: compact ? 7 : 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 labels.currentLocationTitle,
+                maxLines: compact ? 1 : null,
+                overflow: compact ? TextOverflow.ellipsis : null,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: AppColors.textSecondary,
+                  fontSize: compact ? 10 : null,
+                  height: compact ? 1.15 : null,
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                name.isNotEmpty
-                    ? name
-                    : type.isEmpty
-                    ? labels.notProvided
-                    : statusLabel(type, labels),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.secondaryActionBackground,
-                  fontWeight: FontWeight.w700,
+              Tooltip(
+                message: location,
+                child: Text(
+                  location,
+                  maxLines: compact ? 1 : null,
+                  overflow: compact ? TextOverflow.ellipsis : null,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: AppColors.secondaryActionBackground,
+                    fontWeight: FontWeight.w700,
+                    fontSize: compact ? 14 : null,
+                    height: compact ? 1.2 : null,
+                  ),
                 ),
               ),
             ],
