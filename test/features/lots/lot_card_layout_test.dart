@@ -1,7 +1,4 @@
-import 'dart:io';
-import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/app_theme.dart';
@@ -50,7 +47,6 @@ void main() {
           final repository = LotWorkRepository(
             AuthenticatedApiClient(transport: api, session: _Session()),
           );
-          final boundaryKey = GlobalKey();
           AppNotification item(
             String id,
             String status, {
@@ -107,100 +103,97 @@ void main() {
               home: Scaffold(
                 backgroundColor: AppColors.background,
                 body: SingleChildScrollView(
-                  child: RepaintBoundary(
-                    key: boundaryKey,
-                    child: Container(
-                      color: AppColors.background,
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          StyleOverviewCard(
-                            title: 'Style 001',
-                            releasedAt: DateTime(2026, 11, 25),
-                            hasReleaseDate: true,
-                            description: null,
-                            lotCount: '20',
-                            totalQuantity: '240 kg',
-                            status: 'In Production',
-                            statusColor: AppColors.dispatchBackground,
-                            onTap: () {},
+                  child: Container(
+                    color: AppColors.background,
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        StyleOverviewCard(
+                          title: 'Style 001',
+                          releasedAt: DateTime(2026, 11, 25),
+                          hasReleaseDate: true,
+                          description: null,
+                          lotCount: '20',
+                          totalQuantity: '240 kg',
+                          status: 'In Production',
+                          statusColor: AppColors.dispatchBackground,
+                          onTap: () {},
+                        ),
+                        LotListItem(
+                          key: const ValueKey('sc-spacing'),
+                          lot: const Lot(
+                            id: 'sc',
+                            number: 'LOT-SC-001',
+                            quantity: 12,
+                            status: 'READY',
+                            currentLocation: 'PROCESS_AREA',
+                            currentLocationName: 'Washer 02',
                           ),
-                          LotListItem(
-                            key: const ValueKey('sc-spacing'),
-                            lot: const Lot(
-                              id: 'sc',
-                              number: 'LOT-SC-001',
-                              quantity: 12,
-                              status: 'READY',
-                              currentLocation: 'PROCESS_AREA',
-                              currentLocationName: 'Washer 02',
-                            ),
-                            styleNumber: 'Style 001',
-                            onLink: () {},
-                          ),
-                          IncomingLotCard(
-                            lot: (
-                              visitId: 'incoming',
-                              lotId: 'incoming',
-                              number: 'LOT-Style001-002',
-                              station: '01',
-                              styleNumber: 'Style 001',
-                            ),
-                            details: item('002', 'PENDING'),
-                            locationType: 'TROLLEY',
-                            locationName: 'Trolley 01',
-                            onReceive: () {},
-                          ),
-                          const LotListItem(
-                            key: ValueKey('sc-linked-compact'),
-                            lot: Lot(
-                              id: 'sc-linked',
-                              number: 'LOT-SC-002',
-                              quantity: 12,
-                              status: 'DISPATCHED',
-                              trolleyId: 'trolley',
-                              trolleyCode: 'Trolley 01',
-                            ),
+                          styleNumber: 'Style 001',
+                          onLink: () {},
+                        ),
+                        IncomingLotCard(
+                          lot: (
+                            visitId: 'incoming',
+                            lotId: 'incoming',
+                            number: 'LOT-Style001-002',
+                            station: '01',
                             styleNumber: 'Style 001',
                           ),
-                          LotListItem(
-                            key: const ValueKey('sc-reassign'),
-                            lot: const Lot(
-                              id: 'sc-reassign',
-                              number: 'LOT-SC-003',
-                              quantity: 12,
-                              status: 'DISPATCHED',
-                              currentRouteSequence: 1,
-                              trolleyId: 'trolley',
-                              trolleyCode: 'Trolley 01',
-                            ),
-                            styleNumber: 'Style 001',
-                            onReassign: () {},
+                          details: item('002', 'PENDING'),
+                          locationType: 'TROLLEY',
+                          locationName: 'Trolley 01',
+                          onReceive: () {},
+                        ),
+                        const LotListItem(
+                          key: ValueKey('sc-linked-compact'),
+                          lot: Lot(
+                            id: 'sc-linked',
+                            number: 'LOT-SC-002',
+                            quantity: 12,
+                            status: 'DISPATCHED',
+                            trolleyId: 'trolley',
+                            trolleyCode: 'Trolley 01',
                           ),
-                          for (final state in [
-                            (id: '003', status: 'PENDING'),
-                            (id: '001', status: 'IN_PROGRESS'),
-                            (id: '004', status: 'PAUSED'),
-                            (id: '005', status: 'IN_PROGRESS'),
-                            (id: '006', status: 'IN_PROGRESS'),
-                          ])
-                            ProcessManagerWorkCard(
-                              key: ValueKey(state.id),
-                              item: item(
-                                state.id,
-                                state.status,
-                                quality: state.status == 'IN_PROGRESS',
-                              ),
-                              repository: repository,
-                              service: UnsupportedNfcService(),
-                              enabled: true,
-                              revision: 0,
-                              onRetrieve: null,
-                              onChanged: () async {},
-                              onBusyChanged: (_) {},
+                          styleNumber: 'Style 001',
+                        ),
+                        LotListItem(
+                          key: const ValueKey('sc-reassign'),
+                          lot: const Lot(
+                            id: 'sc-reassign',
+                            number: 'LOT-SC-003',
+                            quantity: 12,
+                            status: 'DISPATCHED',
+                            currentRouteSequence: 1,
+                            trolleyId: 'trolley',
+                            trolleyCode: 'Trolley 01',
+                          ),
+                          styleNumber: 'Style 001',
+                          onReassign: () {},
+                        ),
+                        for (final state in [
+                          (id: '003', status: 'PENDING'),
+                          (id: '001', status: 'IN_PROGRESS'),
+                          (id: '004', status: 'PAUSED'),
+                          (id: '005', status: 'IN_PROGRESS'),
+                          (id: '006', status: 'IN_PROGRESS'),
+                        ])
+                          ProcessManagerWorkCard(
+                            key: ValueKey(state.id),
+                            item: item(
+                              state.id,
+                              state.status,
+                              quality: state.status == 'IN_PROGRESS',
                             ),
-                        ],
-                      ),
+                            repository: repository,
+                            service: UnsupportedNfcService(),
+                            enabled: true,
+                            revision: 0,
+                            onRetrieve: null,
+                            onChanged: () async {},
+                            onBusyChanged: (_) {},
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -349,21 +342,6 @@ void main() {
             findsOneWidget,
           );
           expect(api.requests, isEmpty);
-          if (scale == 1 && width == 390) {
-            await tester.runAsync(() async {
-              final boundary = tester.renderObject<RenderRepaintBoundary>(
-                find.byKey(boundaryKey),
-              );
-              final picture = await boundary.toImage(pixelRatio: 2);
-              final bytes = await picture.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              await File(
-                '.dart_tool/lot-card-design/implemented-cards.png',
-              ).writeAsBytes(bytes!.buffer.asUint8List());
-              picture.dispose();
-            });
-          }
           await tester.pumpWidget(const SizedBox());
         },
       );

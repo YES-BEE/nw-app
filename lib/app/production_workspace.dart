@@ -1,7 +1,6 @@
 import '../l10n/generated/app_localizations.dart';
 import '../features/nfc/presentation/nfc_sheet_route.dart';
 import '../core/network/authenticated_api_client.dart';
-import '../core/network/api_failure.dart';
 import '../features/styles/domain/production_style.dart';
 import '../features/lots/domain/lot.dart';
 
@@ -50,7 +49,6 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
   ModalBottomSheetRoute<ProductionStyle>? _stylePickerRoute;
   StylesController? _stylePickerController;
   ModalBottomSheetRoute<Lot>? _trolleyLinkRoute;
-  bool _delinkingTrolley = false;
   bool _tagsOpen = false;
 
   @override
@@ -182,45 +180,6 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
     }
   }
 
-  Future<void> _delinkTrolley(Lot lot) async {
-    final owner = _lots;
-    if (owner == null || !lot.canDelink || _delinkingTrolley) {
-      return;
-    }
-    final labels = AppLocalizations.of(context);
-    setState(() => _delinkingTrolley = true);
-    var message = labels.trolleyDelinkSucceeded;
-    try {
-      final response = await widget.client.request(
-        'lots/${Uri.encodeComponent(lot.id)}/trolley',
-        method: 'DELETE',
-      );
-      final updated = Lot.fromJson(response);
-      if (updated.id != lot.id || updated.linked) {
-        message = labels.trolleyDelinkFailed;
-      }
-      if (mounted && identical(_lots, owner)) await owner.refresh();
-    } on ApiFailure catch (error) {
-      if (error.code == 'TROLLEY_MAPPING_NOT_ALLOWED') {
-        message = labels.trolleyDelinkNotAllowed;
-        if (mounted && identical(_lots, owner)) await owner.refresh();
-      } else {
-        message = labels.trolleyDelinkFailed;
-      }
-    } on Exception {
-      message = labels.trolleyDelinkFailed;
-    } finally {
-      if (mounted) setState(() => _delinkingTrolley = false);
-    }
-    if (mounted && identical(_lots, owner)) {
-      if (message == labels.trolleyDelinkSucceeded) {
-        showAppFeedback(context, message);
-      } else {
-        showAppFeedback(context, message, isError: true);
-      }
-    }
-  }
-
   void _logout() => unawaited(widget.auth.logout());
 
   @override
@@ -280,9 +239,6 @@ class _ProductionWorkspaceState extends State<ProductionWorkspace> {
             onLinkTrolley: widget.nfcService == null
                 ? null
                 : (lot) => unawaited(_linkTrolley(lot)),
-            onDelinkTrolley: _delinkingTrolley
-                ? null
-                : (lot) => unawaited(_delinkTrolley(lot)),
             onReassignTrolley:
                 widget.auth.isStyleConfigurator && widget.nfcService != null
                 ? (lot) => unawaited(_linkTrolley(lot, reassign: true))

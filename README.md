@@ -106,9 +106,11 @@ maps those codes to localized messages in `lib/l10n/app_en.arb`.
 Style Configurator lot pages accept READY or DISPATCHED status and require route sequence exactly 1.
 Missing or null sequences are excluded. Linked/Unlinked chips partition these
 lots by status alone: READY is Unlinked and DISPATCHED is Linked, regardless of trolley_id. Other statuses and later-route lots are excluded
-from both views, including after trolley release, refresh and reopening. Paging
-still counts the full backend response so hidden rows cannot skip later lots.
-Linking updates the selected lot, while delinking refreshes the list.
+from both views, including after trolley release, refresh and reopening. Status
+filtering runs before backend pagination. Linking restarts the selected page so
+the remaining lots are not skipped when records move to Linked. Linked cards
+offer **Reassign trolley** until the first Process Manager acceptance; no Delink
+action is exposed in NW Pad.
 
 Style Configurator READY lot cards expose **Link trolley & dispatch**: the
 existing trolley-linking API now automatically dispatches a READY lot. The

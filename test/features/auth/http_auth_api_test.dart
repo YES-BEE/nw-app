@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -197,11 +198,17 @@ void main() {
   });
 
   test('debug launches load the backend from the bundled config', () async {
+    final config =
+        jsonDecode(await rootBundle.loadString('config/development.json'))
+            as Map<String, dynamic>;
+    final configuredBase = Uri.parse(config['API_BASE_URL'] as String);
     final api = await HttpAuthApi.fromConfiguration(
       client: MockClient((request) async {
         expect(
           request.url.toString(),
-          'http://192.168.0.200/api/v1/auth/login',
+          configuredBase
+              .resolve('/api/${config['API_VERSION']}/auth/login')
+              .toString(),
         );
         expect(jsonDecode(request.body)['clientType'], 'PAD');
         return http.Response(jsonEncode(loginResponse()), 200);

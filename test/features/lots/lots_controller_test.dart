@@ -191,27 +191,6 @@ void main() {
     },
   );
 
-  test('only linked lots in editable statuses can be delinked', () {
-    for (final status in ['READY', 'AT_STATION', 'READY_FOR_DISPATCH']) {
-      expect(
-        Lot(id: 'lot', status: status, trolleyId: 'trolley').canDelink,
-        isTrue,
-      );
-      expect(Lot(id: 'lot', status: status).canDelink, isFalse);
-    }
-    for (final status in [
-      'DISPATCHED',
-      'IN_PROCESS',
-      'IN_STORAGE',
-      'COMPLETED',
-    ]) {
-      expect(
-        Lot(id: 'lot', status: status, trolleyId: 'trolley').canDelink,
-        isFalse,
-      );
-    }
-  });
-
   test(
     'switching link filters reuses loaded pages and preserves search',
     () async {

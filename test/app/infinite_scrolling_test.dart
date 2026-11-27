@@ -219,9 +219,9 @@ void main() {
       expect(lots.hasMore, isFalse);
       expect(api.styleRequests.length, 1);
       expect(api.resourceRequests.where((path) => path.contains('/lots')), [
-        'styles/style-0/lots?page=0&size=10',
-        'styles/style-0/lots?page=1&size=10',
-        'styles/style-0/lots?page=1&size=10',
+        'styles/style-0/lots?page=0&size=10&status=READY',
+        'styles/style-0/lots?page=1&size=10&status=READY',
+        'styles/style-0/lots?page=1&size=10&status=READY',
       ]);
       expect(find.text('Retry'), findsNothing);
       await tester.pumpWidget(const SizedBox());

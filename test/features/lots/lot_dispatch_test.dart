@@ -166,22 +166,18 @@ Future<AuthController> mountLots(WidgetTester tester, DispatchApi api) async {
 }
 
 void main() {
-  testWidgets('linked initial lots allow delink without exposing dispatch', (
+  testWidgets('linked READY lots expose neither delink nor dispatch', (
     tester,
   ) async {
     final api = DispatchApi();
     final auth = await mountLots(tester, api);
     expect(find.text('LOT-01'), findsOneWidget);
     expect(find.text('Dispatch'), findsNothing);
-    expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Delink'))
-          .onPressed,
-      isNotNull,
-    );
+    expect(find.widgetWithText(FilledButton, 'Delink'), findsNothing);
     await tester.tap(find.byTooltip('Refresh'));
     await tester.pumpAndSettle();
     expect(find.text('Dispatch'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Delink'), findsNothing);
     expect(api.dispatchCalls, 0);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();
@@ -242,6 +238,8 @@ void main() {
       final reads = api.inboxReads;
       await tester.pump(const Duration(seconds: 30));
       expect(api.inboxReads, reads);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(api.inboxReads, greaterThan(reads));

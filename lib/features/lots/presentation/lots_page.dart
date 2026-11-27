@@ -19,7 +19,6 @@ class LotsPage extends StatefulWidget {
     this.headerActions = const [],
     this.active = true,
     this.onLinkTrolley,
-    this.onDelinkTrolley,
     this.onReassignTrolley,
     this.dispatchOnLink = false,
     super.key,
@@ -31,7 +30,6 @@ class LotsPage extends StatefulWidget {
   final List<Widget> headerActions;
   final bool active;
   final ValueChanged<Lot>? onLinkTrolley;
-  final ValueChanged<Lot>? onDelinkTrolley;
   final ValueChanged<Lot>? onReassignTrolley;
   final bool dispatchOnLink;
 
@@ -184,9 +182,6 @@ class _LotsPageState extends State<LotsPage> {
                   onLink: widget.onLinkTrolley == null
                       ? null
                       : () => widget.onLinkTrolley!(lots[index]),
-                  onDelink: widget.onDelinkTrolley == null
-                      ? null
-                      : () => widget.onDelinkTrolley!(lots[index]),
                 ),
               ),
             ),

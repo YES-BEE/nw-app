@@ -13,7 +13,6 @@ class LotListItem extends StatelessWidget {
     required this.lot,
     this.styleNumber,
     this.onLink,
-    this.onDelink,
     this.onReassign,
     this.dispatchOnLink = false,
     super.key,
@@ -22,7 +21,6 @@ class LotListItem extends StatelessWidget {
   final Lot lot;
   final String? styleNumber;
   final VoidCallback? onLink;
-  final VoidCallback? onDelink;
   final VoidCallback? onReassign;
   final bool dispatchOnLink;
 
@@ -53,18 +51,13 @@ class LotListItem extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             )
-          : !lot.linked || lot.canDelink
+          : !lot.linked
           ? FilledButton.icon(
               style: lotActionStyle(AppColors.secondaryActionBackground),
-              onPressed: lot.linked ? onDelink : (lot.canLink ? onLink : null),
-              icon: Icon(
-                lot.linked ? Icons.link_off : Icons.add_link,
-                size: 19,
-              ),
+              onPressed: lot.canLink ? onLink : null,
+              icon: const Icon(Icons.add_link, size: 19),
               label: Text(
-                lot.linked
-                    ? labels.delinkTrolley
-                    : dispatchOnLink
+                dispatchOnLink
                     ? labels.linkTrolleyAndDispatch
                     : labels.linkTrolley,
                 maxLines: 1,

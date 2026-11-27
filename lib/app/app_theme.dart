@@ -20,15 +20,9 @@ abstract final class AppColors {
   static const dispatchBackground = Color(0xFF15803D);
   static const dispatchForeground = paper;
   static const dispatchBorder = Color(0xFF166534);
-  static const pauseBackground = Color(0xFFF59E0B);
-  static const pauseForeground = Color(0xFF451A03);
   static const paper = Color(0xFFFFFFFF);
   static const inputBorder = Color(0xFFD9DFE9);
   static const tableHeader = Color(0xFFF7F9FC);
-  static const configurationBackground = Color(0xFFF5F7FB);
-  static const configurationText = Color(0xFF17243B);
-  static const configurationSecondary = Color(0xFF697B96);
-  static const configurationDivider = Color(0xFFE1E7F0);
 }
 
 abstract final class AppTheme {
@@ -38,8 +32,7 @@ abstract final class AppTheme {
   static const cardRadius = BorderRadius.all(Radius.circular(6));
   static const radius = BorderRadius.all(Radius.circular(12));
 
-  static ThemeData get standard => _build(configuration: false);
-  static ThemeData get configuration => _build(configuration: true);
+  static ThemeData get standard => _build();
 
   static ButtonStyle get navyButtonStyle => FilledButton.styleFrom(
     minimumSize: const Size(56, 56),
@@ -62,22 +55,10 @@ abstract final class AppTheme {
     ),
   );
 
-  static ButtonStyle get pauseButtonStyle => navyButtonStyle.copyWith(
-    backgroundColor: const WidgetStatePropertyAll(AppColors.pauseBackground),
-    foregroundColor: const WidgetStatePropertyAll(AppColors.pauseForeground),
-    side: const WidgetStatePropertyAll(BorderSide.none),
-  );
-
-  static ThemeData _build({required bool configuration}) {
-    final text = configuration
-        ? AppColors.configurationText
-        : AppColors.textPrimary;
-    final secondary = configuration
-        ? AppColors.configurationSecondary
-        : AppColors.textSecondary;
-    final divider = configuration
-        ? AppColors.configurationDivider
-        : AppColors.inputBorder;
+  static ThemeData _build() {
+    const text = AppColors.textPrimary;
+    const secondary = AppColors.textSecondary;
+    const divider = AppColors.inputBorder;
     final shape = const RoundedRectangleBorder(borderRadius: radius);
     final materialText = ThemeData(
       useMaterial3: true,
@@ -122,23 +103,17 @@ abstract final class AppTheme {
         surfaceContainerHighest: AppColors.tableHeader,
         error: const Color(0xFFD32F2F),
       ),
-      scaffoldBackgroundColor: configuration
-          ? AppColors.configurationBackground
-          : AppColors.background,
+      scaffoldBackgroundColor: AppColors.background,
       dividerColor: divider,
       textTheme: textTheme,
       appBarTheme: AppBarThemeData(
-        backgroundColor: configuration ? AppColors.paper : AppColors.background,
-        foregroundColor: configuration ? text : AppColors.paper,
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.paper,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        systemOverlayStyle: configuration
-            ? SystemUiOverlayStyle.dark
-            : SystemUiOverlayStyle.light,
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          color: configuration ? text : AppColors.paper,
-        ),
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: AppColors.paper),
       ),
       cardTheme: CardThemeData(
         color: AppColors.cardSurface,
@@ -148,12 +123,6 @@ abstract final class AppTheme {
         shape: const RoundedRectangleBorder(borderRadius: cardRadius),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: buttonStyle.copyWith(
-          backgroundColor: primaryBackground,
-          foregroundColor: primaryForeground,
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
         style: buttonStyle.copyWith(
           backgroundColor: primaryBackground,
           foregroundColor: primaryForeground,
@@ -191,19 +160,7 @@ abstract final class AppTheme {
         titleTextStyle: textTheme.titleLarge,
         contentTextStyle: textTheme.bodyMedium,
       ),
-      popupMenuTheme: PopupMenuThemeData(
-        color: AppColors.paper,
-        shape: shape,
-        textStyle: textTheme.bodyMedium,
-      ),
-      dropdownMenuTheme: DropdownMenuThemeData(textStyle: textTheme.bodyMedium),
       chipTheme: ChipThemeData(shape: shape, labelStyle: textTheme.bodyMedium),
-      dataTableTheme: DataTableThemeData(
-        headingRowColor: const WidgetStatePropertyAll(AppColors.tableHeader),
-        headingTextStyle: textTheme.labelSmall,
-        dataTextStyle: textTheme.bodyMedium,
-        dividerThickness: 1,
-      ),
     );
   }
 }

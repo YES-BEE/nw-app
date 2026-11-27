@@ -26,7 +26,6 @@ class Lot {
   bool get _canChangeTrolley =>
       const {'READY', 'AT_STATION', 'READY_FOR_DISPATCH'}.contains(status);
   bool get canLink => !linked && _canChangeTrolley;
-  bool get canDelink => linked && _canChangeTrolley;
   bool get canReassign =>
       linked && status == 'DISPATCHED' && currentRouteSequence == 1;
   Lot withLocationName(String? name) => Lot(

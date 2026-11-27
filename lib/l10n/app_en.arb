@@ -172,10 +172,6 @@
   "@newPasswordRequired": {
     "description": "Required new password validation."
   },
-  "passwordChangeDescription": "Enter your current password and choose a new password.",
-  "@passwordChangeDescription": {
-    "description": "Optional password change instructions."
-  },
   "passwordChangeRequiredDescription": "Change your initial password before continuing to NW Pad.",
   "@passwordChangeRequiredDescription": {
     "description": "Mandatory password change instructions."
@@ -191,10 +187,6 @@
   "pleaseWait": "Please wait...",
   "@pleaseWait": {
     "description": "Password change and session setup progress."
-  },
-  "backToScanner": "Back to scanner",
-  "@backToScanner": {
-    "description": "Cancel optional password change."
   },
   "backToSignIn": "Back to sign in",
   "@backToSignIn": {
@@ -401,26 +393,6 @@
   "@tagNotTrolley": {
     "description": "tagNotTrolley interface text."
   },
-  "tagInactive": "Tag is inactive and cannot be used.",
-  "@tagInactive": {
-    "description": "tagInactive interface text."
-  },
-  "trolleyOccupied": "Trolley is already linked to another lot.",
-  "@trolleyOccupied": {
-    "description": "trolleyOccupied interface text."
-  },
-  "lotAlreadyLinked": "This lot already has a linked trolley. Refresh the lot.",
-  "@lotAlreadyLinked": {
-    "description": "lotAlreadyLinked interface text."
-  },
-  "trolleyLinkAccess": "You do not have permission to link a trolley.",
-  "@trolleyLinkAccess": {
-    "description": "trolleyLinkAccess interface text."
-  },
-  "trolleyLinkNetwork": "Unable to reach the server. Check your connection and scan again.",
-  "@trolleyLinkNetwork": {
-    "description": "trolleyLinkNetwork interface text."
-  },
   "trolleyLinkUnconfirmed": "Unable to confirm the trolley link. Refresh the lot before retrying.",
   "@trolleyLinkUnconfirmed": {
     "description": "trolleyLinkUnconfirmed interface text."
@@ -437,41 +409,17 @@
   "@noProcessManagerLotsMatch": {"description": "No notification lots match the search and selected filter."},
   "allLotStates": "All",
   "@allLotStates": {"description": "Filter for all actionable Process Manager lot states."},
-  "managerAtStationFilter": "At station",
-  "@managerAtStationFilter": {"description": "Filter for accepted lots at the station."},
-  "managerInProcessFilter": "In process",
-  "@managerInProcessFilter": {"description": "Filter for lots with process work underway."},
-  "managerInStorageFilter": "In storage",
-  "@managerInStorageFilter": {"description": "Filter for lots placed in storage."},
   "managerAtQcFilter": "At QC",
   "@managerAtQcFilter": {"description": "Filter for lots at quality control."},
   "noProcessManagerLotsInFilter": "No lots available in this filter.",
   "@noProcessManagerLotsInFilter": {"description": "Empty state for a selected Process Manager lot status."},
   "processManagerLotsTitle": "My lots",
   "@processManagerLotsTitle": {"description": "Process Manager lot listing heading."},
-  "readyToDispatchFilter": "Ready to dispatch",
-  "@readyToDispatchFilter": {"description": "Filter for completed process work awaiting trolley linking or dispatch."},
   "noLotsReadyToDispatch": "No lots ready to dispatch.",
   "@noLotsReadyToDispatch": {"description": "Empty state for Process Manager ready-to-dispatch filter."},
-  "incomingLotsTitle": "Incoming lots",
-  "@incomingLotsTitle": {
-    "description": "incomingLotsTitle receiving workflow text."
-  },
-  "incomingLotsEmpty": "No incoming lot notifications.",
-  "@incomingLotsEmpty": {
-    "description": "incomingLotsEmpty receiving workflow text."
-  },
   "incomingLotsFailed": "Unable to load incoming lots. Refresh to try again.",
   "@incomingLotsFailed": {
     "description": "incomingLotsFailed receiving workflow text."
-  },
-  "incomingLotsMore": "Load more",
-  "@incomingLotsMore": {
-    "description": "incomingLotsMore receiving workflow text."
-  },
-  "incomingLotsRefresh": "Refresh incoming lots",
-  "@incomingLotsRefresh": {
-    "description": "incomingLotsRefresh receiving workflow text."
   },
   "receiveAccept": "Accept",
   "@receiveAccept": {
@@ -488,22 +436,6 @@
   "receiveSucceeded": "Lot received and trolley released.",
   "@receiveSucceeded": {
     "description": "receiveSucceeded receiving workflow text."
-  },
-  "delinkTrolley": "Delink",
-  "@delinkTrolley": {
-    "description": "Button to remove a trolley from a lot."
-  },
-  "trolleyDelinkSucceeded": "Trolley delinked.",
-  "@trolleyDelinkSucceeded": {
-    "description": "Confirms trolley removal."
-  },
-  "trolleyDelinkFailed": "Unable to confirm delinking. Refresh the lot before retrying.",
-  "@trolleyDelinkFailed": {
-    "description": "Trolley removal error."
-  },
-  "trolleyDelinkNotAllowed": "This lot is no longer eligible for delinking.",
-  "@trolleyDelinkNotAllowed": {
-    "description": "The lot status no longer permits delinking."
   },
   "trolleyAlreadyLinkedLabel": "Linked",
   "@trolleyAlreadyLinkedLabel": {
@@ -596,15 +528,6 @@
       }
     }
   },
-  "quantityLabel": "Quantity: {quantity}",
-  "@quantityLabel": {
-    "description": "quantityLabel interface text.",
-    "placeholders": {
-      "quantity": {
-        "type": "String"
-      }
-    }
-  },
   "statusLabel": "Status: {status}",
   "@statusLabel": {
     "description": "statusLabel interface text.",
@@ -614,26 +537,8 @@
       }
     }
   },
-  "lotTrolleyLabel": "Trolley: {code}",
-  "@lotTrolleyLabel": {
-    "description": "Displays the code of the trolley currently linked to a lot.",
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
   "currentLocationTitle": "Current location",
   "@currentLocationTitle": {"description": "Lot location field label; the actual location name is shown below."},
-  "locationLabel": "Current location: {location}",
-  "@locationLabel": {
-    "description": "locationLabel interface text.",
-    "placeholders": {
-      "location": {
-        "type": "String"
-      }
-    }
-  },
   "releasedDate": "Released {date}",
   "@releasedDate": {
     "description": "releasedDate interface text.",
@@ -749,10 +654,6 @@
       }
     }
   },
-  "incomingLotsDescription": "Review incoming lots and accept them at your station.",
-  "@incomingLotsDescription": {
-    "description": "incomingLotsDescription interface text."
-  },
   "loadingIncomingLots": "Loading incoming lots",
   "@loadingIncomingLots": {
     "description": "loadingIncomingLots interface text."
@@ -760,26 +661,6 @@
   "receivingLot": "Receiving…",
   "@receivingLot": {
     "description": "receivingLot interface text."
-  },
-  "notificationsTitle": "Notifications",
-  "@notificationsTitle": {
-    "description": "notificationsTitle interface text."
-  },
-  "closeNotifications": "Close notifications",
-  "@closeNotifications": {
-    "description": "closeNotifications interface text."
-  },
-  "loadingNotifications": "Loading notifications",
-  "@loadingNotifications": {
-    "description": "loadingNotifications interface text."
-  },
-  "noNotifications": "No notifications yet.",
-  "@noNotifications": {
-    "description": "noNotifications interface text."
-  },
-  "notificationsFailed": "Unable to load notifications. Please retry.",
-  "@notificationsFailed": {
-    "description": "notificationsFailed interface text."
   },
   "storageRetrieveSucceeded": "Lot retrieved and linked to trolley.",
   "@storageRetrieveSucceeded": {"description": "Successful retrieval of a stored lot onto a trolley."},
@@ -811,48 +692,13 @@
   "@rejectedQuantity": {"description": "Quality rejected quantity input."},
   "qualityRemarks": "Remarks",
   "@qualityRemarks": {"description": "Quality completion remarks input."},
-  "readyForDispatchTitle": "Ready for dispatch",
-  "@readyForDispatchTitle": {
-    "description": "Process Manager section for lots whose station work is complete."
-  },
   "processManagerLotsDescription": "Receive lots, complete station work, and dispatch to the next station.",
   "@processManagerLotsDescription": {
     "description": "Process Manager lot listing description."
   },
-  "notificationUpdate": "Workspace update",
-  "@notificationUpdate": {
-    "description": "notificationUpdate interface text."
-  },
-  "incomingStyleLabel": "Style: {style}",
-  "@incomingStyleLabel": {
-    "description": "incomingStyleLabel interface text.",
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
-  "incomingDestination": "Destination station: {station}",
-  "@incomingDestination": {
-    "description": "incomingDestination interface text.",
-    "placeholders": {
-      "station": {
-        "type": "String"
-      }
-    }
-  },
   "notificationsCount": "Notifications ({count})",
   "@notificationsCount": {
     "description": "notificationsCount interface text.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "notificationTotal": "{count, plural, =0{No notifications} =1{1 notification} other{{count} notifications}}",
-  "@notificationTotal": {
-    "description": "notificationTotal interface text.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -885,8 +731,6 @@
   "@tagAssigned": {"description": "Tag is assigned to an asset."},
   "tagUnassigned": "Unassigned",
   "@tagUnassigned": {"description": "Tag has no asset assignment."},
-  "tagDetails": "Tag details",
-  "@tagDetails": {"description": "Tag detail action."},
   "editTag": "Edit tag",
   "@editTag": {"description": "Edit tag action and heading."},
   "deleteTag": "Delete tag",
@@ -910,8 +754,6 @@
   "tagAssetType": "Asset type",
   "@tagAssetType": {"description": "Assigned asset type label."},
   "tagNotAssigned": "Not assigned",
-  "notificationProgress": "{progress}% complete",
-  "@notificationProgress": {"description": "Live lot progress from the notification payload.", "placeholders": {"progress": {"type": "String"}}},
   "lotAwaitingAcceptance": "Awaiting acceptance",
   "@lotAwaitingAcceptance": {"description": "Compact lot card lotAwaitingAcceptance label."},
   "lotReadyToStart": "Ready to start",
@@ -924,10 +766,6 @@
   "@lotCurrentProcessTitle": {"description": "Compact lot card lotCurrentProcessTitle label."},
   "lotNextProcessTitle": "Next process",
   "@lotNextProcessTitle": {"description": "Compact lot card lotNextProcessTitle label."},
-  "notificationNextProcess": "Next process: {name}",
-  "notificationCurrentProcess": "Current process: {name}",
-  "@notificationCurrentProcess": {"description": "Current process in the live lot route.", "placeholders": {"name": {"type": "String"}}},
-  "@notificationNextProcess": {"description": "Next process in the current live lot route.", "placeholders": {"name": {"type": "String"}}},
   "@tagNotAssigned": {"description": "Asset type value when a tag has no asset assignment."},
   "tagCancel": "Cancel",
   "@tagCancel": {"description": "Cancel tag editing or deletion."},
@@ -939,14 +777,5 @@
   "@lotProcessingTime": {
     "description": "Elapsed time for the current process, including paused and blocked periods.",
     "placeholders": {"duration": {"type": "String"}}
-  },
-  "lotNotification": "Lot {number}",
-  "@lotNotification": {
-    "description": "Notification heading showing the lot number; current status appears below.",
-    "placeholders": {
-      "number": {
-        "type": "String"
-      }
-    }
   }
 }
