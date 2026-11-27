@@ -739,6 +739,108 @@ void main() {
     },
   );
 
+  for (final mode in ['PROCESS', 'DEVICES']) {
+    testWidgets(
+      '$mode failed Start retains placement scan through refresh and filters',
+      (tester) async {
+        final api = ReceivingApiFake(count: 1)
+          ..tagOverride = {
+            'asset_type': mode == 'PROCESS' ? 'PROCESS' : 'MACHINE',
+            'process_id': 'process-1',
+            if (mode == 'DEVICES') 'machine_id': 'machine-1',
+          };
+        api.processRows.first['nfc_mode'] = mode;
+        final nfc = ControlledNfc();
+        await mount(tester, api, nfc: nfc);
+        await tester.tap(find.text('Accept'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        nfc.detect('accepted-tag');
+        await tester.pumpAndSettle();
+        api.failurePath = 'process-executions/execution-1/start';
+        api.scanFailure = const ApiFailure(
+          ApiFailureKind.request,
+          status: 409,
+          message: 'Device temporarily unavailable',
+        );
+        await tester.tap(find.text('Start'));
+        await tester.pumpAndSettle();
+        expect(nfc.scans, 1);
+        expect(find.text('Device temporarily unavailable'), findsOneWidget);
+        api.failurePath = null;
+        await tester.tap(find.byTooltip('Refresh'));
+        await tester.pumpAndSettle();
+        await selectManagerFilter(tester, 'Awaiting acceptance');
+        expect(find.text('Start'), findsNothing);
+        await selectManagerFilter(tester, 'Ready to start');
+        await tester.tap(find.text('Start'));
+        await tester.pumpAndSettle();
+        expect(nfc.scans, 1);
+        expect(
+          api.requests
+              .where(
+                (request) =>
+                    request == 'POST process-executions/execution-1/start',
+              )
+              .length,
+          2,
+        );
+        expect(
+          api.processBody,
+          mode == 'PROCESS'
+              ? {'processNfcUid': 'accepted-tag'}
+              : {
+                  'machineNfcUids': ['accepted-tag'],
+                },
+        );
+        expect(
+          find.text('Pause'),
+          findsNothing,
+        ); // Removed by the pending-only filter.
+        // If this execution becomes pending again, the successful Start's scan is spent.
+        api.processRows.first['status'] = 'PENDING';
+        api.lotStatuses['lot-0'] = 'AT_STATION';
+        await tester.tap(find.byTooltip('Refresh'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Start'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(nfc.scans, 2);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  testWidgets('moving into storage invalidates the previous placement scan', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake(count: 1)
+      ..tagOverride = {'asset_type': 'PROCESS', 'process_id': 'process-1'};
+    final nfc = ControlledNfc();
+    await mount(tester, api, nfc: nfc);
+    await tester.tap(find.text('Accept'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    nfc.detect('accepted-tag');
+    await tester.pumpAndSettle();
+    api.lotStatuses['lot-0'] = 'IN_STORAGE';
+    api.lotLocations['lot-0'] = 'storage-1';
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    api.tagOverride = {'asset_type': 'TROLLEY', 'trolley_id': 'trolley-1'};
+    await tester.tap(find.text('Retrieve to trolley'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    nfc.detect('trolley-tag');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(nfc.scans, 3);
+    expect(api.processBody, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'received lot can start, pause, resume, complete, link and dispatch',
     (tester) async {
@@ -938,6 +1040,46 @@ void main() {
       expect(api.retrievalBody, {'lotId': 'lot-0', 'trolleyId': 'trolley-1'});
       expect(find.textContaining('Status:'), findsNothing);
       expect(find.text('Start'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'device start after storage retrieval displays backend machine location',
+    (tester) async {
+      final api = ReceivingApiFake(count: 1)
+        ..lotStatuses['lot-0'] = 'IN_STORAGE'
+        ..lotLocations['lot-0'] = 'storage-1'
+        ..tagOverride = {'asset_type': 'TROLLEY', 'trolley_id': 'trolley-1'};
+      api.processRows.first['nfc_mode'] = 'DEVICES';
+      final nfc = ControlledNfc();
+      await mount(tester, api, nfc: nfc);
+      await tester.tap(find.text('Retrieve to trolley'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      nfc.detect('trolley');
+      await tester.pumpAndSettle();
+      expect(find.text('Trolley 01'), findsOneWidget);
+      api.tagOverride = {
+        'asset_type': 'MACHINE',
+        'process_id': 'process-1',
+        'machine_id': 'machine-1',
+        'machine_name': 'Washer 01',
+      };
+      await tester.tap(find.text('Start'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      nfc.detect('machine');
+      await tester.pumpAndSettle();
+      expect(api.processBody, {
+        'machineNfcUids': ['machine'],
+      });
+      expect(find.text('Washer 01'), findsOneWidget);
+      expect(find.text('Trolley 01'), findsNothing);
+      expect(find.text('Pause'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(find.text('Washer 01'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -1164,7 +1306,66 @@ void main() {
     },
   );
 
-  for (final type in ['STORAGE_AREA', 'STROAGE_AREA']) {
+  testWidgets('area scan selects a unit before sending storage placement', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake(count: 1)
+      ..tagOverride = {
+        'asset_type': 'STORAGE_AREA',
+        'storage_area_id': 'area-1',
+        'storage_area_code': 'AREA-01',
+      };
+    final nfc = ControlledNfc();
+    await mount(tester, api, nfc: nfc);
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    nfc.detect('storage-area');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Select storage unit'), findsOneWidget);
+    expect(find.text('AREA-01'), findsOneWidget);
+    expect(api.placement, isNull);
+    await tester.tap(find.text('Storage unit 1'));
+    await tester.pumpAndSettle();
+    expect(api.placement, {
+      'destinationType': 'STORAGE',
+      'storageLocationId': 'unit-1',
+    });
+    expect(
+      api.requests,
+      contains('GET storage-areas/area-1/units?page=0&size=10'),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('empty area picker can be cancelled without placement', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake(count: 1)
+      ..storageUnits = []
+      ..tagOverride = {
+        'asset_type': 'STORAGE_AREA',
+        'storage_area_id': 'area-1',
+      };
+    final nfc = ControlledNfc();
+    await mount(tester, api, nfc: nfc);
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    nfc.detect('storage-area');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('No active storage units in this area.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(api.placement, isNull);
+    expect(find.text('Select storage unit'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final type in ['STROAGE_AREA']) {
     testWidgets('$type does not send an unsupported backend destination', (
       tester,
     ) async {

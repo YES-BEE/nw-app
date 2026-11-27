@@ -67,6 +67,7 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
     // machine resolved by a later Start scan.
     if (widget.placementScan != null &&
         widget.placementScan != oldWidget.placementScan) {
+      _placementScanUsed = false;
       _machinePlacement = widget.placementScan;
     }
     if (widget.item.locationType != 'PROCESS_AREA') {
@@ -103,14 +104,16 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
   Future<bool> _perform(
     ProcessExecution process,
     String action,
-    Map<String, Object?> body,
-  ) async {
+    Map<String, Object?> body, {
+    VoidCallback? onSuccess,
+  }) async {
     if (controller.busy) return false;
     final onBusyChanged = widget.onBusyChanged;
     onBusyChanged(true);
     bool success;
     try {
       success = await controller.perform(process.id, action, body);
+      if (success) onSuccess?.call();
     } finally {
       onBusyChanged(false);
     }
@@ -128,9 +131,16 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
             nfcMode: process.nfcMode,
           );
     if (previousScan != null) {
-      _placementScanUsed = true;
-      widget.onPlacementScanUsed?.call();
-      await _perform(process, 'start', previousScan);
+      final onUsed = widget.onPlacementScanUsed;
+      await _perform(
+        process,
+        'start',
+        previousScan,
+        onSuccess: () {
+          _placementScanUsed = true;
+          onUsed?.call();
+        },
+      );
       return;
     }
     final onBusyChanged = widget.onBusyChanged;
@@ -164,6 +174,7 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
           if (mounted && machine?.assetType == 'MACHINE') {
             setState(() {
               _machinePlacement = PlacementScan(
+                lotId: widget.item.lotId!,
                 visitId: widget.item.visitId!,
                 executionId: process.id,
                 assetType: 'MACHINE',

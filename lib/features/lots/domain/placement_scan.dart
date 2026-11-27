@@ -1,12 +1,14 @@
 /// NFC evidence from a confirmed placement, retained only in the active session.
 class PlacementScan {
   const PlacementScan({
+    required this.lotId,
     required this.visitId,
     required this.executionId,
     required this.assetType,
     required this.uid,
     this.machineName,
   });
+  final String lotId;
   final String visitId;
   final String executionId;
   final String assetType;

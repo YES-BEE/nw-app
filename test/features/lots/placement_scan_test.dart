@@ -3,6 +3,7 @@ import 'package:nw_pad/features/lots/domain/placement_scan.dart';
 
 void main() {
   const processScan = PlacementScan(
+    lotId: 'lot',
     visitId: 'visit-1',
     executionId: 'execution-1',
     assetType: 'PROCESS',
@@ -20,6 +21,7 @@ void main() {
   });
   test('device placement UID becomes the backend device start body', () {
     const scan = PlacementScan(
+      lotId: 'lot',
       visitId: 'visit-1',
       executionId: 'execution-1',
       assetType: 'MACHINE',

@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nw_pad/core/network/authenticated_api_client.dart';
 import 'package:nw_pad/core/network/api_failure.dart';
 import 'package:nw_pad/features/lots/data/lot_receiving_repository.dart';
+import 'package:nw_pad/features/lots/domain/storage_unit.dart';
+import 'package:nw_pad/features/nfc/domain/nfc_service.dart';
 
 class _Session implements RequestAuthorizer {
   @override
@@ -220,6 +222,54 @@ void main() {
       );
     });
   }
+  const unit = StorageUnit(
+    id: 'unit',
+    areaId: 'area',
+    stationId: 'station',
+    code: 'UNIT-01',
+    name: 'Unit 1',
+    active: true,
+    version: 0,
+  );
+  test(
+    'area scan places into the selected unit using the existing contract',
+    () async {
+      final transport = _Transport()
+        ..tagOverride = {
+          'asset_type': 'STORAGE_AREA',
+          'storage_area_id': 'area',
+          'storage_area_code': 'AREA-01',
+        };
+      await repository(transport).receive(
+        lot,
+        'tag',
+        selectStorageUnit: (id, code) async {
+          expect(id, 'area');
+          expect(code, 'AREA-01');
+          return unit;
+        },
+      );
+      expect(transport.placement, {
+        'destinationType': 'STORAGE',
+        'storageLocationId': 'unit',
+      });
+      expect(
+        transport.requests.any((path) => path.contains('/processes')),
+        isFalse,
+      );
+    },
+  );
+  test('cancelling area unit selection never places the lot', () async {
+    final transport = _Transport()
+      ..tagOverride = {'asset_type': 'STORAGE_AREA', 'storage_area_id': 'area'};
+    await expectLater(
+      repository(
+        transport,
+      ).receive(lot, 'tag', selectStorageUnit: (_, _) async => null),
+      throwsA(isA<ScanCancelled>()),
+    );
+    expect(transport.placement, isNull);
+  });
   test('execution lookup pages until canonical process_id matches', () async {
     final transport = _Transport()..secondPage = true;
     await repository(transport).receive(lot, 'machine');

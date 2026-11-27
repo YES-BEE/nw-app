@@ -19,6 +19,9 @@ import '../data/lot_receiving_repository.dart';
 import '../domain/incoming_lot.dart';
 import '../domain/lot.dart';
 import '../domain/placement_scan.dart';
+import '../domain/storage_unit.dart';
+import 'storage_units_controller.dart';
+import 'storage_unit_picker_sheet.dart';
 import 'process_manager_dispatch_controller.dart';
 import 'lot_dispatch_messages.dart';
 import 'trolley_scan_sheet.dart';
@@ -51,11 +54,13 @@ class _LotReceivingPageState extends State<LotReceivingPage>
   final _search = TextEditingController();
   final _received = <String>{};
   final _placementScans = <String, PlacementScan>{};
+  int _scanRevision = 0;
   bool _receiving = false;
   String? _receivingVisitId;
   Timer? _notificationPoll;
   ModalBottomSheetRoute<bool>? _scanRoute;
   ModalBottomSheetRoute<Lot>? _linkRoute;
+  ModalBottomSheetRoute<StorageUnit>? _storageUnitRoute;
   List<AppNotification> get _working => _feed.itemsByLot
       .where(
         (item) =>
@@ -92,6 +97,7 @@ class _LotReceivingPageState extends State<LotReceivingPage>
   void initState() {
     super.initState();
     _feed = NotificationsController(widget.repository.notificationRepository);
+    _feed.addListener(_prunePlacementScans);
     _dispatch = ProcessManagerDispatchController(
       widget.repository.dispatchRepository,
     );
@@ -110,6 +116,25 @@ class _LotReceivingPageState extends State<LotReceivingPage>
         unawaited(_feed.load(reset: true, background: true));
       }
     });
+  }
+
+  void _prunePlacementScans() {
+    // Query changes and failed refreshes are not evidence that a lot moved.
+    if (_scanRevision == _feed.revision) return;
+    _scanRevision = _feed.revision;
+    for (final item in _feed.itemsByLot) {
+      _placementScans.removeWhere(
+        (_, scan) =>
+            scan.lotId == item.lotId &&
+            (scan.visitId != item.visitId ||
+                item.locationType != 'PROCESS_AREA' ||
+                !item.processes.any(
+                  (process) =>
+                      process.id == scan.executionId &&
+                      process.status == 'PENDING',
+                )),
+      );
+    }
   }
 
   @override
@@ -135,8 +160,10 @@ class _LotReceivingPageState extends State<LotReceivingPage>
     _search.dispose();
     _notificationPoll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _removeOwnedRoute(_storageUnitRoute);
     _removeOwnedRoute(_scanRoute);
     _removeOwnedRoute(_linkRoute);
+    _feed.removeListener(_prunePlacementScans);
     _feed.dispose();
     _dispatch.dispose();
     super.dispose();
@@ -178,6 +205,38 @@ class _LotReceivingPageState extends State<LotReceivingPage>
     }
   }
 
+  Future<StorageUnit?> _selectStorageUnit(
+    String areaId,
+    String? areaCode,
+  ) async {
+    if (!mounted) throw const ScanCancelled();
+    final controller = StorageUnitsController(
+      repository: widget.repository.storageUnitsRepository,
+      areaId: areaId,
+    );
+    final route = ModalBottomSheetRoute<StorageUnit>(
+      builder: (_) =>
+          StorageUnitPickerSheet(controller: controller, areaCode: areaCode),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      clipBehavior: Clip.antiAlias,
+    );
+    _storageUnitRoute = route;
+    try {
+      unawaited(controller.load());
+      final selected = await Navigator.of(context).push(route);
+      await route.completed;
+      return selected;
+    } finally {
+      _storageUnitRoute = null;
+      controller.dispose();
+    }
+  }
+
   Future<void> _receive(IncomingLot lot) async {
     if (_busy) return;
     final labels = AppLocalizations.of(context);
@@ -194,6 +253,7 @@ class _LotReceivingPageState extends State<LotReceivingPage>
           lot,
           uid,
           processes: item.processes,
+          selectStorageUnit: _selectStorageUnit,
         );
         if (mounted && scan != null) _placementScans[lot.visitId] = scan;
       });

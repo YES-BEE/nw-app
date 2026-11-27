@@ -35,6 +35,17 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
   String? failurePath;
   ApiFailure? scanFailure;
   Map<String, Object?>? tagOverride;
+  List<Map<String, Object?>> storageUnits = [
+    {
+      'id': 'unit-1',
+      'station_id': 'station-1',
+      'storage_area_id': 'area-1',
+      'code': 'UNIT-01',
+      'name': 'Storage unit 1',
+      'active': true,
+      'version': 0,
+    },
+  ];
   final lotStatuses = <String, String>{};
   final lotStationIds = <String, String>{};
   final lotVisitIds = <String, String>{};
@@ -151,9 +162,24 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
     requests.add('$method $path');
     if (path == 'auth/me') return {'processAssignments': assignments};
     if (method == 'GET' && path.startsWith('storage-locations/')) {
-      return {'id': path.split('/').last, 'name': 'Storage Bay 1'};
+      return {
+        'id': path.split('/').last,
+        'name': 'Storage Bay 1',
+        'storage_area_id': 'area-1',
+      };
     }
     if (path == failurePath && scanFailure != null) throw scanFailure!;
+    if (path.startsWith('storage-areas/area-1/units?')) {
+      final query = Uri.parse(path).queryParameters;
+      final page = int.parse(query['page']!);
+      final size = int.parse(query['size']!);
+      return {
+        'items': storageUnits.skip(page * size).take(size).toList(),
+        'page': page,
+        'size': size,
+        'totalElements': storageUnits.length,
+      };
+    }
     if (path.startsWith('process-executions/')) {
       processBody = body;
       final action = path.split('/').last;
@@ -164,6 +190,20 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
         _ => 'COMPLETED',
       };
       processRows.first['status'] = status;
+      if (status == 'COMPLETED') {
+        (records.first['payload'] as Map<String, Object?>).remove(
+          'currentMachineName',
+        );
+      }
+      if (action == 'start') {
+        lotTrolleys.remove('lot-0');
+        lotLocations.remove('lot-0');
+        if (tagOverride?['asset_type'] == 'MACHINE') {
+          (records.first['payload']
+                  as Map<String, Object?>)['currentMachineName'] =
+              tagOverride!['machine_name'];
+        }
+      }
       lotStatuses['lot-0'] = status == 'COMPLETED'
           ? (finalQuality ? 'COMPLETED' : 'READY_FOR_DISPATCH')
           : 'IN_PROCESS';

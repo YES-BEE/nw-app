@@ -8,6 +8,7 @@ class NfcTag {
     this.processId,
     this.storageLocationId,
     this.storageAreaId,
+    this.storageAreaCode,
     this.machineId,
     this.machineName,
   });
@@ -17,6 +18,7 @@ class NfcTag {
   final String? processId;
   final String? storageLocationId;
   final String? storageAreaId;
+  final String? storageAreaCode;
   final String? machineId;
   final String? machineName;
   bool get isTrolley => assetType == 'TROLLEY' && trolleyId != null;
@@ -45,6 +47,7 @@ class NfcTag {
       processId: jsonString(json, 'process_id'),
       storageLocationId: jsonString(json, 'storage_location_id'),
       storageAreaId: jsonString(json, 'storage_area_id'),
+      storageAreaCode: jsonString(json, 'storage_area_code'),
       machineId: jsonString(json, 'machine_id'),
       machineName: jsonString(json, 'machine_name'),
     );
