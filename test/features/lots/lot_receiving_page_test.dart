@@ -74,13 +74,13 @@ Future<void> selectManagerFilter(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('bell uses full backend total and caps large badges at 99+', (
+  testWidgets('bell counts loaded lot cards instead of the backend total', (
     tester,
   ) async {
     final api = ReceivingApiFake(count: 125);
     await mount(tester, api);
-    expect(find.byTooltip('Notifications (125)'), findsOneWidget);
-    expect(find.text('99+'), findsOneWidget);
+    expect(find.byTooltip('Notifications (20)'), findsOneWidget);
+    expect(find.text('99+'), findsNothing);
     expect(
       api.requests,
       isNot(contains('GET notifications?page=1&size=20$activeStatusQuery')),
@@ -492,7 +492,7 @@ void main() {
         tester.getTopLeft(find.text('Next process')).dx,
         greaterThan(tester.getTopLeft(find.text('Current process')).dx),
       );
-      expect(find.byTooltip('Notifications (3)'), findsOneWidget);
+      expect(find.byTooltip('Notifications (1)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -507,10 +507,11 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Dispatch'));
       await tester.pumpAndSettle();
       expect(find.text('LOT-0'), findsNothing);
+      expect(find.byTooltip('Notifications (0)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await mount(tester, api);
       expect(find.text('LOT-0'), findsNothing);
-      expect(find.byTooltip('Notifications (1)'), findsOneWidget);
+      expect(find.byTooltip('Notifications (0)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -562,7 +563,7 @@ void main() {
         contains('GET notifications?page=1&size=20$activeStatusQuery'),
       );
       expect(find.text('LOT-20'), findsOneWidget);
-      expect(find.byTooltip('Notifications (25)'), findsOneWidget);
+      expect(find.byTooltip('Notifications (5)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -989,25 +990,26 @@ void main() {
     },
   );
 
-  testWidgets('bell includes duplicate notification records in backend total', (
-    tester,
-  ) async {
-    final api = ReceivingApiFake(count: 4);
-    api.records[1]['payload'] = api.records[0]['payload'];
-    api.lotStatuses['lot-2'] = 'READY_FOR_DISPATCH';
-    api.lotStatuses['lot-3'] = 'COMPLETED';
-    await mount(tester, api);
-    expect(find.byTooltip('Notifications (3)'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.notifications_outlined));
-    await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
-    api.lotStatuses['lot-0'] = 'AT_STATION';
-    await tester.pump(const Duration(seconds: 15));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Notifications (3)'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    'bell counts unique actionable cards instead of duplicate notifications',
+    (tester) async {
+      final api = ReceivingApiFake(count: 4);
+      api.records[1]['payload'] = api.records[0]['payload'];
+      api.lotStatuses['lot-2'] = 'READY_FOR_DISPATCH';
+      api.lotStatuses['lot-3'] = 'COMPLETED';
+      await mount(tester, api);
+      expect(find.byTooltip('Notifications (2)'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.notifications_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      api.lotStatuses['lot-0'] = 'AT_STATION';
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Notifications (2)'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('bell shows zero when there are no notification cards', (
     tester,
@@ -1290,7 +1292,7 @@ void main() {
   ) async {
     final api = ReceivingApiFake(count: 25);
     await mount(tester, api);
-    expect(find.byTooltip('Notifications (25)'), findsOneWidget);
+    expect(find.byTooltip('Notifications (20)'), findsOneWidget);
     final list = find.byType(Scrollable).first;
     expect(find.text('Load more'), findsNothing);
     expect(find.byTooltip('Scroll to top'), findsNothing);

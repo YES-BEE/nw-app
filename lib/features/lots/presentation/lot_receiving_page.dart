@@ -287,12 +287,9 @@ class _LotReceivingPageState extends State<LotReceivingPage>
     listenable: _changes,
     builder: (context, _) {
       final labels = AppLocalizations.of(context);
-      final incoming = _incoming;
-      final dispatchReady = _ready;
-      final inProgress = _working;
-      final lots = incoming;
-      final ready = dispatchReady;
-      final working = inProgress;
+      final lots = _incoming;
+      final ready = _ready;
+      final working = _working;
       String filterLabel(ManagerLotFilter filter) => switch (filter) {
         ManagerLotFilter.all => labels.allLotStates,
         ManagerLotFilter.incoming => LotCardStage.incoming.label(labels),
@@ -311,7 +308,9 @@ class _LotReceivingPageState extends State<LotReceivingPage>
       };
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
-        headerActions: [NotificationCount(count: _feed.total)],
+        headerActions: [
+          NotificationCount(count: lots.length + ready.length + working.length),
+        ],
         body: RefreshIndicator(
           onRefresh: () =>
               _busy ? Future<void>.value() : _feed.load(reset: true),
