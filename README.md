@@ -359,6 +359,31 @@ Android debug APK with ARM64 support. For a successful push or manual run, open
 `app-debug.apk` and its SHA-256 checksum. The APK uses the API address in
 `config/development.json`, which must be reachable from the test device.
 
+### Install the latest GitHub debug APK on Windows
+
+Install GitHub CLI and run `gh auth login` once with access to this repository.
+Start an Android Studio emulator (or connect and authorize a USB-debugging phone).
+Find its ID with `adb devices`; if ADB is not on PATH, use
+`& "$env:LOCALAPPDATA\Android\sdk\platform-tools\adb.exe" devices`.
+From the `nw-app` directory, run:
+
+```powershell
+.\scripts\Install-LatestGitHubApk.ps1 -Repository YES-BEE/nw-app -Branch main -DeviceId emulator-5554
+```
+
+Choose `-Branch dev` to test that branch instead. The script selects the latest
+successful **push** run of `flutter.yml` on the chosen branch, downloads its debug
+artifact, verifies the SHA-256 checksum and device CPU support, then installs and
+opens NW Pad. It does not build locally or start the emulator. Downloads remain
+under ignored `build/github-apk/`. Run the command again when you want a newer
+build. Manual and PR runs are excluded. Expired artifacts require a new push build.
+Use `-AdbPath` if the Android SDK is installed in a custom location.
+
+Installation uses `adb install -r` to preserve app data where possible. If the
+installed version uses a different signing key, installation stops; it never
+automatically uninstalls the existing app. The downloaded build retains the API
+address embedded by CI. Real NFC scanning still requires a physical device.
+
 ### Signed Android builds
 
 Create a GitHub Actions environment named `android-release`. Restrict it to the
