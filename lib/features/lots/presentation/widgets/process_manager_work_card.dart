@@ -47,6 +47,7 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
   late final LotWorkController controller;
   ModalBottomSheetRoute<bool>? _scanRoute;
   bool _placementScanUsed = false;
+  ProcessExecution? _failedStart;
   ModalBottomSheetRoute<bool>? _qualityRoute;
   PlacementScan? _machinePlacement;
   @override
@@ -68,6 +69,7 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
     if (widget.placementScan != null &&
         widget.placementScan != oldWidget.placementScan) {
       _placementScanUsed = false;
+      _failedStart = null;
       _machinePlacement = widget.placementScan;
     }
     if (widget.item.locationType != 'PROCESS_AREA') {
@@ -108,11 +110,13 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
     VoidCallback? onSuccess,
   }) async {
     if (controller.busy) return false;
+    _failedStart = null;
     final onBusyChanged = widget.onBusyChanged;
     onBusyChanged(true);
     bool success;
     try {
       success = await controller.perform(process.id, action, body);
+      if (!success && action == 'start') _failedStart = process;
       if (success) onSuccess?.call();
     } finally {
       onBusyChanged(false);
@@ -121,8 +125,14 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
     return success;
   }
 
-  Future<void> _start(ProcessExecution process) async {
+  Future<void> _start(ProcessExecution process, {bool rescan = false}) async {
     if (!widget.enabled || controller.busy || _scanRoute != null) return;
+    if (rescan) {
+      // An explicit rescan replaces rejected placement evidence. Ordinary retry
+      // still reuses the Accept scan, including after a transport failure.
+      _placementScanUsed = true;
+      widget.onPlacementScanUsed?.call();
+    }
     final previousScan = _placementScanUsed
         ? null
         : widget.placementScan?.startRequest(
@@ -326,7 +336,35 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
       }
 
       final Widget actions;
-      if (controller.failed) {
+      final rejectedStart = _failedStart;
+      if (controller.failed &&
+          rejectedStart != null &&
+          pending.any(
+            (process) =>
+                process.id == rejectedStart.id && process.status == 'PENDING',
+          )) {
+        actions = Row(
+          children: [
+            Expanded(
+              child: button(
+                labels.retry,
+                Icons.refresh,
+                AppColors.secondaryActionBackground,
+                enabled ? () => _start(rejectedStart) : null,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: button(
+                labels.scanAgain,
+                Icons.nfc,
+                AppColors.secondaryActionBackground,
+                enabled ? () => _start(rejectedStart, rescan: true) : null,
+              ),
+            ),
+          ],
+        );
+      } else if (controller.failed) {
         actions = button(
           labels.retry,
           Icons.refresh,

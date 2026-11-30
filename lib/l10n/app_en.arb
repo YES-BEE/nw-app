@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "scanAgain": "Scan again",
+  "@scanAgain": {"description": "Replace a rejected process or machine scan before retrying Start."},
   "appTitle": "NW Pad",
   "@appTitle": {
     "description": "Application brand name."

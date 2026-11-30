@@ -811,6 +811,77 @@ void main() {
     );
   }
 
+  for (final rescan in [true, false]) {
+    testWidgets(
+      rescan
+          ? 'rejected saved machine scan can be replaced with another device'
+          : 'network failure retries the saved device without another scan',
+      (tester) async {
+        final api = ReceivingApiFake(count: 1)
+          ..tagOverride = {
+            'asset_type': 'MACHINE',
+            'process_id': 'process-1',
+            'machine_id': 'machine-1',
+            'machine_name': 'Washer 01',
+          };
+        api.processRows.first['nfc_mode'] = 'DEVICES';
+        final nfc = ControlledNfc();
+        await mount(tester, api, nfc: nfc);
+        await tester.tap(find.text('Accept'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        nfc.detect('machine-1-tag');
+        await tester.pumpAndSettle();
+        api.failurePath = 'process-executions/execution-1/start';
+        api.scanFailure = rescan
+            ? const ApiFailure(
+                ApiFailureKind.request,
+                status: 409,
+                code: 'MACHINE_UNAVAILABLE',
+                message: 'Machine is already in use',
+              )
+            : const ApiFailure(
+                ApiFailureKind.network,
+                message: 'Request timed out',
+              );
+        await tester.tap(find.text('Start'));
+        await tester.pumpAndSettle();
+        expect(nfc.scans, 1);
+        expect(find.text(api.scanFailure!.message!), findsOneWidget);
+        expect(find.text('Scan again'), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+        api.failurePath = null;
+        if (rescan) {
+          api.tagOverride = {
+            'asset_type': 'MACHINE',
+            'process_id': 'process-1',
+            'machine_id': 'machine-2',
+            'machine_name': 'Washer 02',
+          };
+          await tester.tap(find.text('Scan again'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(nfc.scans, 2);
+          nfc.detect('machine-2-tag');
+        } else {
+          await tester.tap(find.text('Retry'));
+        }
+        await tester.pumpAndSettle();
+        expect(api.processBody, {
+          'machineNfcUids': [rescan ? 'machine-2-tag' : 'machine-1-tag'],
+        });
+        expect(find.text('Pause'), findsOneWidget);
+        expect(find.text('Scan again'), findsNothing);
+        expect(nfc.scans, rescan ? 2 : 1);
+        if (rescan) {
+          expect(find.text('Washer 02'), findsOneWidget);
+          expect(find.text('Washer 01'), findsNothing);
+        }
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   testWidgets('moving into storage invalidates the previous placement scan', (
     tester,
   ) async {
