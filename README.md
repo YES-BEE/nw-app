@@ -261,6 +261,11 @@ example `--dart-define=STYLE_PAGE_SIZE=15`. Rebuild the app after changing it.
 including lot searches within the selected style. It also defaults to `10` and
 accepts integers from `1` to `100`, falling back to `10` for invalid values.
 Override it with `--dart-define=LOT_PAGE_SIZE=15` or the same JSON config file.
+
+`ENABLE_LOT_PAUSE` controls the Pause button on Process Manager lot cards and
+defaults to `false`. Set it to `true` in the configuration JSON (or use
+`--dart-define=ENABLE_LOT_PAUSE=true`) to enable pausing, then restart/rebuild the
+app. Already paused lots can still Resume when this flag is disabled.
 Lot cards display `current_location_type` from the API; missing locations show
 "Not provided". Unlinked trolleys have no placeholder text.
 

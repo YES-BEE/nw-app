@@ -35,11 +35,13 @@ class LotReceivingPage extends StatefulWidget {
     required this.repository,
     required this.service,
     required this.onLogout,
+    this.enableLotPause = false,
     super.key,
   });
   final LotReceivingRepository repository;
   final NfcService service;
   final VoidCallback onLogout;
+  final bool enableLotPause;
   @override
   State<LotReceivingPage> createState() => _LotReceivingPageState();
 }
@@ -478,6 +480,7 @@ class _LotReceivingPageState extends State<LotReceivingPage>
                   sliver: SliverList.builder(
                     itemCount: working.length,
                     itemBuilder: (context, index) => ProcessManagerWorkCard(
+                      enableLotPause: widget.enableLotPause,
                       item: working[index],
                       key: ValueKey(working[index].visitId),
                       repository: widget.repository.workRepository,

@@ -89,6 +89,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                 )
               : auth.isProcessManager
               ? LotReceivingPage(
+                  enableLotPause: widget.settings.enableLotPause,
                   repository: LotReceivingRepository(widget.resourceClient),
                   service: widget.nfcService,
                   onLogout: () => unawaited(auth.logout()),

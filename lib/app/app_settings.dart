@@ -8,6 +8,7 @@ class AppSettings {
     this.stylePageSize = 10,
     this.lotPageSize = 10,
     this.tagPageSize = 10,
+    this.enableLotPause = false,
   }) : assert(stylePageSize > 0 && stylePageSize <= 100),
        assert(lotPageSize > 0 && lotPageSize <= 100),
        assert(tagPageSize > 0 && tagPageSize <= 100);
@@ -15,6 +16,7 @@ class AppSettings {
   final int stylePageSize;
   final int lotPageSize;
   final int tagPageSize;
+  final bool enableLotPause;
 
   static Future<AppSettings> fromConfiguration() async {
     final defaults = kDebugMode
@@ -45,6 +47,10 @@ class AppSettings {
       stylePageSize: size > 0 && size <= 100 ? size : 10,
       lotPageSize: lotSize > 0 && lotSize <= 100 ? lotSize : 10,
       tagPageSize: tagSize > 0 && tagSize <= 100 ? tagSize : 10,
+      enableLotPause: const bool.hasEnvironment('ENABLE_LOT_PAUSE')
+          ? const bool.fromEnvironment('ENABLE_LOT_PAUSE')
+          : bool.tryParse(defaults['ENABLE_LOT_PAUSE']?.toString() ?? '') ??
+                false,
     );
   }
 }

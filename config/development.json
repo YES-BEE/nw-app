@@ -4,5 +4,6 @@
   "ALLOW_INSECURE_API": true,
   "STYLE_PAGE_SIZE": 10,
   "LOT_PAGE_SIZE": 10,
-  "TAG_PAGE_SIZE": 10
+  "TAG_PAGE_SIZE": 10,
+  "ENABLE_LOT_PAUSE": false
 }

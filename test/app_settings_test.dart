@@ -9,7 +9,32 @@ void main() {
     expect(settings.stylePageSize, 10);
     expect(settings.lotPageSize, 10);
     expect(settings.tagPageSize, 10);
+    expect(settings.enableLotPause, isFalse);
   });
+
+  test(
+    'lot pause is disabled by default and can be enabled in configuration',
+    () {
+      expect(const AppSettings().enableLotPause, isFalse);
+      expect(AppSettings.fromEnvironment().enableLotPause, isFalse);
+      for (final value in [true, 'true']) {
+        expect(
+          AppSettings.fromEnvironment(
+            defaults: {'ENABLE_LOT_PAUSE': value},
+          ).enableLotPause,
+          isTrue,
+        );
+      }
+      for (final value in [false, 'false', null, '', 'invalid', 1]) {
+        expect(
+          AppSettings.fromEnvironment(
+            defaults: {'ENABLE_LOT_PAUSE': value},
+          ).enableLotPause,
+          isFalse,
+        );
+      }
+    },
+  );
 
   test('page size accepts configuration values and defaults safely', () {
     expect(AppSettings.fromEnvironment().stylePageSize, 10);

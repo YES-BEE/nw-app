@@ -25,6 +25,7 @@ class ProcessManagerWorkCard extends StatefulWidget {
     required this.onBusyChanged,
     required this.revision,
     required this.enabled,
+    this.enableLotPause = false,
     this.placementScan,
     this.onPlacementScanUsed,
     super.key,
@@ -37,6 +38,7 @@ class ProcessManagerWorkCard extends StatefulWidget {
   final ValueChanged<bool> onBusyChanged;
   final int revision;
   final bool enabled;
+  final bool enableLotPause;
   final PlacementScan? placementScan;
   final VoidCallback? onPlacementScanUsed;
   @override
@@ -307,15 +309,17 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
           case 'IN_PROGRESS':
             return Row(
               children: [
-                Expanded(
-                  child: button(
-                    labels.pauseProcess,
-                    Icons.pause,
-                    LotCardStage.paused.color,
-                    enabled ? () => _perform(process, 'pause', {}) : null,
+                if (widget.enableLotPause) ...[
+                  Expanded(
+                    child: button(
+                      labels.pauseProcess,
+                      Icons.pause,
+                      LotCardStage.paused.color,
+                      enabled ? () => _perform(process, 'pause', {}) : null,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: button(
                     labels.completeProcess,

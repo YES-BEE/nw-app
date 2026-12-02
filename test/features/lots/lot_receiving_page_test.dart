@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/app.dart';
+import 'package:nw_pad/app/app_settings.dart';
 import 'package:nw_pad/app/app_theme.dart';
 import 'package:nw_pad/core/network/authenticated_api_client.dart';
 import 'package:nw_pad/core/network/api_failure.dart';
@@ -43,6 +44,8 @@ Future<void> mount(
   ReceivingApiFake api, {
   NfcService? nfc,
   bool readyToDispatch = false,
+  // Existing workflow scenarios continue to exercise the optional pause flow.
+  bool enableLotPause = true,
 }) async {
   tester.view.physicalSize = const Size(390, 1100);
   tester.view.devicePixelRatio = 1;
@@ -52,6 +55,7 @@ Future<void> mount(
   await auth.signIn('manager', 'secret');
   await tester.pumpWidget(
     NwPadApp(
+      settings: AppSettings(enableLotPause: enableLotPause),
       authController: auth,
       resourceClient: AuthenticatedApiClient(transport: api, session: auth),
       nfcService: nfc ?? UnsupportedNfcService(),
@@ -74,6 +78,44 @@ Future<void> selectManagerFilter(WidgetTester tester, String label) async {
 }
 
 void main() {
+  for (final enabled in [false, true]) {
+    testWidgets('Pause visibility follows enableLotPause=$enabled', (
+      tester,
+    ) async {
+      final api = ReceivingApiFake(count: 1)
+        ..lotStatuses['lot-0'] = 'IN_PROCESS';
+      api.processRows.first['status'] = 'IN_PROGRESS';
+      await mount(tester, api, enableLotPause: enabled);
+      expect(find.text('Pause'), enabled ? findsOneWidget : findsNothing);
+      expect(find.text('Complete'), findsOneWidget);
+      await tester.tap(find.text('Complete'));
+      await tester.pumpAndSettle();
+      expect(
+        api.requests,
+        contains('POST process-executions/execution-1/complete'),
+      );
+      expect(
+        api.requests,
+        isNot(contains('POST process-executions/execution-1/pause')),
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('already paused lots can resume with pause disabled', (
+    tester,
+  ) async {
+    final api = ReceivingApiFake(count: 1)..lotStatuses['lot-0'] = 'IN_PROCESS';
+    api.processRows.first['status'] = 'PAUSED';
+    await mount(tester, api, enableLotPause: false);
+    expect(find.text('Resume'), findsOneWidget);
+    await tester.tap(find.text('Resume'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pause'), findsNothing);
+    expect(find.text('Complete'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('bell counts loaded lot cards instead of the backend total', (
     tester,
   ) async {
