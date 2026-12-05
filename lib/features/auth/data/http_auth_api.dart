@@ -40,11 +40,9 @@ class HttpAuthApi implements AuthApi, ResourceApi {
     version: const bool.hasEnvironment('API_VERSION')
         ? const String.fromEnvironment('API_VERSION')
         : defaults['API_VERSION'] as String? ?? 'v1',
-    allowInsecure:
-        kDebugMode &&
-        (const bool.hasEnvironment('ALLOW_INSECURE_API')
-            ? const bool.fromEnvironment('ALLOW_INSECURE_API')
-            : defaults['ALLOW_INSECURE_API'] == true),
+    allowInsecure: const bool.hasEnvironment('ALLOW_INSECURE_API')
+        ? const bool.fromEnvironment('ALLOW_INSECURE_API')
+        : defaults['ALLOW_INSECURE_API'] == true,
     client: client,
   );
 
@@ -60,8 +58,7 @@ class HttpAuthApi implements AuthApi, ResourceApi {
         base.userInfo.isNotEmpty ||
         base.hasQuery ||
         base.hasFragment ||
-        (base.scheme != 'https' &&
-            !(base.scheme == 'http' && allowInsecure && kDebugMode)) ||
+        (base.scheme != 'https' && !(base.scheme == 'http' && allowInsecure)) ||
         !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(version)) {
       throw const ApiFailure(ApiFailureKind.configuration);
     }

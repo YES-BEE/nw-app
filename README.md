@@ -293,13 +293,21 @@ The app appends `/api/{API_VERSION}/auth/` to `API_BASE_URL`:
 | Change password | `POST change-password` with currentPassword and newPassword |
 | Logout | `POST logout` with refreshToken and bearer authorization |
 
-Use `config/production.example.json` as a template for a real HTTPS endpoint.
-Profile/release builds reject HTTP even if `ALLOW_INSECURE_API` is true. HTTP is
-available only for debug builds with that flag explicitly enabled. Android's
-debug manifest and iOS `Info-Debug.plist` allow this local development connection;
-the release manifests keep the platform's secure transport policy. iOS also
-includes the local network usage description. Native permission/NFC strings
-shared by `Info.plist` and `Info-Debug.plist` should be maintained together.
+Use `config/production.example.json` as a template for an HTTPS endpoint.
+Android factory LAN releases can use `config/release.json`, which enables HTTP
+to `http://192.168.0.200` with `ALLOW_INSECURE_API: true`. Build with:
+
+```powershell
+flutter build apk --release --dart-define-from-file=config/release.json
+```
+
+The API client accepts HTTP only when `ALLOW_INSECURE_API` is explicitly enabled,
+including in profile/release builds. Android's release transport policy follows
+the same flag; HTTPS builds can leave it false. GitHub release builds use the
+`ALLOW_INSECURE_API` environment variable alongside `API_BASE_URL`.
+iOS release transport settings remain unchanged; `Info-Debug.plist` permits local
+development connections. Native permission/NFC strings shared by `Info.plist`
+and `Info-Debug.plist` should be maintained together.
 
 ### Session storage
 

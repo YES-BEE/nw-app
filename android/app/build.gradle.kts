@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -14,6 +15,15 @@ val releaseKeys = Properties().apply {
 }
 val ciKeystore = providers.environmentVariable("NW_PAD_ANDROID_KEYSTORE").orNull
 val hasReleaseSigning = releaseKeyFile.isFile || ciKeystore != null
+
+// Match Android's transport policy to the same build flag used by the API client.
+val dartDefines = providers.gradleProperty("dart-defines").orNull
+    ?.split(",")
+    ?.filter { it.isNotBlank() }
+    ?.associate {
+        val define = String(Base64.getDecoder().decode(it), Charsets.UTF_8)
+        define.substringBefore("=") to define.substringAfter("=", "")
+    } ?: emptyMap()
 
 fun signingProperty(name: String, environmentVariable: String): String {
     val value = if (ciKeystore == null) {
@@ -38,6 +48,8 @@ android {
 
     defaultConfig {
         applicationId = "com.nw.nwpad"
+        manifestPlaceholders["allowCleartextTraffic"] =
+            (dartDefines["ALLOW_INSECURE_API"] == "true").toString()
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

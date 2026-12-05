@@ -385,6 +385,35 @@ void main() {
     );
   });
 
+  test(
+    'factory LAN configuration permits HTTP when explicitly enabled',
+    () async {
+      final requests = <Uri>[];
+      final api = HttpAuthApi.fromEnvironment(
+        defaults: {
+          'API_BASE_URL': 'http://192.168.0.200',
+          'ALLOW_INSECURE_API': true,
+        },
+        client: MockClient((request) async {
+          requests.add(request.url);
+          if (request.url.path.endsWith('/auth/login')) {
+            return http.Response(jsonEncode(loginResponse()), 200);
+          }
+          expect(request.headers['Authorization'], 'Bearer access');
+          return http.Response('{"items":[]}', 200);
+        }),
+      );
+      addTearDown(api.close);
+      expect(api.allowInsecure, isTrue);
+      expect((await api.login('operator', '1234')).value, 'access');
+      await api.request('access', 'styles');
+      expect(requests.map((uri) => uri.toString()), [
+        'http://192.168.0.200/api/v1/auth/login',
+        'http://192.168.0.200/api/v1/styles',
+      ]);
+    },
+  );
+
   test('invalid deployment configuration never sends credentials', () async {
     for (final base in [
       '',
