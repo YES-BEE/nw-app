@@ -482,6 +482,61 @@ for generating a key or configuring store distribution.
 
 ## Validation and builds
 
+GitHub Actions runs the Flutter checks and builds a development-configured
+Android debug APK with ARM64 support. For a successful push or manual run, open
+**Actions → Verify and build NW Pad**, select the run, and download
+`nw-pad-android-debug-<commit SHA>` from **Artifacts**. It contains
+`app-debug.apk` and its SHA-256 checksum. The APK uses the API address in
+`config/development.json`, which must be reachable from the test device.
+
+### Install the latest GitHub debug APK on Windows
+
+Install GitHub CLI and run `gh auth login` once with access to this repository.
+Start an Android Studio emulator (or connect and authorize a USB-debugging phone).
+Find its ID with `adb devices`; if ADB is not on PATH, use
+`& "$env:LOCALAPPDATA\Android\sdk\platform-tools\adb.exe" devices`.
+From the `nw-app` directory, run:
+
+```powershell
+.\scripts\Install-LatestGitHubApk.ps1 -Repository YES-BEE/nw-app -Branch main -DeviceId emulator-5554
+```
+
+Choose `-Branch dev` to test that branch instead. The script selects the latest
+successful **push** run of `flutter.yml` on the chosen branch, downloads its debug
+artifact, verifies the SHA-256 checksum and device CPU support, then installs and
+opens NW Pad. It does not build locally or start the emulator. Downloads remain
+under ignored `build/github-apk/`. Run the command again when you want a newer
+build. Manual and PR runs are excluded. Expired artifacts require a new push build.
+Use `-AdbPath` if the Android SDK is installed in a custom location.
+
+Installation uses `adb install -r` to preserve app data where possible. If the
+installed version uses a different signing key, installation stops; it never
+automatically uninstalls the existing app. The downloaded build retains the API
+address embedded by CI. Real NFC scanning still requires a physical device.
+
+### Signed Android builds
+
+Create a GitHub Actions environment named `android-release`. Restrict it to the
+branches or tags you trust for signed builds and add these environment secrets:
+
+- `ANDROID_KEYSTORE_BASE64` — the existing release keystore encoded with
+  `base64 -w 0 <path-to-keystore>` on Linux.
+- `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` —
+  the values used for that keystore and signing key.
+
+Set the environment variable `API_BASE_URL` in GitHub Actions to the HTTPS API
+address. Set `API_VERSION` there if the server uses a version other than `v1`.
+Keep the existing signing key for upgrades and increase the build number in
+`pubspec.yaml` when preparing a new version.
+
+On the workflow page, choose **Run workflow**, select the desired ref, and
+enable **Build a signed Android APK**. Download
+`nw-pad-android-release-<commit SHA>` from the completed run. The workflow
+verifies the signature and includes the SHA-256 checksum. To update an
+installed copy in place, it must use the same signing key.
+
+### Local validation
+
 For a physical ARM64 Android phone on Windows, build and install together:
 
 ```powershell

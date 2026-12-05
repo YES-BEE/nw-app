@@ -27,7 +27,7 @@ class WorkspaceScaffold extends StatelessWidget {
         leading: onBack == null
             ? null
             : IconButton(
-                tooltip: AppLocalizations.of(context).backToStyles,
+                tooltip: backLabel ?? AppLocalizations.of(context).backToStyles,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: onBack,
               ),

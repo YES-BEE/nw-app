@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nw_pad/core/network/api_failure.dart';
 import 'package:nw_pad/core/network/authenticated_api_client.dart';
 import 'package:nw_pad/core/network/api_failure.dart';
 import 'package:nw_pad/features/lots/data/lot_receiving_repository.dart';
@@ -53,6 +54,7 @@ class _Transport implements ResourceApi {
               'lotId': 'lot',
               'lotNumber': 'LOT-01',
               'destinationStation': 'STATION-01',
+              'lotStatus': notificationStatus,
             },
           },
         ],
@@ -306,6 +308,75 @@ void main() {
         'destinationType': 'PROCESS_AREA',
         'processExecutionId': null,
       });
+    },
+  );
+
+  test(
+    'given a standalone unit, places a lot without Station ownership',
+    () async {
+      final transport = _Transport();
+      final repository = LotReceivingRepository(
+        AuthenticatedApiClient(transport: transport, session: _Session()),
+      );
+      final lot = (await repository.notifications(0)).items.single!;
+      await repository.receive(lot, 'unit');
+      expect(transport.placement, {
+        'destinationType': 'STORAGE',
+        'storageUnitId': 'unit-1',
+      });
+      expect(
+        transport.requests.last,
+        'POST station-visits/visit/receive-and-place',
+      );
+    },
+  );
+
+  test(
+    'given a device at another Station, rejects it before placement',
+    () async {
+      final transport = _Transport()..wrongStation = true;
+      final repository = LotReceivingRepository(
+        AuthenticatedApiClient(transport: transport, session: _Session()),
+      );
+      final lot = (await repository.notifications(0)).items.single!;
+      await expectLater(
+        repository.receive(lot, 'machine'),
+        throwsA(ReceiptFailure.wrongDestination),
+      );
+      expect(transport.placement, isNull);
+    },
+  );
+
+  test(
+    'given a concurrent occupancy, preserves the server conflict after a valid empty scan',
+    () async {
+      final transport = _Transport()
+        ..placementFailure = const ApiFailure(
+          ApiFailureKind.request,
+          code: 'STORAGE_UNIT_OCCUPIED',
+          status: 409,
+        );
+      final repository = LotReceivingRepository(
+        AuthenticatedApiClient(transport: transport, session: _Session()),
+      );
+      final lot = (await repository.notifications(0)).items.single!;
+      await expectLater(
+        repository.receive(lot, 'unit'),
+        throwsA(same(transport.placementFailure)),
+      );
+      expect(transport.placement?['destinationType'], 'STORAGE');
+    },
+  );
+
+  test(
+    'given an unconfirmed receipt, does not report placement success',
+    () async {
+      final transport = _Transport()..wrongConfirmation = true;
+      final repository = LotReceivingRepository(
+        AuthenticatedApiClient(transport: transport, session: _Session()),
+      );
+      final lot = (await repository.notifications(0)).items.single!;
+      await expectLater(repository.receive(lot, 'unit'), throwsFormatException);
     },
   );
 }

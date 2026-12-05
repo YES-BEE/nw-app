@@ -29,3 +29,10 @@ ios/Runner/GeneratedPluginRegistrant.*
 ios/Flutter/Flutter.podspec
 **/xcuserdata/
 **/*.xcuserstate
+
+# Preserve local native-project ignore rules
+.dart_tool/*
+.idea/*
+android/*
+ios/*
+build/*

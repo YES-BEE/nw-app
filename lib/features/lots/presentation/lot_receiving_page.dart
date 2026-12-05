@@ -30,12 +30,14 @@ import 'widgets/lot_card_stage.dart';
 class LotReceivingPage extends StatefulWidget {
   const LotReceivingPage({
     required this.repository,
+    required this.storageRepository,
     required this.service,
     required this.onLogout,
     this.enableLotPause = false,
     super.key,
   });
   final LotReceivingRepository repository;
+  final StorageRetrievalRepository storageRepository;
   final NfcService service;
   final VoidCallback onLogout;
   final bool enableLotPause;
