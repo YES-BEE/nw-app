@@ -34,19 +34,8 @@ class TrolleyLinkRepository {
         throw const TrolleyLinkFailure(TrolleyLinkFailureKind.unconfirmed);
       }
       return lot;
-    } on ApiFailure catch (error) {
-      throw TrolleyLinkFailure(switch (error.code) {
-        'UNKNOWN_NFC' => TrolleyLinkFailureKind.unknownTag,
-        'NFC_NOT_ASSIGNED' => TrolleyLinkFailureKind.wrongAsset,
-        'NFC_RETIRED' => TrolleyLinkFailureKind.inactiveTag,
-        'TROLLEY_OCCUPIED' => TrolleyLinkFailureKind.occupied,
-        'LOT_ALREADY_LINKED' => TrolleyLinkFailureKind.alreadyLinked,
-        _ => switch (error.kind) {
-          ApiFailureKind.access => TrolleyLinkFailureKind.access,
-          ApiFailureKind.network => TrolleyLinkFailureKind.network,
-          _ => TrolleyLinkFailureKind.request,
-        },
-      });
+    } on ApiFailure {
+      rethrow;
     } on TrolleyLinkFailure {
       rethrow;
     } on Exception {

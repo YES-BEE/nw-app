@@ -10,7 +10,7 @@ void main() {
     final controller = StylesController(
       repository: StylesRepository((_) async {
         calls++;
-        return {'items': [], 'totalElements': 0};
+        return {'items': [], 'page': 0, 'size': 20, 'totalElements': 0};
       }),
       pageSize: 10,
     );
@@ -28,8 +28,15 @@ void main() {
         paths.add(path);
         return {
           'items': [
-            {'id': 'style-${paths.length}'},
+            {
+              'id': 'style-${paths.length}',
+              'style_number': 'STYLE-01',
+              'status': 'RELEASED',
+              'total_quantity': 0,
+            },
           ],
+          'page': 0,
+          'size': 20,
           'totalElements': 2,
         };
       }),

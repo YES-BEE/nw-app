@@ -23,8 +23,15 @@ void main() {
       const firstPath = 'styles?page=0&size=10';
       final firstPage = <String, Object?>{
         'items': [
-          {'id': 'style-1', 'style_number': 'STYLE-01', 'status': 'READY'},
+          {
+            'id': 'style-1',
+            'style_number': 'STYLE-01',
+            'status': 'RELEASED',
+            'total_quantity': 0,
+          },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
       };
       final initial = Completer<Map<String, Object?>>();
@@ -82,7 +89,7 @@ void main() {
         tester.widget<CircularProgressIndicator>(spinner).color,
         AppColors.styleCardAccent,
       );
-      search.complete({'items': [], 'totalElements': 0});
+      search.complete({'items': [], 'page': 0, 'size': 20, 'totalElements': 0});
       await tester.pumpAndSettle();
       expect(spinner, findsNothing);
       expect(find.text('No styles match your search.'), findsOneWidget);
@@ -130,8 +137,15 @@ void main() {
     expect(find.text('FOUND-0'), findsOneWidget);
     api.delayedSearch!.complete({
       'items': [
-        {'id': 'old', 'style_number': 'OLD'},
+        {
+          'id': 'old',
+          'style_number': 'OLD',
+          'total_quantity': 0,
+          'status': 'RELEASED',
+        },
       ],
+      'page': 0,
+      'size': 20,
       'totalElements': 1,
     });
     await tester.pumpAndSettle();

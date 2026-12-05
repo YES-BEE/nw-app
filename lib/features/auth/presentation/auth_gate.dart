@@ -90,6 +90,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                 )
               : auth.isProcessManager
               ? LotReceivingPage(
+                  enableLotPause: widget.settings.enableLotPause,
                   repository: LotReceivingRepository(widget.resourceClient),
                   storageRepository: StorageRetrievalRepository(
                     widget.resourceClient,

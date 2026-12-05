@@ -3,31 +3,37 @@ import 'package:nw_pad/features/styles/data/styles_repository.dart';
 
 void main() {
   test(
-    'cards reuse details only when the list omits the backend total',
+    'cards use listing totals without requesting individual style details',
     () async {
       final requests = <String>[];
       final repository = StylesRepository((path) async {
         requests.add(path);
-        if (path.startsWith('styles?')) {
-          return {
-            'items': [
-              {
-                'id': 'with-total',
-                'total_quantity': 1775,
-                'lot_count': 20,
-                'lot_quantity': 100,
-              },
-              {'id': 'with-zero', 'total_quantity': 0},
-              {'id': 'missing', 'lot_count': 20, 'lot_quantity': 100},
-            ],
-            'totalElements': 3,
-          };
-        }
-        return {'id': 'missing', 'total_quantity': 1250};
-      }, resolveMissingTotals: true);
+        expect(path, 'styles?page=0&size=10');
+        return {
+          'items': [
+            {
+              'id': 'with-total',
+              'style_number': 'STYLE-01',
+              'status': 'RELEASED',
+              'total_quantity': 1775,
+              'lot_count': 20,
+              'lot_quantity': 100,
+            },
+            {
+              'id': 'with-zero',
+              'style_number': 'STYLE-02',
+              'status': 'RELEASED',
+              'total_quantity': 0,
+            },
+          ],
+          'page': 0,
+          'size': 20,
+          'totalElements': 2,
+        };
+      });
       final batch = await repository.fetchPage(page: 0, size: 10);
-      expect(batch.items.map((style) => style.totalQuantity), [1775, 0, 1250]);
-      expect(requests, ['styles?page=0&size=10', 'styles/missing']);
+      expect(batch.items.map((style) => style.totalQuantity), [1775, 0]);
+      expect(requests, ['styles?page=0&size=10']);
     },
   );
 
@@ -37,8 +43,15 @@ void main() {
       requests.add(path);
       return {
         'items': [
-          {'id': 'style'},
+          {
+            'id': 'style',
+            'style_number': 'STYLE-01',
+            'status': 'RELEASED',
+            'total_quantity': 0,
+          },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
       };
     });

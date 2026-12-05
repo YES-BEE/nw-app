@@ -50,9 +50,13 @@ class FakeAuthApi implements AuthApi {
   ApiFailure? changeFailure;
   Completer<AccessToken>? loginGate;
   final calls = <String>[];
+  String? lastLoginPassword;
+  String? lastCurrentPassword;
+  String? lastNewPassword;
 
   @override
   Future<AccessToken> login(String username, String password) async {
+    lastLoginPassword = password;
     calls.add('login');
     if (loginFailure case final failure?) throw failure;
     return loginGate == null ? testAccess() : await loginGate!.future;
@@ -95,6 +99,8 @@ class FakeAuthApi implements AuthApi {
     String newPassword,
   ) async {
     calls.add('change-password');
+    lastCurrentPassword = currentPassword;
+    lastNewPassword = newPassword;
     if (changeFailure case final failure?) throw failure;
     changes++;
     mustChangePassword = false;

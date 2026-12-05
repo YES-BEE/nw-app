@@ -20,6 +20,7 @@ class _LoginPageState extends State<LoginPage> {
   final _form = GlobalKey<FormState>();
   final _username = TextEditingController();
   final _password = TextEditingController();
+  final _pinFocus = FocusNode();
 
   Future<void> _submit() async {
     if (widget.controller.busy || !_form.currentState!.validate()) return;
@@ -34,6 +35,7 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     _username.dispose();
     _password.dispose();
+    _pinFocus.dispose();
     super.dispose();
   }
 
@@ -57,6 +59,7 @@ class _LoginPageState extends State<LoginPage> {
               ],
               AuthField(
                 label: strings.username,
+                onSubmitted: _pinFocus.requestFocus,
                 hint: strings.usernameHint,
                 controller: _username,
                 requiredMessage: strings.usernameRequired,
@@ -68,10 +71,11 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: 20),
               AuthField(
                 label: strings.password,
+                focusNode: _pinFocus,
                 hint: strings.passwordHint,
                 controller: _password,
                 requiredMessage: strings.passwordRequired,
-                password: true,
+                pin: true,
                 enabled: !auth.busy,
                 serverError: auth.failure?.fieldErrors['password'],
                 autofillHints: const [AutofillHints.password],

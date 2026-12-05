@@ -22,6 +22,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
     displayName: 'Creator',
     mustChangePassword: false,
     role: 'STYLE_CONFIGURATOR',
+    moduleKeys: {'lots', 'tags'},
   );
   @override
   Future<Map<String, Object?>> request(
@@ -33,25 +34,48 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
     expect(token, 'test-access');
     expect(method, 'GET');
     resourceRequests.add(path);
-    if (!path.contains('?') && path.startsWith('styles/')) {
-      return {'id': path.substring('styles/'.length), 'total_quantity': 0};
-    }
     if (path.startsWith('styles?page=')) styleRequests.add(path);
     if (pendingResponses[path] case final pending?) return pending.future;
+    final uri = Uri.parse(path);
+    final status = uri.queryParameters['status'];
+    final queryParameters = {...uri.queryParameters}..remove('status');
+    final response = await _response(
+      uri.replace(queryParameters: queryParameters).toString(),
+    );
+    if (status == null || !uri.path.endsWith('/lots')) return response;
+    final rows = response['items'] as List;
+    final matching = rows.where((row) => row['status'] == status).toList();
+    return {
+      ...response,
+      'items': matching,
+      'totalElements': rows.length == response['totalElements']
+          ? matching.length
+          : matching.isEmpty
+          ? 0
+          : response['totalElements'],
+    };
+  }
+
+  Future<Map<String, Object?>> _response(String path) async {
     final query = Uri.parse(path).queryParameters['search'];
     if (query != null && path.startsWith('styles?page=')) {
       if (query == 'slow') return delayedSearch!.future;
-      if (query == 'missing') return {'items': [], 'totalElements': 0};
+      if (query == 'missing') {
+        return {'items': [], 'page': 0, 'size': 20, 'totalElements': 0};
+      }
       final page = Uri.parse(path).queryParameters['page'];
       return {
         'items': [
           {
             'id': 'result-$page',
             'style_number': 'FOUND-$page',
+            'total_quantity': 0,
             'status': 'RELEASED',
             'released_at': '2026-11-12T12:00:00Z',
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 2,
       };
     }
@@ -62,8 +86,15 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
       }
       return {
         'items': [
-          {'id': 'style-2', 'style_number': 'STYLE-02', 'status': 'READY'},
+          {
+            'id': 'style-2',
+            'style_number': 'STYLE-02',
+            'status': 'RELEASED',
+            'total_quantity': 0,
+          },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 2,
       };
     }
@@ -83,27 +114,36 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             {
               'id': 'style-2',
               'style_number': 'STYLE-02',
+              'total_quantity': 0,
               'description':
                   'A longer style description that uses the reserved description area without changing the card height.',
               'status': 'READY',
               'lot_count': 12,
             },
         ],
-        'totalElements': paginated ? 2 : 1,
+        'page': 0,
+        'size': 20,
+        'totalElements': paginated || variedCards ? 2 : 1,
       };
     }
     if (path.startsWith('styles/style-1/lots?') && query != null) {
-      if (query == 'missing') return {'items': [], 'totalElements': 0};
+      if (query == 'missing') {
+        return {'items': [], 'page': 0, 'size': 20, 'totalElements': 0};
+      }
       final page = Uri.parse(path).queryParameters['page'];
       return {
         'items': [
           {
             'id': 'filtered-lot-$page',
             'lot_number': 'MATCH-$page',
+            'current_route_sequence': 1,
             'status': 'READY',
             'current_location_type': 'STORAGE',
+            'storage_unit_code': 'SU-001',
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 2,
       };
     }
@@ -115,10 +155,14 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           {
             'id': 'other-lot',
             'lot_number': 'OTHER-LOT',
+            'current_route_sequence': 1,
             'status': 'READY',
             'current_location_type': 'STORAGE',
+            'storage_unit_code': 'SU-001',
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
       };
     }
@@ -128,11 +172,14 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           {
             'id': 'lot-2',
             'lot_number': 'LOT-02',
+            'current_route_sequence': 1,
             'quantity': 50,
             'status': 'READY',
             'current_location_type': 'TROLLEY',
           },
         ],
+        'page': 0,
+        'size': 20,
         'totalElements': 2,
       };
     }
@@ -142,6 +189,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
         {
           'id': 'lot-1',
           'lot_number': 'LOT-01',
+          'current_route_sequence': 1,
           'style_number': 'STYLE-01',
           'status': 'READY',
           'quantity': 100,
@@ -151,19 +199,24 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           {
             'id': 'lot-2',
             'lot_number': 'LOT-02',
-            'status': 'AT_STATION',
+            'current_route_sequence': 1,
+            'status': 'DISPATCHED',
             'trolley_id': 'trolley-2',
             'trolley_code': 'T-02',
             'current_location_type': 'STORAGE',
+            'storage_unit_code': 'SU-001',
           },
           {
             'id': 'lot-3',
             'lot_number': 'LOT-03',
-            'status': 'COMPLETED',
+            'current_route_sequence': 1,
+            'status': 'READY',
             'current_location_type': 'COMPLETED',
           },
         ],
       ],
+      'page': 0,
+      'size': 20,
       'totalElements': paginateLots
           ? 2
           : variedCards

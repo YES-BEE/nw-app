@@ -28,6 +28,8 @@ class InfiniteApi extends ProductionApiFake {
         'total_quantity': 1100,
       };
     }),
+    'page': 0,
+    'size': 20,
     'totalElements': 21,
   };
 
@@ -59,10 +61,14 @@ class InfiniteApi extends ProductionApiFake {
         (offset) => {
           'id': 'lot-${page * 10 + offset}',
           'lot_number': 'LOT-${page * 10 + offset}',
+          'current_location_type': 'PROCESS_AREA',
+          'current_route_sequence': 1,
           'status': 'READY',
           'quantity': 100,
         },
       ),
+      'page': 0,
+      'size': 20,
       'totalElements': 11,
     };
   }
@@ -213,9 +219,9 @@ void main() {
       expect(lots.hasMore, isFalse);
       expect(api.styleRequests.length, 1);
       expect(api.resourceRequests.where((path) => path.contains('/lots')), [
-        'styles/style-0/lots?page=0&size=10',
-        'styles/style-0/lots?page=1&size=10',
-        'styles/style-0/lots?page=1&size=10',
+        'styles/style-0/lots?page=0&size=10&status=READY',
+        'styles/style-0/lots?page=1&size=10&status=READY',
+        'styles/style-0/lots?page=1&size=10&status=READY',
       ]);
       expect(find.text('Retry'), findsNothing);
       await tester.pumpWidget(const SizedBox());

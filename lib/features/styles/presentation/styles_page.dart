@@ -17,12 +17,14 @@ class StylesPage extends StatefulWidget {
     required this.controller,
     required this.onViewLots,
     required this.onLogout,
+    this.headerActions = const [],
     this.active = true,
     super.key,
   });
   final StylesController controller;
   final ValueChanged<ProductionStyle> onViewLots;
   final VoidCallback onLogout;
+  final List<Widget> headerActions;
   final bool active;
 
   @override
@@ -46,6 +48,7 @@ class _StylesPageState extends State<StylesPage> {
       final styles = state.styles;
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
+        headerActions: widget.headerActions,
         body: InfiniteScrollView(
           key: const PageStorageKey('styles'),
           active: widget.active,
@@ -105,7 +108,9 @@ class _StylesPageState extends State<StylesPage> {
                     hasReleaseDate: style.hasReleaseDate,
                     description: style.description,
                     lotCount: style.lotCount?.toString() ?? '—',
-                    totalQuantity: style.totalQuantity?.toString() ?? '—',
+                    totalQuantity: style.totalQuantity == null
+                        ? '—'
+                        : '${style.totalQuantity} kg',
                     status: statusLabel(
                       style.status,
                       AppLocalizations.of(context),

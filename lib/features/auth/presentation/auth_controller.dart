@@ -44,6 +44,11 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
 
   bool get isStyleConfigurator => _profile?.role == 'STYLE_CONFIGURATOR';
   bool get isProcessManager => _profile?.role == 'PROCESS_MANAGER';
+  bool hasModule(String key) => _profile?.hasModule(key) ?? false;
+  bool get canManageTags =>
+      stage == AuthStage.authenticated &&
+      isStyleConfigurator &&
+      hasModule('tags');
 
   @override
   Future<T> authorize<T>(Future<T> Function(String token) operation) async {

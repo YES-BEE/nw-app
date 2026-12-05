@@ -13,8 +13,7 @@ class AccessToken {
     if (token is! String ||
         token.trim().isEmpty ||
         json['tokenType'] != 'Bearer' ||
-        seconds is! num ||
-        !seconds.isFinite ||
+        seconds is! int ||
         seconds <= 0 ||
         seconds > 315360000 ||
         json['username'] is! String ||
@@ -57,12 +56,16 @@ class AuthProfile {
     required this.displayName,
     required this.mustChangePassword,
     this.role = '',
+    this.moduleKeys = const {},
   });
 
   final String username;
   final String displayName;
   final bool mustChangePassword;
   final String role;
+  final Set<String> moduleKeys;
+
+  bool hasModule(String key) => moduleKeys.contains(key);
 
   factory AuthProfile.fromResponse(Map<String, Object?> json) {
     final username = json['username'];
@@ -85,8 +88,23 @@ class AuthProfile {
         json['clientType'] != 'PAD') {
       throw const ApiFailure(ApiFailureKind.access);
     }
+    final rawModules = json['modules'];
+    final moduleKeys = <String>{};
+    if (rawModules is! List ||
+        json['role'] is! String ||
+        (json['role'] as String).trim().isEmpty) {
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
+    }
+    for (final module in rawModules) {
+      final key = module is Map ? module['key'] : null;
+      if (key is! String || key.trim().isEmpty) {
+        throw const ApiFailure(ApiFailureKind.invalidResponse);
+      }
+      moduleKeys.add(key.trim());
+    }
     return AuthProfile(
-      role: json['role'] as String? ?? '',
+      role: json['role'] as String,
+      moduleKeys: Set.unmodifiable(moduleKeys),
       username: username,
       displayName: displayName,
       mustChangePassword: requiredChange || initialExpiry != null,

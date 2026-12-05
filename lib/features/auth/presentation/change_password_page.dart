@@ -21,6 +21,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   final _form = GlobalKey<FormState>();
   final _currentPassword = TextEditingController();
   final _newPassword = TextEditingController();
+  final _newPinFocus = FocusNode();
 
   Future<void> _submit() async {
     final auth = widget.controller;
@@ -37,6 +38,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   void dispose() {
     _currentPassword.dispose();
     _newPassword.dispose();
+    _newPinFocus.dispose();
     super.dispose();
   }
 
@@ -65,10 +67,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               if (!finishing) ...[
                 AuthField(
                   label: strings.currentPassword,
+                  onSubmitted: _newPinFocus.requestFocus,
                   hint: strings.currentPasswordHint,
                   controller: _currentPassword,
                   requiredMessage: strings.currentPasswordRequired,
-                  password: true,
+                  pin: true,
                   enabled: !auth.busy,
                   serverError: currentError,
                   autofillHints: const [AutofillHints.password],
@@ -77,10 +80,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                 const SizedBox(height: 20),
                 AuthField(
                   label: strings.newPassword,
+                  focusNode: _newPinFocus,
                   hint: strings.newPasswordHint,
                   controller: _newPassword,
                   requiredMessage: strings.newPasswordRequired,
-                  password: true,
+                  pin: true,
                   enabled: !auth.busy,
                   serverError: auth.failure?.fieldErrors['newPassword'],
                   autofillHints: const [AutofillHints.newPassword],

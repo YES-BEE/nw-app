@@ -1,17 +1,31 @@
 import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
-
+import '../../../app/app_theme.dart';
+import '../../../app/widgets/listing_widgets.dart';
+import '../../../app/widgets/infinite_scroll_view.dart';
 import '../../../app/widgets/workspace_scaffold.dart';
+import '../../../app/widgets/app_feedback.dart';
+import '../../../core/network/api_failure.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../nfc/domain/nfc_service.dart';
 import '../../nfc/presentation/nfc_sheet_route.dart';
 import '../../nfc/presentation/scan_processing.dart';
 import '../../nfc/presentation/scan_sheet.dart';
+import '../../notifications/presentation/notifications_controller.dart';
+import '../../notifications/presentation/widgets/notification_count.dart';
+import '../../notifications/domain/app_notification.dart';
+import '../../notifications/domain/manager_lot_filter.dart';
 import '../data/lot_receiving_repository.dart';
-import '../data/storage_retrieval_repository.dart';
-import 'storage_messages.dart';
-import 'storage_retrieval_page.dart';
+import '../domain/incoming_lot.dart';
+import '../domain/lot.dart';
+import '../domain/placement_scan.dart';
+import 'process_manager_dispatch_controller.dart';
+import 'lot_dispatch_messages.dart';
+import 'trolley_scan_sheet.dart';
+import 'widgets/process_manager_dispatch_card.dart';
+import 'widgets/incoming_lot_card.dart';
+import 'widgets/process_manager_work_card.dart';
+import 'widgets/lot_card_stage.dart';
 
 class LotReceivingPage extends StatefulWidget {
   const LotReceivingPage({
@@ -19,69 +33,146 @@ class LotReceivingPage extends StatefulWidget {
     required this.storageRepository,
     required this.service,
     required this.onLogout,
+    this.enableLotPause = false,
     super.key,
   });
-
   final LotReceivingRepository repository;
   final StorageRetrievalRepository storageRepository;
   final NfcService service;
   final VoidCallback onLogout;
-
+  final bool enableLotPause;
   @override
   State<LotReceivingPage> createState() => _LotReceivingPageState();
 }
 
-class _LotReceivingPageState extends State<LotReceivingPage> {
-  final _lots = <String, IncomingLot>{};
+class _LotReceivingPageState extends State<LotReceivingPage>
+    with WidgetsBindingObserver {
+  late final NotificationsController _feed;
+  late final ProcessManagerDispatchController _dispatch;
+  late final Listenable _changes;
+  bool get _busy => _receiving || _dispatch.busy || _processingWork;
+  bool _processingWork = false;
+  final _search = TextEditingController();
   final _received = <String>{};
-  int _page = 0;
-  int _loaded = 0;
-  bool _hasMore = false;
-  bool _loading = false;
-  bool _loadFailed = false;
+  final _placementScans = <String, PlacementScan>{};
+  int _scanRevision = 0;
   bool _receiving = false;
-  bool _storageOpen = false;
+  String? _receivingVisitId;
+  Timer? _notificationPoll;
   ModalBottomSheetRoute<bool>? _scanRoute;
+  ModalBottomSheetRoute<Lot>? _linkRoute;
+  List<AppNotification> get _working => _feed.itemsByLot
+      .where(
+        (item) =>
+            item.working &&
+            !_dispatch.wasDispatched(item.lotId!, visitId: item.visitId),
+      )
+      .toList();
+
+  List<AppNotification> get _ready {
+    final lots = <String, AppNotification>{};
+    for (final item in _feed.itemsByLot) {
+      if (item.readyForDispatch &&
+          !_dispatch.wasDispatched(item.lotId!, visitId: item.visitId)) {
+        lots[item.lotId!] = item;
+      }
+    }
+    return lots.values.toList();
+  }
+
+  List<IncomingLot> get _incoming {
+    final lots = <String, IncomingLot>{};
+    for (final item in _feed.itemsByLot) {
+      final lot = LotReceivingRepository.incoming(item);
+      if (lot != null &&
+          !_received.contains(lot.visitId) &&
+          !_dispatch.wasDispatched(lot.lotId, visitId: lot.visitId)) {
+        lots[lot.visitId] = lot;
+      }
+    }
+    return lots.values.toList();
+  }
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load(reset: true));
+    _feed = NotificationsController(widget.repository.notificationRepository);
+    _feed.addListener(_prunePlacementScans);
+    _dispatch = ProcessManagerDispatchController(
+      widget.repository.dispatchRepository,
+    );
+    _changes = Listenable.merge([_feed, _dispatch]);
+    WidgetsBinding.instance.addObserver(this);
+    _startPolling();
+    unawaited(_feed.load(reset: true));
   }
 
-  Future<void> _load({bool reset = false}) async {
-    if (_loading) return;
-    setState(() {
-      _loading = true;
-      _loadFailed = false;
+  void _startPolling() {
+    _notificationPoll?.cancel();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    _notificationPoll = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!_busy && !_feed.loading) {
+        unawaited(_feed.load(reset: true, background: true));
+      }
     });
-    try {
-      final batch = await widget.repository.notifications(reset ? 0 : _page);
-      if (!mounted) return;
-      setState(() {
-        if (reset) {
-          _lots.clear();
-          _loaded = 0;
-          _page = 0;
-        }
-        for (final lot in batch.items.nonNulls) {
-          if (!_received.contains(lot.visitId)) _lots[lot.visitId] = lot;
-        }
-        _loaded += batch.items.length;
-        _page++;
-        _hasMore = batch.items.isNotEmpty && _loaded < batch.total;
-      });
-    } on Exception {
-      if (mounted) setState(() => _loadFailed = true);
-    } finally {
-      if (mounted) setState(() => _loading = false);
+  }
+
+  void _prunePlacementScans() {
+    // Query changes and failed refreshes are not evidence that a lot moved.
+    if (_scanRevision == _feed.revision) return;
+    _scanRevision = _feed.revision;
+    for (final item in _feed.itemsByLot) {
+      _placementScans.removeWhere(
+        (_, scan) =>
+            scan.lotId == item.lotId &&
+            (scan.visitId != item.visitId ||
+                item.locationType != 'PROCESS_AREA' ||
+                !item.processes.any(
+                  (process) =>
+                      process.id == scan.executionId &&
+                      process.status == 'PENDING',
+                )),
+      );
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startPolling();
+      if (!_busy) unawaited(_feed.load(reset: true, background: true));
+    } else {
+      _notificationPoll?.cancel();
+    }
+  }
+
+  void _removeOwnedRoute(ModalRoute<dynamic>? route) {
+    if (route != null && route.isActive) {
+      scheduleMicrotask(() {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _notificationPoll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _removeOwnedRoute(_scanRoute);
+    _removeOwnedRoute(_linkRoute);
+    _feed.removeListener(_prunePlacementScans);
+    _feed.dispose();
+    _dispatch.dispose();
+    super.dispose();
   }
 
   Future<bool> _scan(
     String title,
-    Future<void> Function(String uid) action,
-  ) async {
+    Future<void> Function(String uid) action, {
+    String? successMessage,
+  }) async {
     final route = nfcSheetRoute<bool>(
       builder: (sheetContext) => ScanSheet(
         service: widget.service,
@@ -91,17 +182,15 @@ class _LotReceivingPageState extends State<LotReceivingPage> {
           final labels = AppLocalizations.of(sheetContext);
           try {
             await action(scan.identifier);
-          } on Exception catch (error) {
-            throw ScanProcessingFailure(
-              storageFailureMessage(
-                error,
-                labels,
-                fallback: labels.receiveFailed,
-              ),
-            );
+          } on ScanCancelled {
+            rethrow;
+          } on ApiFailure {
+            rethrow;
+          } on Exception {
+            throw ScanProcessingFailure(labels.receiveFailed);
           }
           if (sheetContext.mounted) Navigator.pop(sheetContext, true);
-          return labels.receiveSucceeded;
+          return successMessage ?? labels.receiveSucceeded;
         },
       ),
     );
@@ -116,112 +205,307 @@ class _LotReceivingPageState extends State<LotReceivingPage> {
   }
 
   Future<void> _receive(IncomingLot lot) async {
-    if (_receiving) return;
+    if (_busy) return;
     final labels = AppLocalizations.of(context);
-    setState(() => _receiving = true);
+    setState(() {
+      _receiving = true;
+      _receivingVisitId = lot.visitId;
+    });
     try {
-      final verified = await _scan(
-        labels.receiveScanTrolley,
-        (uid) => widget.repository.verifyTrolley(lot, uid),
+      final item = _feed.itemsByLot.firstWhere(
+        (item) => item.visitId == lot.visitId,
       );
-      if (!mounted || !verified) return;
-      final received = await _scan(
-        labels.receiveScanDestination,
-        (uid) => widget.repository.receive(lot, uid),
-      );
+      final received = await _scan(labels.receiveScanDestination, (uid) async {
+        final scan = await widget.repository.receive(
+          lot,
+          uid,
+          processes: item.processes,
+        );
+        if (mounted && scan != null) _placementScans[lot.visitId] = scan;
+      });
       if (!mounted || !received) return;
       setState(() {
         _received.add(lot.visitId);
-        _lots.remove(lot.visitId);
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(labels.receiveSucceeded)));
+      await _feed.load(reset: true);
+      if (!mounted) return;
+      showAppFeedback(context, labels.receiveSucceeded);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _receiving = false;
+          _receivingVisitId = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _linkTrolley(AppNotification item) async {
+    if (_busy) return;
+    setState(() => _receiving = true);
+    final route = nfcSheetRoute<Lot>(
+      builder: (_) => TrolleyScanSheet(
+        service: widget.service,
+        repository: widget.repository.trolleyLinkRepository,
+        lotId: item.lotId!,
+        lotNumber: item.lotNumber!,
+      ),
+    );
+    _linkRoute = route;
+    try {
+      final linked = await Navigator.of(context).push(route);
+      await route.completed;
+      if (mounted && linked != null) {
+        await _feed.load(reset: true);
+        if (mounted) {
+          showAppFeedback(
+            context,
+            AppLocalizations.of(context).trolleyLinkSucceeded,
+          );
+        }
+      }
+    } finally {
+      _linkRoute = null;
+      if (mounted) setState(() => _receiving = false);
+    }
+  }
+
+  Future<void> _dispatchLot(AppNotification item) async {
+    if (_busy || !item.readyForDispatch || item.trolleyId == null) return;
+    final receipt = await _dispatch.dispatch(
+      item.lotId!,
+      visitId: item.visitId,
+    );
+    if (!mounted) return;
+    final labels = AppLocalizations.of(context);
+    final message = receipt != null
+        ? labels.dispatchSucceeded(receipt.station)
+        : _dispatch.failure?.localize(labels);
+    if (message != null) {
+      showAppFeedback(context, message, isError: receipt == null);
+    }
+    await _feed.load(reset: true);
+  }
+
+  Future<void> _retrieve(AppNotification item) async {
+    if (_busy || item.locationId == null) return;
+    setState(() => _receiving = true);
+    try {
+      final labels = AppLocalizations.of(context);
+      final retrieved = await _scan(
+        labels.scanTrolleyToRetrieve,
+        (uid) => widget.repository.retrieve(item.lotId!, item.locationId!, uid),
+        successMessage: labels.storageRetrieveSucceeded,
+      );
+      if (mounted) {
+        await _feed.load(reset: true);
+        if (mounted && retrieved) {
+          showAppFeedback(context, labels.storageRetrieveSucceeded);
+        }
+      }
     } finally {
       if (mounted) setState(() => _receiving = false);
     }
   }
 
   @override
-  void dispose() {
-    final route = _scanRoute;
-    if (route != null && route.isActive) {
-      scheduleMicrotask(() {
-        if (route.isActive) route.navigator?.removeRoute(route);
-      });
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final labels = AppLocalizations.of(context);
-    if (_storageOpen) {
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) setState(() => _storageOpen = false);
-        },
-        child: StorageRetrievalPage(
-          repository: widget.storageRepository,
-          service: widget.service,
-          onLogout: widget.onLogout,
-          onBack: () => setState(() => _storageOpen = false),
-        ),
-      );
-    }
-    return WorkspaceScaffold(
-      onLogout: widget.onLogout,
-      body: RefreshIndicator(
-        onRefresh: () => _load(reset: true),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              labels.incomingLotsTitle,
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(color: Colors.white),
-            ),
-            OutlinedButton.icon(
-              onPressed: _receiving
-                  ? null
-                  : () => setState(() => _storageOpen = true),
-              icon: const Icon(Icons.inventory_2_outlined),
-              label: Text(labels.storageRetrieveTitle),
-            ),
-            for (final lot in _lots.values)
-              Card(
-                child: ListTile(
-                  title: Text(lot.number),
-                  subtitle: Text(lot.station),
-                  trailing: FilledButton(
-                    onPressed: _receiving ? null : () => _receive(lot),
-                    child: Text(labels.receiveAccept),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _changes,
+    builder: (context, _) {
+      final labels = AppLocalizations.of(context);
+      final lots = _incoming;
+      final ready = _ready;
+      final working = _working;
+      String filterLabel(ManagerLotFilter filter) => switch (filter) {
+        ManagerLotFilter.all => labels.allLotStates,
+        ManagerLotFilter.incoming => LotCardStage.incoming.label(labels),
+        ManagerLotFilter.atStation => LotCardStage.ready.label(labels),
+        ManagerLotFilter.inProcess => LotCardStage.running.label(labels),
+        ManagerLotFilter.inStorage => LotCardStage.storage.label(labels),
+        ManagerLotFilter.atQc => labels.managerAtQcFilter,
+        ManagerLotFilter.readyToDispatch => LotCardStage.dispatch.label(labels),
+      };
+      final details = {for (final item in _feed.itemsByLot) item.lotId: item};
+      final locations = {
+        for (final item in _feed.itemsByLot) item.lotId: item.locationType,
+      };
+      final locationNames = {
+        for (final item in _feed.itemsByLot) item.lotId: item.locationName,
+      };
+      return WorkspaceScaffold(
+        onLogout: widget.onLogout,
+        headerActions: [
+          NotificationCount(count: lots.length + ready.length + working.length),
+        ],
+        body: RefreshIndicator(
+          onRefresh: () =>
+              _busy ? Future<void>.value() : _feed.load(reset: true),
+          child: InfiniteScrollView(
+            key: PageStorageKey('manager-${_feed.filter.name}'),
+            active: !_busy,
+            showScrollToTop: true,
+            canLoadMore:
+                _feed.hasMore && !_feed.loading && !_feed.failed && !_busy,
+            onLoadMore: () => _feed.load(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    ListingHeader(
+                      title: labels.processManagerLotsTitle,
+                      description: labels.processManagerLotsDescription,
+                      onRefresh: _feed.loading || _feed.searching || _busy
+                          ? null
+                          : () => _feed.load(reset: true),
+                      refreshing:
+                          _feed.loading &&
+                          _feed.refreshing &&
+                          !_feed.backgroundRefresh &&
+                          _feed.items.isNotEmpty,
+                    ),
+                    ListingSearchField(
+                      controller: _search,
+                      hint: labels.searchNotifications,
+                      loadingLabel: labels.searchingNotifications,
+                      onChanged: _feed.searchNotifications,
+                      searching: _feed.searching,
+                    ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Row(
+                        children: [
+                          for (final filter in ManagerLotFilter.values) ...[
+                            if (filter != ManagerLotFilter.all)
+                              const SizedBox(width: 8),
+                            ListingFilterChip(
+                              label: filterLabel(filter),
+                              selected: _feed.filter == filter,
+                              onSelected: _busy
+                                  ? null
+                                  : () => unawaited(_feed.setFilter(filter)),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_feed.failed && _feed.items.isEmpty)
+                SliverToBoxAdapter(
+                  child: ListingPaginationFooter(
+                    error: labels.incomingLotsFailed,
+                    onRetry: _feed.loading ? null : _feed.retry,
+                  ),
+                ),
+              if (!_feed.searching &&
+                  (!_feed.loading || _feed.backgroundRefresh) &&
+                  !_feed.hasMore &&
+                  lots.isEmpty &&
+                  ready.isEmpty &&
+                  working.isEmpty &&
+                  !_feed.failed)
+                SliverToBoxAdapter(
+                  child: ListingMessage(
+                    _feed.search.isNotEmpty
+                        ? labels.noProcessManagerLotsMatch
+                        : _feed.filter == ManagerLotFilter.readyToDispatch
+                        ? labels.noLotsReadyToDispatch
+                        : labels.noProcessManagerLotsInFilter,
+                  ),
+                ),
+              if (_feed.loading &&
+                  !_feed.searching &&
+                  _feed.items.isEmpty &&
+                  !_feed.backgroundRefresh)
+                InitialListLoader(label: labels.loadingIncomingLots),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTheme.listHorizontalPadding,
+                ),
+                sliver: SliverList.builder(
+                  itemCount: lots.length,
+                  itemBuilder: (context, index) => IncomingLotCard(
+                    lot: lots[index],
+                    details: details[lots[index].lotId],
+                    locationType: locations[lots[index].lotId],
+                    locationName: locationNames[lots[index].lotId],
+                    receiving: _receivingVisitId == lots[index].visitId,
+                    onReceive: _busy ? null : () => _receive(lots[index]),
                   ),
                 ),
               ),
-            if (_loading) const LinearProgressIndicator(),
-            if (_loadFailed || (!_loading && _lots.isEmpty))
-              Text(
-                _loadFailed
-                    ? labels.incomingLotsFailed
-                    : labels.incomingLotsEmpty,
-                style: const TextStyle(color: Colors.white),
+              if (working.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.listHorizontalPadding,
+                  ),
+                  sliver: SliverList.builder(
+                    itemCount: working.length,
+                    itemBuilder: (context, index) => ProcessManagerWorkCard(
+                      enableLotPause: widget.enableLotPause,
+                      item: working[index],
+                      key: ValueKey(working[index].visitId),
+                      repository: widget.repository.workRepository,
+                      service: widget.service,
+                      enabled: !_busy,
+                      revision: _feed.revision,
+                      placementScan: _placementScans[working[index].visitId],
+                      onPlacementScanUsed: () =>
+                          _placementScans.remove(working[index].visitId),
+                      onChanged: () => _feed.load(reset: true),
+                      onBusyChanged: (busy) {
+                        if (mounted) setState(() => _processingWork = busy);
+                      },
+                      onRetrieve:
+                          _busy ||
+                              working[index].locationType != 'STORAGE' ||
+                              working[index].locationId == null
+                          ? null
+                          : () => _retrieve(working[index]),
+                    ),
+                  ),
+                ),
+              if (ready.isNotEmpty) ...[
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.listHorizontalPadding,
+                  ),
+                  sliver: SliverList.builder(
+                    itemCount: ready.length,
+                    itemBuilder: (context, index) => ProcessManagerDispatchCard(
+                      item: ready[index],
+                      dispatching:
+                          _dispatch.dispatchingLotId == ready[index].lotId,
+                      onLink: _busy ? null : () => _linkTrolley(ready[index]),
+                      onDispatch: _busy
+                          ? null
+                          : () => _dispatchLot(ready[index]),
+                    ),
+                  ),
+                ),
+              ],
+              if (_feed.failed && _feed.items.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: ListingPaginationFooter(
+                    error: labels.incomingLotsFailed,
+                    onRetry: _feed.loading || _busy ? null : _feed.retry,
+                  ),
+                ),
+              if (_feed.loading &&
+                  !_feed.refreshing &&
+                  !_feed.backgroundRefresh)
+                const SliverToBoxAdapter(
+                  child: ListingPaginationFooter(loading: true, onRetry: null),
+                ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AppTheme.listBottomSpacing),
               ),
-            if (!_loading && _hasMore)
-              TextButton(
-                onPressed: _load,
-                child: Text(labels.incomingLotsMore),
-              ),
-            OutlinedButton(
-              onPressed: _loading ? null : () => _load(reset: true),
-              child: Text(labels.incomingLotsRefresh),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 }

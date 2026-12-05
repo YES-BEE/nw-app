@@ -5,6 +5,7 @@ String statusLabel(Object? value, AppLocalizations strings) {
   if (words.isEmpty) return strings.unknownStatus;
   return switch (words) {
     'READY' => strings.statusReady,
+    'DISPATCHED' => strings.statusDispatched,
     'AT_STATION' => strings.statusAtStation,
     'READY_FOR_DISPATCH' => strings.statusReadyForDispatch,
     'COMPLETED' => strings.statusCompleted,

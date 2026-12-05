@@ -16,16 +16,22 @@ class LotsPage extends StatefulWidget {
     required this.onBack,
     required this.onLogout,
     required this.onChangeStyle,
+    this.headerActions = const [],
+    this.active = true,
     this.onLinkTrolley,
-    this.onDelinkTrolley,
+    this.onReassignTrolley,
+    this.dispatchOnLink = false,
     super.key,
   });
   final LotsController controller;
   final VoidCallback onBack;
   final VoidCallback onLogout;
   final VoidCallback onChangeStyle;
+  final List<Widget> headerActions;
+  final bool active;
   final ValueChanged<Lot>? onLinkTrolley;
-  final ValueChanged<Lot>? onDelinkTrolley;
+  final ValueChanged<Lot>? onReassignTrolley;
+  final bool dispatchOnLink;
 
   @override
   State<LotsPage> createState() => _LotsPageState();
@@ -47,24 +53,19 @@ class _LotsPageState extends State<LotsPage> {
       final state = widget.controller;
       final lots = state.lots;
       final labels = AppLocalizations.of(context);
-      ChoiceChip linkFilterChip(String label, bool trolleyLinked) => ChoiceChip(
-        label: Text(label),
-        selected: state.trolleyLinked == trolleyLinked,
-        onSelected: (_) => state.setTrolleyLinked(trolleyLinked),
-        visualDensity: VisualDensity.compact,
-        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-        backgroundColor: AppColors.secondaryActionBackground,
-        selectedColor: AppColors.styleCardBorder,
-        labelStyle: const TextStyle(color: AppColors.paper),
-        checkmarkColor: AppColors.paper,
-        side: const BorderSide(color: AppColors.styleCardBorder),
-      );
+      Widget linkFilterChip(String label, bool trolleyLinked) =>
+          ListingFilterChip(
+            label: label,
+            selected: state.trolleyLinked == trolleyLinked,
+            onSelected: () => state.setTrolleyLinked(trolleyLinked),
+          );
 
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
+        headerActions: widget.headerActions,
         onBack: widget.onBack,
         body: InfiniteScrollView(
+          active: widget.active,
           showScrollToTop: true,
           key: PageStorageKey('lots-${state.styleId}'),
           canLoadMore:
@@ -173,12 +174,14 @@ class _LotsPageState extends State<LotsPage> {
                 itemCount: lots.length,
                 itemBuilder: (context, index) => LotListItem(
                   lot: lots[index],
+                  styleNumber: state.styleNumber,
+                  dispatchOnLink: widget.dispatchOnLink,
+                  onReassign: widget.onReassignTrolley == null
+                      ? null
+                      : () => widget.onReassignTrolley!(lots[index]),
                   onLink: widget.onLinkTrolley == null
                       ? null
                       : () => widget.onLinkTrolley!(lots[index]),
-                  onDelink: widget.onDelinkTrolley == null
-                      ? null
-                      : () => widget.onDelinkTrolley!(lots[index]),
                 ),
               ),
             ),

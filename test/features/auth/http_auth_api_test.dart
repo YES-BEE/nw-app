@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -21,17 +22,193 @@ Map<String, Object?> profileResponse() => {
   'must_change_password': false,
   'initial_password_expires_at': null,
   'clientType': 'PAD',
+  'role': 'PROCESS_MANAGER',
+  'modules': [],
 };
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('profile reads module keys from the backend module records', () async {
+    final api = HttpAuthApi(
+      baseUrl: 'https://backend.example',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            ...profileResponse(),
+            'role': 'STYLE_CONFIGURATOR',
+            'modules': [
+              {'key': 'tags', 'name': 'Tag Management', 'built_in': true},
+              {'key': 'lots', 'name': 'Lots', 'built_in': true},
+              {'key': 'tags', 'name': 'Duplicate key', 'built_in': true},
+            ],
+          }),
+          200,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    final profile = await api.profile('access');
+    expect(profile.moduleKeys, {'tags', 'lots'});
+    expect(profile.hasModule('tags'), isTrue);
+    expect(profile.hasModule('storage'), isFalse);
+    expect(() => profile.moduleKeys.add('storage'), throwsUnsupportedError);
+  });
+
+  test('missing modules are rejected and empty modules grant no access', () {
+    for (final extra in <Map<String, Object?>>[
+      {'modules': []},
+    ]) {
+      final profile = AuthProfile.fromResponse({
+        ...profileResponse(),
+        'role': 'STYLE_CONFIGURATOR',
+        'permissions': ['CONFIGURE'],
+        ...extra,
+      });
+      expect(profile.hasModule('tags'), isFalse);
+    }
+    final missing = profileResponse()..remove('modules');
+    expect(() => AuthProfile.fromResponse(missing), throwsA(isA<ApiFailure>()));
+    expect(
+      () => AuthProfile.fromResponse({...profileResponse(), 'modules': null}),
+      throwsA(isA<ApiFailure>()),
+    );
+  });
+
+  test('malformed module grants are rejected', () {
+    for (final modules in <Object>[
+      'tags',
+      ['tags'],
+      [
+        {'name': 'tags'},
+      ],
+      [
+        {'key': ''},
+      ],
+    ]) {
+      expect(
+        () => AuthProfile.fromResponse({
+          ...profileResponse(),
+          'modules': modules,
+        }),
+        throwsA(
+          isA<ApiFailure>().having(
+            (error) => error.kind,
+            'kind',
+            ApiFailureKind.invalidResponse,
+          ),
+        ),
+      );
+    }
+  });
+
+  test('scan API errors prefer detail and preserve backend wording', () async {
+    final api = HttpAuthApi(
+      baseUrl: 'https://backend.example',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'detail': 'Tag 04:AB is retired and cannot be used.',
+            'message': 'Different message',
+            'title': 'Conflict',
+            'code': 'NFC_RETIRED',
+          }),
+          409,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    await expectLater(
+      api.request(
+        'access',
+        'nfc/resolve',
+        method: 'POST',
+        body: {'uid': '04:AB'},
+      ),
+      throwsA(
+        isA<ApiFailure>().having(
+          (error) => error.message,
+          'message',
+          'Tag 04:AB is retired and cannot be used.',
+        ),
+      ),
+    );
+  });
+
+  test('error aliases cannot replace the ProblemDetail detail field', () async {
+    for (final key in ['message', 'title', 'error']) {
+      final api = HttpAuthApi(
+        baseUrl: 'https://backend.example',
+        client: MockClient(
+          (_) async => http.Response(jsonEncode({key: 'Alias message'}), 409),
+        ),
+      );
+      addTearDown(api.close);
+      await expectLater(
+        api.request(
+          'access',
+          'nfc/resolve',
+          method: 'POST',
+          body: {'uid': '04AA'},
+        ),
+        throwsA(
+          isA<ApiFailure>()
+              .having(
+                (error) => error.kind,
+                'kind',
+                ApiFailureKind.invalidResponse,
+              )
+              .having((error) => error.message, 'message', isNull),
+        ),
+      );
+    }
+  });
+
+  test('ProblemDetail fieldErrors preserve tag editor field names', () async {
+    final api = HttpAuthApi(
+      baseUrl: 'https://backend.example',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'detail': 'Request validation failed',
+            'fieldErrors': {
+              'name': 'Name is required',
+              'uid': 'UID is required',
+            },
+          }),
+          400,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    await expectLater(
+      api.request(
+        'access',
+        'nfc-tags',
+        method: 'POST',
+        body: {'name': '', 'uid': ''},
+      ),
+      throwsA(
+        isA<ApiFailure>().having((error) => error.fieldErrors, 'fieldErrors', {
+          'name': 'Name is required',
+          'uid': 'UID is required',
+        }),
+      ),
+    );
+  });
+
   test('debug launches load the backend from the bundled config', () async {
+    final config =
+        jsonDecode(await rootBundle.loadString('config/development.json'))
+            as Map<String, dynamic>;
+    final configuredBase = Uri.parse(config['API_BASE_URL'] as String);
     final api = await HttpAuthApi.fromConfiguration(
       client: MockClient((request) async {
         expect(
           request.url.toString(),
-          'http://192.168.0.200/api/v1/auth/login',
+          configuredBase
+              .resolve('/api/${config['API_VERSION']}/auth/login')
+              .toString(),
         );
         expect(jsonDecode(request.body)['clientType'], 'PAD');
         return http.Response(jsonEncode(loginResponse()), 200);

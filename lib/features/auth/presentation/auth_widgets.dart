@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/auth_models.dart';
+import 'pin_input.dart';
 
 extension LocalizedApiFailure on ApiFailure {
   String localize(AppLocalizations strings, {bool changingPassword = false}) =>
@@ -154,19 +155,20 @@ class AuthShell extends StatelessWidget {
   );
 }
 
-class AuthField extends StatefulWidget {
+class AuthField extends StatelessWidget {
   const AuthField({
     required this.label,
     required this.hint,
     required this.controller,
     required this.requiredMessage,
     required this.onChanged,
-    this.password = false,
+    this.pin = false,
     this.enabled = true,
     this.serverError,
     this.autofillHints,
     this.textInputAction = TextInputAction.next,
     this.onSubmitted,
+    this.focusNode,
     super.key,
   });
 
@@ -175,71 +177,58 @@ class AuthField extends StatefulWidget {
   final TextEditingController controller;
   final String requiredMessage;
   final VoidCallback onChanged;
-  final bool password;
+  final bool pin;
   final bool enabled;
   final String? serverError;
   final Iterable<String>? autofillHints;
   final TextInputAction textInputAction;
   final VoidCallback? onSubmitted;
-
-  @override
-  State<AuthField> createState() => _AuthFieldState();
-}
-
-class _AuthFieldState extends State<AuthField> {
-  bool _visible = false;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
+    if (pin) {
+      return PinInput(
+        label: label,
+        hint: hint,
+        controller: controller,
+        requiredMessage: requiredMessage,
+        onChanged: onChanged,
+        enabled: enabled,
+        serverError: serverError,
+        autofillHints: autofillHints,
+        textInputAction: textInputAction,
+        onSubmitted: onSubmitted,
+        focusNode: focusNode,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ExcludeSemantics(
-          child: Text(
-            widget.label,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
+          child: Text(label, style: Theme.of(context).textTheme.titleSmall),
         ),
         const SizedBox(height: 10),
         Semantics(
-          label: widget.label,
+          label: label,
           child: TextFormField(
-            controller: widget.controller,
-            enabled: widget.enabled,
-            obscureText: widget.password && !_visible,
+            controller: controller,
+            focusNode: focusNode,
+            enabled: enabled,
             autocorrect: false,
             enableSuggestions: false,
-            autofillHints: widget.autofillHints,
-            textInputAction: widget.textInputAction,
+            autofillHints: autofillHints,
+            textInputAction: textInputAction,
             onFieldSubmitted: (_) {
-              if (widget.enabled) widget.onSubmitted?.call();
+              if (enabled) onSubmitted?.call();
             },
-            validator: (value) => value == null || value.trim().isEmpty
-                ? widget.requiredMessage
-                : null,
-            onChanged: (_) => widget.onChanged(),
+            validator: (value) =>
+                value == null || value.trim().isEmpty ? requiredMessage : null,
+            onChanged: (_) => onChanged(),
             decoration: InputDecoration(
-              hintText: widget.hint,
-              errorText: widget.serverError,
-              prefixIcon: Icon(
-                widget.password ? Icons.lock_outline : Icons.person_outline,
-              ),
-              suffixIcon: widget.password
-                  ? IconButton(
-                      tooltip: _visible
-                          ? strings.hidePassword
-                          : strings.showPassword,
-                      onPressed: widget.enabled
-                          ? () => setState(() => _visible = !_visible)
-                          : null,
-                      icon: Icon(
-                        _visible
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                    )
-                  : null,
+              hintText: hint,
+              errorText: serverError,
+              prefixIcon: const Icon(Icons.person_outline),
             ),
           ),
         ),

@@ -31,6 +31,8 @@ void main() {
     () {
       final style = ProductionStyle.fromJson({
         'id': 'style',
+        'style_number': 'STYLE-01',
+        'status': 'RELEASED',
         'lot_count': 20,
         'lot_quantity': 100,
         'total_quantity': 1775,
@@ -39,17 +41,19 @@ void main() {
       expect(
         ProductionStyle.fromJson({
           'id': 'style',
+          'style_number': 'STYLE-01',
+          'status': 'RELEASED',
           'total_quantity': 0,
         }).totalQuantity,
         0,
       );
       expect(
-        ProductionStyle.fromJson({
+        () => ProductionStyle.fromJson({
           'id': 'style',
           'lot_count': 20,
           'lot_quantity': 100,
-        }).totalQuantity,
-        isNull,
+        }),
+        throwsFormatException,
       );
     },
   );
@@ -63,13 +67,19 @@ void main() {
     expect(
       () => Page<Lot>.fromJson({
         'items': [null],
+        'page': 0,
+        'size': 20,
         'totalElements': 1,
       }, Lot.fromJson),
       throwsFormatException,
     );
     expect(
-      () =>
-          Page<Lot>.fromJson({'items': [], 'totalElements': -1}, Lot.fromJson),
+      () => Page<Lot>.fromJson({
+        'items': [],
+        'page': 0,
+        'size': 20,
+        'totalElements': -1,
+      }, Lot.fromJson),
       throwsFormatException,
     );
   });

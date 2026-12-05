@@ -4,6 +4,34 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_theme.dart';
 
+class ListingFilterChip extends StatelessWidget {
+  const ListingFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onSelected;
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    label: Text(label),
+    selected: selected,
+    onSelected: onSelected == null ? null : (_) => onSelected!(),
+    visualDensity: VisualDensity.compact,
+    labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    backgroundColor: AppColors.secondaryActionBackground,
+    selectedColor: AppColors.styleCardBorder,
+    labelStyle: const TextStyle(color: AppColors.paper),
+    checkmarkColor: AppColors.paper,
+    side: const BorderSide(color: AppColors.styleCardBorder),
+  );
+}
+
 class ListingSearchField extends StatelessWidget {
   const ListingSearchField({
     required this.controller,

@@ -15,18 +15,26 @@ class LotsController extends ChangeNotifier {
     required this.styleId,
     required this.styleNumber,
     this.pageSize = 10,
+    this.initialStageOnly = false,
   }) : _repository = repository;
 
   final LotsRepository _repository;
   final String styleId;
   final String styleNumber;
   final int pageSize;
+  final bool initialStageOnly;
   bool get initialLoading => loading == LotsLoading.initial;
   List<Lot> _lots = [];
   bool _trolleyLinked = false;
   bool get trolleyLinked => _trolleyLinked;
-  List<Lot> get lots =>
-      List.unmodifiable(_lots.where((lot) => lot.linked == _trolleyLinked));
+  List<Lot> get lots => List.unmodifiable(
+    _lots.where(
+      (lot) => initialStageOnly
+          ? lot.currentRouteSequence == 1 &&
+                lot.status == (_trolleyLinked ? 'DISPATCHED' : 'READY')
+          : lot.linked == _trolleyLinked,
+    ),
+  );
   LotsLoading? loading = LotsLoading.initial;
   bool get busy => loading != null;
   bool hasMore = false;
@@ -40,9 +48,15 @@ class LotsController extends ChangeNotifier {
 
   bool _current(int version) => !_disposed && version == _version;
 
-  void setTrolleyLinked(bool value) {
+  Future<void> setTrolleyLinked(bool value) async {
     if (_disposed || value == _trolleyLinked) return;
     _trolleyLinked = value;
+    if (initialStageOnly) {
+      _lots = [];
+      hasMore = false;
+      await refresh();
+      return;
+    }
     notifyListeners();
   }
 
@@ -51,6 +65,11 @@ class LotsController extends ChangeNotifier {
     final index = _lots.indexWhere((item) => item.id == lot.id);
     if (index < 0) return;
     _lots[index] = lot;
+    if (initialStageOnly &&
+        lot.status != (_trolleyLinked ? 'DISPATCHED' : 'READY')) {
+      await refresh();
+      return;
+    }
     notifyListeners();
   }
 
@@ -72,6 +91,9 @@ class LotsController extends ChangeNotifier {
         page: 0,
         size: pageSize,
         search: search,
+        status: initialStageOnly
+            ? (_trolleyLinked ? 'DISPATCHED' : 'READY')
+            : null,
       );
       if (!_current(version)) return;
       _lots = List.of(batch.items);
@@ -100,6 +122,9 @@ class LotsController extends ChangeNotifier {
         page: _nextPage,
         size: pageSize,
         search: search,
+        status: initialStageOnly
+            ? (_trolleyLinked ? 'DISPATCHED' : 'READY')
+            : null,
       );
       if (!_current(version)) return;
       _lots.addAll(batch.items);

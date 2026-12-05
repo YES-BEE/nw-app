@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/production_workspace.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
 import 'package:nw_pad/app/app_theme.dart';
+import 'package:nw_pad/features/lots/presentation/widgets/lot_location_field.dart';
+import 'package:nw_pad/features/lots/presentation/widgets/lot_list_item.dart';
 
 import '../../support/auth_fakes.dart';
 import '../../support/production_api_fake.dart';
@@ -17,15 +19,21 @@ void main() {
     'paging continues when the first page contains only linked lots',
     (tester) async {
       final api = ProductionApiFake()..paginateLots = true;
-      api.pendingResponses['styles/style-1/lots?page=0&size=10'] =
+      api.pendingResponses['styles/style-1/lots?page=0&size=10&status=READY'] =
           Completer<Map<String, Object?>>()..complete({
             'items': [
               {
                 'id': 'linked',
                 'lot_number': 'LINKED-LOT',
+                'current_location_type': 'TROLLEY',
+                'current_route_sequence': 1,
+                'status': 'DISPATCHED',
                 'trolley_id': 'trolley',
+                'trolley_code': 'Trolley 01',
               },
             ],
+            'page': 0,
+            'size': 20,
             'totalElements': 2,
           });
       final auth = AuthController(api: api, store: MemorySessionStore());
@@ -48,8 +56,8 @@ void main() {
         findsNothing,
       );
       expect(api.resourceRequests.where((path) => path.contains('/lots')), [
-        'styles/style-1/lots?page=0&size=10',
-        'styles/style-1/lots?page=1&size=10',
+        'styles/style-1/lots?page=0&size=10&status=READY',
+        'styles/style-1/lots?page=1&size=10&status=READY',
       ]);
       await tester.pumpWidget(const SizedBox());
       auth.dispose();
@@ -80,7 +88,7 @@ void main() {
     expect(find.text('Search lots'), findsOneWidget);
     final gate = Completer<Map<String, Object?>>();
     const searchPath =
-        'styles/style-1/lots?page=0&size=10&search=denim+%26+blue';
+        'styles/style-1/lots?page=0&size=10&search=denim+%26+blue&status=READY';
     api.pendingResponses[searchPath] = gate;
     await tester.enterText(find.byType(TextField), ' denim & blue ');
     await tester.pump(const Duration(milliseconds: 400));
@@ -104,19 +112,25 @@ void main() {
         {
           'id': 'match-0',
           'lot_number': 'MATCH-0',
+          'current_route_sequence': 1,
+          'status': 'READY',
           'current_location_type': 'STORAGE',
+          'storage_unit_code': 'SU-001',
         },
       ],
+      'page': 0,
+      'size': 20,
       'totalElements': 2,
     });
     await tester.pumpAndSettle();
     expect(find.text('MATCH-0'), findsOneWidget);
-    expect(find.text('Current location: Storage'), findsNWidgets(2));
+    expect(find.text('Current location'), findsNWidgets(2));
+    expect(find.text('Storage Unit SU-001'), findsNWidgets(2));
     expect(find.text('Trolley: Not linked'), findsNothing);
 
     expect(
       api.resourceRequests.last,
-      'styles/style-1/lots?page=1&size=10&search=denim+%26+blue',
+      'styles/style-1/lots?page=1&size=10&search=denim+%26+blue&status=READY',
     );
     expect(find.text('MATCH-0'), findsOneWidget);
     expect(find.text('MATCH-1'), findsOneWidget);
@@ -128,7 +142,10 @@ void main() {
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(api.resourceRequests.last, 'styles/style-1/lots?page=0&size=10');
+    expect(
+      api.resourceRequests.last,
+      'styles/style-1/lots?page=0&size=10&status=READY',
+    );
     expect(find.text('LOT-01'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();
@@ -189,7 +206,22 @@ void main() {
     expect(find.text('Trolley: T-02'), findsNothing);
     await tester.tap(find.text('Linked'));
     await tester.pumpAndSettle();
-    expect(find.text('Trolley: T-02'), findsOneWidget);
+    expect(find.text('Trolley: T-02'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(LotLocationField),
+        matching: find.text('T-02'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('T-02'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(LotListItem),
+        matching: find.text('Linked'),
+      ),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();
@@ -215,7 +247,7 @@ void main() {
     expect(find.text('LOT-01'), findsNothing);
     expect(find.byIcon(Icons.style_outlined), findsOneWidget);
     expect(find.text('20'), findsOneWidget);
-    expect(find.text('1775'), findsOneWidget);
+    expect(find.text('1775 kg'), findsOneWidget);
     expect(find.text('Total quantity'), findsOneWidget);
     expect(find.text('Qty per lot'), findsNothing);
     expect(
@@ -233,20 +265,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('LOT-01'), findsOneWidget);
     expect(find.text('Trolley: Not linked'), findsNothing);
-    expect(find.text('Current location: Process Area'), findsOneWidget);
+    expect(find.text('Process Area'), findsOneWidget);
+    expect(find.byType(LotLocationField), findsNWidgets(2));
 
     expect(find.text('LOT-02'), findsOneWidget);
-    expect(find.text('Quantity: 100'), findsOneWidget);
-    expect(find.text('Quantity: 50'), findsOneWidget);
-    expect(find.text('Status: Ready'), findsNWidgets(2));
+    expect(find.text('100 kg'), findsOneWidget);
+    expect(find.text('50 kg'), findsOneWidget);
+    expect(find.text('Ready'), findsNWidgets(2));
     expect(api.resourceRequests.where((path) => path.contains('/lots')), [
-      'styles/style-1/lots?page=0&size=10',
-      'styles/style-1/lots?page=1&size=10',
+      'styles/style-1/lots?page=0&size=10&status=READY',
+      'styles/style-1/lots?page=1&size=10&status=READY',
     ]);
     final requestCount = api.resourceRequests.length;
-    final linkButton = find.widgetWithText(FilledButton, 'Link trolley').first;
+    final linkButton = find
+        .widgetWithText(FilledButton, 'Link trolley & dispatch')
+        .first;
     expect(tester.widget<FilledButton>(linkButton).onPressed, isNull);
-    await tester.tap(find.text('Link trolley').first);
+    await tester.tap(find.text('Link trolley & dispatch').first);
     await tester.pumpAndSettle();
     expect(api.resourceRequests.length, requestCount);
     expect(find.byType(SimpleDialog), findsNothing);

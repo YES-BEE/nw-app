@@ -6,34 +6,52 @@ class Lot {
     this.number = '—',
     this.quantity,
     this.status = '',
-    this.currentLocation = '',
+    this.currentLocation,
+    this.currentLocationName,
     this.storageUnitCode,
     this.trolleyId,
     this.trolleyCode,
+    this.currentRouteSequence,
   });
 
   final String id;
   final String number;
   final int? quantity;
   final String status;
-  final String currentLocation;
+  final String? currentLocation;
+  final String? currentLocationName;
   final String? storageUnitCode;
   final String? trolleyId;
   final String? trolleyCode;
+  final int? currentRouteSequence;
   bool get linked => trolleyId != null;
   bool get _canChangeTrolley =>
       const {'READY', 'AT_STATION', 'READY_FOR_DISPATCH'}.contains(status);
   bool get canLink => !linked && _canChangeTrolley;
-  bool get canDelink => linked && _canChangeTrolley;
+  bool get canReassign =>
+      linked && status == 'DISPATCHED' && currentRouteSequence == 1;
+  Lot withLocationName(String? name) => Lot(
+    id: id,
+    number: number,
+    quantity: quantity,
+    status: status,
+    currentLocation: currentLocation,
+    currentLocationName: name,
+    storageUnitCode: storageUnitCode,
+    trolleyId: trolleyId,
+    trolleyCode: trolleyCode,
+    currentRouteSequence: currentRouteSequence,
+  );
 
   factory Lot.fromJson(Map<String, Object?> json) => Lot(
     id: jsonId(json),
-    number: jsonString(json, 'lot_number') ?? '—',
+    number: jsonRequiredString(json, 'lot_number'),
     quantity: jsonInt(json, 'quantity'),
-    status: jsonString(json, 'status') ?? '',
-    currentLocation: (jsonString(json, 'current_location_type') ?? '').trim(),
-    storageUnitCode: jsonString(json, 'storage_unit_code')?.trim(),
+    status: jsonRequiredString(json, 'status'),
+    currentLocation: jsonString(json, 'current_location_type'),
+    storageUnitCode: jsonString(json, 'storage_unit_code'),
     trolleyId: jsonString(json, 'trolley_id'),
     trolleyCode: jsonString(json, 'trolley_code')?.trim(),
+    currentRouteSequence: jsonInt(json, 'current_route_sequence'),
   );
 }

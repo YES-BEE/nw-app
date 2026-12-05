@@ -45,6 +45,10 @@ lib/
     domain/                    Typed style model
     data/                      Paged style API requests and response mapping
     presentation/              Styles controller, search/list page and style card
+  features/tags/
+    domain/                    Registered NFC tag model
+    data/                      Existing NW Track tag lifecycle API
+    presentation/              Tag list controller, NFC onboarding and editor
   features/lots/
     domain/                    Typed lot model and trolley-link failure codes
     data/                      Paged, searchable lots for a selected style
@@ -67,6 +71,10 @@ controllers, and handles navigation. Each page renders controller state and
 forwards user events; API calls, paging, debounce, errors, and cancellation live
 in controllers and repositories. The styles page stays mounted when viewing
 lots, preserving its search, loaded pages, and scroll position when returning.
+Style cards read `total_quantity` directly from the paginated `/styles` response.
+The backend calculates the actual sum of lot quantities, matching style details,
+and returns zero when no lot quantity is available. Loading a style page makes
+one listing request and no per-style detail requests.
 Both lists share the header, loading widgets, and spacing in `AppTheme` (24px
 between cards and 16px of extra bottom space). Trolley-link buttons are
 enabled for eligible unlinked lots. They open the NFC bottom sheet, validate
@@ -74,39 +82,127 @@ the scanned trolley tag on the server, and remove the lot after linking. This us
 `PUT /lots/{id}/trolley` endpoints. PAD Style Configurator access is scoped to
 these actions; the backend still enforces lot ownership and trolley availability.
 
+Style Configurators can open **Tag management** from the NFC icon in either
+listing header when their current `/auth/me` profile grants the `tags` module.
+Missing or empty grants hide the entry; updated profile grants also close an
+open tag screen if access is removed. Scan a physical tag, enter its name, and save it using
+`POST /nfc-tags`; unknown tags are registered without calling `/nfc/resolve`.
+The tag screen supports server search, infinite paging, editing,
+deletion, and restoring deleted tags. Asset icons identify the tag type; Edit,
+Delete and Restore icon actions appear at the top right of their tag cards.
+`TAG_PAGE_SIZE` controls its initial and
+subsequent page size (default 10). New tags are unassigned and available for the
+existing NW Track asset configuration workflows. Assigned tags cannot be deleted
+until unassigned; backend error details appear directly in the app.
+The backend must include PAD Style Configurator access to the existing tag
+endpoints, with the `tags` module and `CONFIGURE` permission still required.
+
 `AuthenticatedApiClient` receives its resource transport and session authorizer
 through dependency injection. `AuthController` owns session refresh and logout;
 feature repositories do not depend on it. API JSON is parsed into typed models
 at the repository boundary. Repositories return failure codes, while presentation
 maps those codes to localized messages in `lib/l10n/app_en.arb`.
 
-Lot requests include `trolleyLinked=false` on the existing style-lots endpoint.
-The backend filters active trolley assignments before search totals and paging.
-After linking, the controller reloads the previously loaded range when more
-pages remain, so shifted offsets cannot skip a lot. The selected style, search,
-and visible list remain in place while this happens. The optional backend filter
-does not change clients that omit it; a local visibility guard also prevents
-linked rows from appearing when using an older server.
+Style Configurator lot pages accept READY or DISPATCHED status and require route sequence exactly 1.
+Missing or null sequences are excluded. Linked/Unlinked chips partition these
+lots by status alone: READY is Unlinked and DISPATCHED is Linked, regardless of trolley_id. Other statuses and later-route lots are excluded
+from both views, including after trolley release, refresh and reopening. Status
+filtering runs before backend pagination. Linking restarts the selected page so
+the remaining lots are not skipped when records move to Linked. Linked cards
+offer **Reassign trolley** until the first Process Manager acceptance; no Delink
+action is exposed in NW Pad.
+
+Style Configurator READY lot cards expose **Link trolley & dispatch**: the
+existing trolley-linking API now automatically dispatches a READY lot. The
+confirmed DISPATCHED response moves the card into Linked while its route sequence remains 1.
+They do not make a separate `POST /lots/{id}/dispatch` request, which the backend
+blocks for this role. Process Managers retain separate linking and dispatch
+actions for their completed station work.
+
+Assigned, on-shift Process Managers see the resulting notification in Incoming
+lots. That view refreshes every 15 seconds while foregrounded and on resume,
+retains its loaded pages, and pauses polling during NFC receipt operations.
+Both roles share the same lot-card surface, header, typography, spacing,
+button sizing and current-location field. A normal Current location label sits
+above the bold actual location value, without a row background or border.
+Trolley codes come from the lot or live notification response; other asset names use existing scoped
+asset reads. Active Process Manager cards show the loaded current process name.
+When a name cannot be read, the field falls back to the provided location type.
+Incoming lots uses the same listing-header refresh icon.
+The main Process Manager list is the notification feed, grouped into one card
+per lot, using the same infinite scrolling and scroll-to-top button as the style
+and lot listings. Further pages load automatically near the end; failed pages
+offer Retry while keeping loaded cards visible.
+There is no separate notification sheet. The header bell shows the
+number of loaded incoming and ready-for-dispatch cards, counting each lot once.
+Each card offers its
+status-based receive, trolley-link or dispatch action directly.
+The feed uses the live lot status, route, visit, trolley and progress returned by
+`GET /notifications`; it does not make per-card `GET /lots/{id}` requests.
+Each refresh checks `/auth/me` for active, on-shift process/station assignments.
+Cards require a matching live notification destination and current route step,
+plus live embedded executions for one of the manager's own processes. Completed/skipped
+work is hidden unless the lot is ready for trolley linking and dispatch.
+Dispatched visits and later-route lots disappear on subsequent refreshes and
+after app restart; a later valid return to the same manager is a separate visit.
+The updated backend overlays live fields onto older stored notifications too.
+Malformed responses missing destination/route identity are excluded.
+Backend record counts still drive paging when
+a page's cards are filtered out. The required `processExecutions` array is parsed
+from each notification and filtered by the manager's current on-shift assignments.
+Cards reuse those executions without per-notification station-visit requests.
+Quantity, trolley and destination data are accepted
+from the expanded live notification payload, including progress and next-process
+text. Current/next process summaries also accept NFC mode, quality and reason.
+For device work, live `currentMachineId`/`currentMachineName` identify the active
+machine and supply Current location across refresh and reopening. Successful
+machine placement uses the resolved tag name until Start creates machine usage.
+Missing or malformed execution arrays fail response validation without a request
+fallback. Successful process actions refresh the notification feed directly;
+they do not trigger a station-visit execution read. The existing
+15-second polling and post-action refresh fetch current notification values.
+Incoming cards require `DISPATCHED` status, independent of event type.
+Process Managers also see Ready for dispatch lots when their current status is
+`READY_FOR_DISPATCH`. They can link a trolley through the operator
+`POST /lots/{id}/trolley-link` API, then use the green Dispatch action.
+`POST /lots/{id}/dispatch` chooses the next station and emits the existing
+incoming-lot notification. Completed final lots have no dispatch action.
+Active `AT_STATION`, `IN_PROCESS`, `IN_STORAGE` and `AT_QC` lots remain in the main
+list and bell count. Process actions appear directly inside each lot card, with
+no Manage processes button or process sheet. Cards use assigned embedded executions and
+support NFC start (process or one device), pause, resume, unblock and completion.
+Start, Pause, Resume and Complete use concise labels with icons. Pause is amber and Complete is green. Ready lots show Link trolley until linked,
+then show Dispatch; an unlinked lot has no disabled Dispatch button.
+A successful process/device placement scan is retained in memory for the same
+visit and execution. Start reuses that UID when it matches the process NFC mode,
+so no second scan is needed. Evidence is consumed on the first start attempt;
+other processes, incompatible tag types and sessions without that evidence still
+use the backend-required scan. Nothing is persisted across logout or restart.
+Lot cards use the attached compact design: a colored state edge and badge,
+quantity and location on one row, and a blue/teal current-to-next process panel.
+Their shared responsive height matches style cards at the same width and text
+scale, with 48 dp action buttons. Extra assigned process actions remain available
+by scrolling the action row horizontally. Accept is blue, Start teal, Pause amber,
+Resume purple and Complete green.
+Quality Complete opens a bottom sheet to collect passed/rejected quantities and
+remarks, keeping the listing cards equal in height. The sheet retains entered
+values and backend errors on failure, and closes on successful completion. Backend
+errors are shown verbatim when supplied. Stored lots with a storage-unit location
+can be retrieved by scanning a trolley through the existing retrieval endpoint.
+Receiving and every process action refresh lot status immediately, so a ready
+lot can be linked to a trolley and dispatched next from the same listing.
+Notifications are parsed into typed models in the notifications feature; the
+NFC placement flow remains in the lots feature. Accept and place scans the
+destination once and submits it to the backend, which validates eligibility.
+Storage-area tags send `destinationType: STORAGE_AREA` with `storageAreaId`
+directly from the tag response. This requires backend migration V14 and the
+updated placement service. Storage-unit tags continue to send `STORAGE` with
+`storageLocationId`; process and machine tags send `PROCESS_AREA` with the
+matching visit's `processExecutionId`.
 
 The scanner has one sheet presentation with shared visual widgets. Process
-Managers use Incoming lots to verify a trolley and place its lot into a process
-or a standalone Storage Unit. Storage Units have no Station ownership; process
-and device destinations must still match the receiving Station. Process placement
-sends `destinationType: PROCESS_AREA`. Storage placement sends `STORAGE` with
-`storageUnitId`. The API checks unit availability at commit and allows one lot
-per unit. An occupied unit produces a specific message and leaves the incoming
-lot available for retry.
-
-Process Managers can open **Retrieve from storage** from Incoming lots. Scan the
-unit to load its authorized occupancy, then scan an available trolley. The app
-uses `/storage-units/{id}/occupancies` and `/storage-units/{id}/retrieve`; it never
-uses ordinary trolley linking for an `IN_STORAGE` lot. The server rechecks lot
-authorization and trolley availability. The app confirms success only when the
-response identifies the expected lot and trolley, and keeps failure feedback
-separate from successful retrieval. Hidden occupancies are not displayed.
-
-Other PAD roles retain a landing screen with scan, logout and password-change
-actions; scanning from that screen also opens the sheet.
+Managers use Incoming lots and its NFC receipt flow; other PAD roles retain
+their existing account landing screen.
 
 The lot screen's Style selector opens a searchable, paged sheet of accessible
 styles. The picker has its own styles controller so it does not change the
@@ -121,13 +217,18 @@ contract. All user-facing branding remains **NW Pad** and login always sends
 `clientType: PAD`. Accounts returned with another channel, inactive status, or
 disabled access cannot enter the scanner.
 
-1. Sign in with a username and password. The app loads `/auth/me` before granting
+The app uses full-width, masked PIN textboxes for login and credential changes.
+Inputs accept ASCII digits only and request the phone's numeric keypad. API field
+names remain `password`, `currentPassword`, and `newPassword`; leading zeros are
+preserved. Existing accounts need a four-digit credential configured on the backend.
+
+1. Sign in with a username and PIN. The app loads `/auth/me` before granting
    access or requesting a refresh token.
 2. Accounts with `must_change_password: true` or a non-null
    `initial_password_expires_at` must change their password first. No refresh
    token is issued before this change.
-3. Password change asks for the current and new passwords. Required fields are
-   checked locally; password policy and field-level errors come from the backend.
+3. Change PIN asks for the current and new four-digit PINs. Required fields and
+   digit count are checked locally; field-level backend errors are retained.
 4. After `{changed: true}`, the app discards the previous refresh token and saves
    a completion marker. It obtains a new refresh token, then reloads `/auth/me`.
    If setup fails, **Finish session setup** retries only those steps during the
@@ -165,10 +266,13 @@ example `--dart-define=STYLE_PAGE_SIZE=15`. Rebuild the app after changing it.
 including lot searches within the selected style. It also defaults to `10` and
 accepts integers from `1` to `100`, falling back to `10` for invalid values.
 Override it with `--dart-define=LOT_PAGE_SIZE=15` or the same JSON config file.
-Lot cards display `current_location_type` from the API. Stored lots use
-`storage_unit_code` to show **Storage Unit SU-001**; older responses without a
-unit code retain the generic Storage label. Missing locations show "Not
-provided". Unlinked trolleys have no placeholder text.
+
+`ENABLE_LOT_PAUSE` controls the Pause button on Process Manager lot cards and
+defaults to `false`. Set it to `true` in the configuration JSON (or use
+`--dart-define=ENABLE_LOT_PAUSE=true`) to enable pausing, then restart/rebuild the
+app. Already paused lots can still Resume when this flag is disabled.
+Lot cards display `current_location_type` from the API; missing locations show
+"Not provided". Unlinked trolleys have no placeholder text.
 
 Styles, lots, and the style-selection sheet load subsequent pages automatically
 near the bottom using Flutter's built-in scrolling. A bottom spinner indicates
@@ -299,6 +403,14 @@ Application Control restriction described below. CI explicitly generates the
 localizations before analysis and tests.
 
 ## NFC scanning
+
+Storage placement scans a standalone `STORAGE_UNIT` tag directly. Units have no
+Storage Area or owning Station; the lot's production visit controls authorization.
+The backend permits one stored lot and one active NFC tag per active unit. Occupied
+unit errors are displayed from the backend, and the scanner can read another unit.
+Lot cards display `Storage Unit <code>` using the backend's physical location code.
+Retrieve to trolley uses `/storage-units/{id}/retrieve` and the existing trolley scan.
+Storage Area scanning and the area unit picker are retired.
 
 - Foreground, user-initiated scanning through `nfc_manager` 4.x.
 - ISO 14443 and ISO 15693 polling, with a single result per session.

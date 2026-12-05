@@ -27,9 +27,13 @@ void main() {
           (index) => {
             'id': 'style-${number * 10 + index}',
             'style_number': 'STYLE-${number * 10 + index}',
+            'total_quantity': 0,
             'description': 'Style description',
+            'status': 'RELEASED',
           },
         ),
+        'page': 0,
+        'size': 20,
         'totalElements': 30,
       };
       final controller = StylesController(
@@ -118,8 +122,15 @@ void main() {
           (_) async => {
             'items': List.generate(
               10,
-              (index) => {'id': 'style-$index', 'style_number': 'STYLE-$index'},
+              (index) => {
+                'id': 'style-$index',
+                'style_number': 'STYLE-$index',
+                'total_quantity': 0,
+                'status': 'RELEASED',
+              },
             ),
+            'page': 0,
+            'size': 20,
             'totalElements': 10,
           },
         ),
