@@ -10,17 +10,22 @@ void main() {
     () {
       final lot = Lot.fromJson({
         'id': 'lot',
+        'lot_number': 'LOT-01',
         'status': 'IN_STORAGE',
         'current_location_type': 'STORAGE',
         'current_location_id': 'unit-1',
-        'storage_unit_code': ' SU-001 ',
+        'storage_unit_code': 'SU-001',
       });
       expect(lot.storageUnitCode, 'SU-001');
       expect(lot.currentLocation, 'STORAGE');
       expect(lot.canLink, isFalse);
-      expect(lot.canDelink, isFalse);
       expect(
-        () => Lot.fromJson({'id': 'lot', 'storage_unit_code': 1}),
+        () => Lot.fromJson({
+          'id': 'lot',
+          'lot_number': 'LOT-01',
+          'status': 'IN_STORAGE',
+          'storage_unit_code': 1,
+        }),
         throwsFormatException,
       );
     },

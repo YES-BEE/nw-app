@@ -194,9 +194,7 @@ lot can be linked to a trolley and dispatched next from the same listing.
 Notifications are parsed into typed models in the notifications feature; the
 NFC placement flow remains in the lots feature. Accept and place scans the
 destination once and submits it to the backend, which validates eligibility.
-Storage-area tags send `destinationType: STORAGE_AREA` with `storageAreaId`
-directly from the tag response. This requires backend migration V14 and the
-updated placement service. Storage-unit tags continue to send `STORAGE` with
+Storage-area tags are no longer supported. Storage-unit tags send `STORAGE` with
 `storageLocationId`; process and machine tags send `PROCESS_AREA` with the
 matching visit's `processExecutionId`.
 

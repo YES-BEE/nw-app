@@ -11,7 +11,6 @@ import '../../nfc/domain/nfc_service.dart';
 import '../../../app/production_workspace.dart';
 import '../../nfc/presentation/nfc_home.dart';
 import '../../lots/data/lot_receiving_repository.dart';
-import '../../lots/data/storage_retrieval_repository.dart';
 import '../../lots/presentation/lot_receiving_page.dart';
 import 'auth_controller.dart';
 import 'change_password_page.dart';
@@ -92,9 +91,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
               ? LotReceivingPage(
                   enableLotPause: widget.settings.enableLotPause,
                   repository: LotReceivingRepository(widget.resourceClient),
-                  storageRepository: StorageRetrievalRepository(
-                    widget.resourceClient,
-                  ),
                   service: widget.nfcService,
                   onLogout: () => unawaited(auth.logout()),
                 )
