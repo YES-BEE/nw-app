@@ -19,9 +19,6 @@ import '../data/lot_receiving_repository.dart';
 import '../domain/incoming_lot.dart';
 import '../domain/lot.dart';
 import '../domain/placement_scan.dart';
-import '../domain/storage_unit.dart';
-import 'storage_units_controller.dart';
-import 'storage_unit_picker_sheet.dart';
 import 'process_manager_dispatch_controller.dart';
 import 'lot_dispatch_messages.dart';
 import 'trolley_scan_sheet.dart';
@@ -62,7 +59,6 @@ class _LotReceivingPageState extends State<LotReceivingPage>
   Timer? _notificationPoll;
   ModalBottomSheetRoute<bool>? _scanRoute;
   ModalBottomSheetRoute<Lot>? _linkRoute;
-  ModalBottomSheetRoute<StorageUnit>? _storageUnitRoute;
   List<AppNotification> get _working => _feed.itemsByLot
       .where(
         (item) =>
@@ -162,7 +158,6 @@ class _LotReceivingPageState extends State<LotReceivingPage>
     _search.dispose();
     _notificationPoll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    _removeOwnedRoute(_storageUnitRoute);
     _removeOwnedRoute(_scanRoute);
     _removeOwnedRoute(_linkRoute);
     _feed.removeListener(_prunePlacementScans);
@@ -207,38 +202,6 @@ class _LotReceivingPageState extends State<LotReceivingPage>
     }
   }
 
-  Future<StorageUnit?> _selectStorageUnit(
-    String areaId,
-    String? areaCode,
-  ) async {
-    if (!mounted) throw const ScanCancelled();
-    final controller = StorageUnitsController(
-      repository: widget.repository.storageUnitsRepository,
-      areaId: areaId,
-    );
-    final route = ModalBottomSheetRoute<StorageUnit>(
-      builder: (_) =>
-          StorageUnitPickerSheet(controller: controller, areaCode: areaCode),
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.background,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      clipBehavior: Clip.antiAlias,
-    );
-    _storageUnitRoute = route;
-    try {
-      unawaited(controller.load());
-      final selected = await Navigator.of(context).push(route);
-      await route.completed;
-      return selected;
-    } finally {
-      _storageUnitRoute = null;
-      controller.dispose();
-    }
-  }
-
   Future<void> _receive(IncomingLot lot) async {
     if (_busy) return;
     final labels = AppLocalizations.of(context);
@@ -255,7 +218,6 @@ class _LotReceivingPageState extends State<LotReceivingPage>
           lot,
           uid,
           processes: item.processes,
-          selectStorageUnit: _selectStorageUnit,
         );
         if (mounted && scan != null) _placementScans[lot.visitId] = scan;
       });

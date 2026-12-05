@@ -115,6 +115,7 @@ void main() {
           'current_route_sequence': 1,
           'status': 'READY',
           'current_location_type': 'STORAGE',
+          'storage_unit_code': 'SU-001',
         },
       ],
       'page': 0,
@@ -124,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('MATCH-0'), findsOneWidget);
     expect(find.text('Current location'), findsNWidgets(2));
-    expect(find.text('Storage'), findsNWidgets(2));
+    expect(find.text('Storage Unit SU-001'), findsNWidgets(2));
     expect(find.text('Trolley: Not linked'), findsNothing);
 
     expect(

@@ -36,7 +36,6 @@ class ManagedTag {
       'station_id',
       'process_id',
       'machine_id',
-      'storage_area_id',
       'storage_location_id',
     ]) {
       if (json[key] != null) references[key] = requiredText(key);

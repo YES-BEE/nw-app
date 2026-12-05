@@ -1,9 +1,6 @@
 import '../domain/incoming_lot.dart';
 import '../domain/placement_scan.dart';
 import '../domain/process_execution.dart';
-import '../domain/storage_unit.dart';
-import '../../nfc/domain/nfc_service.dart';
-import 'storage_units_repository.dart';
 import '../../nfc/domain/nfc_tag.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../notifications/domain/app_notification.dart';
@@ -20,13 +17,11 @@ class LotReceivingRepository {
 
   final AuthenticatedApiClient _client;
   LotWorkRepository get workRepository => LotWorkRepository(_client);
-  StorageUnitsRepository get storageUnitsRepository =>
-      StorageUnitsRepository(_client);
 
   Future<void> retrieve(String lotId, String locationId, String uid) async {
     final tag = await _resolve(uid);
     final result = await _client.request(
-      'storage-locations/${Uri.encodeComponent(locationId)}/retrieve',
+      'storage-units/${Uri.encodeComponent(locationId)}/retrieve',
       method: 'POST',
       body: {'lotId': lotId, 'trolleyId': tag.trolleyId},
     );
@@ -79,7 +74,6 @@ class LotReceivingRepository {
     IncomingLot lot,
     String uid, {
     List<ProcessExecution>? processes,
-    StorageUnitSelector? selectStorageUnit,
   }) async {
     final tag = await _resolve(uid);
     final visit = Uri.encodeComponent(lot.visitId);
@@ -91,19 +85,6 @@ class LotReceivingRepository {
         'destinationType': 'STORAGE',
         'storageLocationId': tag.storageLocationId,
       };
-    } else if (assetType == 'STORAGE_AREA') {
-      if (selectStorageUnit == null) {
-        throw const FormatException('Storage unit selection is required');
-      }
-      final unit = await selectStorageUnit(
-        tag.storageAreaId!,
-        tag.storageAreaCode,
-      );
-      if (unit == null) throw const ScanCancelled();
-      if (unit.areaId != tag.storageAreaId || !unit.active) {
-        throw const FormatException('Invalid selected storage unit');
-      }
-      body = {'destinationType': 'STORAGE', 'storageLocationId': unit.id};
     } else if (assetType == 'PROCESS' || assetType == 'MACHINE') {
       // Translate the scanned process to the execution ID required by the API.
       // Eligibility, station and process state are validated by the backend.

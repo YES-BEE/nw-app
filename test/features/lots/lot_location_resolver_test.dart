@@ -5,6 +5,30 @@ import 'package:nw_pad/core/network/api_failure.dart';
 
 void main() {
   test(
+    'storage location uses the supplied unit code without asset lookups',
+    () async {
+      final resolver = LotLocationResolver(
+        (_) async => throw StateError('Unexpected lookup'),
+      );
+      expect(
+        await resolver.resolve({
+          'current_location_type': 'STORAGE',
+          'current_location_id': 'unit',
+          'storage_unit_code': 'SU-001',
+        }),
+        'SU-001',
+      );
+      await expectLater(
+        resolver.resolve({
+          'current_location_type': 'STORAGE',
+          'current_location_id': 'unit',
+        }),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test(
     'linked lot location uses trolley identity instead of an older process location',
     () async {
       final requests = <String>[];
@@ -52,8 +76,6 @@ void main() {
   });
   for (final resource in {
     'PROCESS_AREA': 'stations',
-    'STORAGE': 'storage-locations',
-    'STORAGE_AREA': 'storage-areas',
     'TROLLEY': 'trolleys',
   }.entries) {
     test(

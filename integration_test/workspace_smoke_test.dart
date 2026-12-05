@@ -129,7 +129,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'creator');
-    await tester.enterText(find.byType(TextFormField).at(1), 'secret');
+    await tester.enterText(find.byType(TextFormField).at(1), '1234');
     await tester.ensureVisible(find.byType(FilledButton));
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();

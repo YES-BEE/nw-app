@@ -217,13 +217,18 @@ contract. All user-facing branding remains **NW Pad** and login always sends
 `clientType: PAD`. Accounts returned with another channel, inactive status, or
 disabled access cannot enter the scanner.
 
-1. Sign in with a username and password. The app loads `/auth/me` before granting
+The app uses full-width, masked PIN textboxes for login and credential changes.
+Inputs accept ASCII digits only and request the phone's numeric keypad. API field
+names remain `password`, `currentPassword`, and `newPassword`; leading zeros are
+preserved. Existing accounts need a four-digit credential configured on the backend.
+
+1. Sign in with a username and PIN. The app loads `/auth/me` before granting
    access or requesting a refresh token.
 2. Accounts with `must_change_password: true` or a non-null
    `initial_password_expires_at` must change their password first. No refresh
    token is issued before this change.
-3. Password change asks for the current and new passwords. Required fields are
-   checked locally; password policy and field-level errors come from the backend.
+3. Change PIN asks for the current and new four-digit PINs. Required fields and
+   digit count are checked locally; field-level backend errors are retained.
 4. After `{changed: true}`, the app discards the previous refresh token and saves
    a completion marker. It obtains a new refresh token, then reloads `/auth/me`.
    If setup fails, **Finish session setup** retries only those steps during the
@@ -398,6 +403,14 @@ Application Control restriction described below. CI explicitly generates the
 localizations before analysis and tests.
 
 ## NFC scanning
+
+Storage placement scans a standalone `STORAGE_UNIT` tag directly. Units have no
+Storage Area or owning Station; the lot's production visit controls authorization.
+The backend permits one stored lot and one active NFC tag per active unit. Occupied
+unit errors are displayed from the backend, and the scanner can read another unit.
+Lot cards display `Storage Unit <code>` using the backend's physical location code.
+Retrieve to trolley uses `/storage-units/{id}/retrieve` and the existing trolley scan.
+Storage Area scanning and the area unit picker are retired.
 
 - Foreground, user-initiated scanning through `nfc_manager` 4.x.
 - ISO 14443 and ISO 15693 polling, with a single result per session.

@@ -461,7 +461,6 @@ IconData _tagAssetIcon(String? assetType) =>
       'STATION' => Icons.factory_outlined,
       'PROCESS' => Icons.account_tree_outlined,
       'MACHINE' => Icons.precision_manufacturing_outlined,
-      'STORAGE_AREA' => Icons.warehouse_outlined,
       'STORAGE_UNIT' => Icons.inventory_2_outlined,
       _ => Icons.nfc,
     };

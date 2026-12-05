@@ -8,6 +8,7 @@ class Lot {
     this.status = '',
     this.currentLocation,
     this.currentLocationName,
+    this.storageUnitCode,
     this.trolleyId,
     this.trolleyCode,
     this.currentRouteSequence,
@@ -19,6 +20,7 @@ class Lot {
   final String status;
   final String? currentLocation;
   final String? currentLocationName;
+  final String? storageUnitCode;
   final String? trolleyId;
   final String? trolleyCode;
   final int? currentRouteSequence;
@@ -35,6 +37,7 @@ class Lot {
     status: status,
     currentLocation: currentLocation,
     currentLocationName: name,
+    storageUnitCode: storageUnitCode,
     trolleyId: trolleyId,
     trolleyCode: trolleyCode,
     currentRouteSequence: currentRouteSequence,
@@ -46,6 +49,7 @@ class Lot {
     quantity: jsonInt(json, 'quantity'),
     status: jsonRequiredString(json, 'status'),
     currentLocation: jsonString(json, 'current_location_type'),
+    storageUnitCode: jsonString(json, 'storage_unit_code'),
     trolleyId: jsonString(json, 'trolley_id'),
     trolleyCode: jsonString(json, 'trolley_code')?.trim(),
     currentRouteSequence: jsonInt(json, 'current_route_sequence'),

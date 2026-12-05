@@ -36,6 +36,7 @@ class AppNotification {
     this.processExecutions = const [],
     this.currentMachineId,
     this.currentMachineName,
+    this.storageUnitCode,
   });
 
   final String id;
@@ -46,6 +47,7 @@ class AppNotification {
   final String? locationId;
   final String? currentMachineId;
   final String? currentMachineName;
+  final String? storageUnitCode;
   final String? stationId;
   final String? stationName;
   final String? styleId;
@@ -161,6 +163,7 @@ class AppNotification {
     processExecutions: processExecutions,
     currentMachineId: currentMachineId,
     currentMachineName: currentMachineName,
+    storageUnitCode: storageUnitCode,
   );
 
   factory AppNotification.fromJson(Map<String, Object?> row) {
@@ -230,6 +233,7 @@ class AppNotification {
       processExecutions: processExecutions,
       currentMachineId: field('currentMachineId'),
       currentMachineName: field('currentMachineName'),
+      storageUnitCode: field('storageUnitCode'),
     );
   }
 }

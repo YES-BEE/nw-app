@@ -139,6 +139,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'current_route_sequence': 1,
             'status': 'READY',
             'current_location_type': 'STORAGE',
+            'storage_unit_code': 'SU-001',
           },
         ],
         'page': 0,
@@ -157,6 +158,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'current_route_sequence': 1,
             'status': 'READY',
             'current_location_type': 'STORAGE',
+            'storage_unit_code': 'SU-001',
           },
         ],
         'page': 0,
@@ -202,6 +204,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'trolley_id': 'trolley-2',
             'trolley_code': 'T-02',
             'current_location_type': 'STORAGE',
+            'storage_unit_code': 'SU-001',
           },
           {
             'id': 'lot-3',

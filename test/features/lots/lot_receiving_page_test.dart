@@ -631,7 +631,7 @@ void main() {
           of: find.byType(LotLocationField),
           matching: find.text(
             status == 'IN_STORAGE'
-                ? 'Storage Bay 1'
+                ? 'Storage Unit SU-001'
                 : status == 'READY_FOR_DISPATCH'
                 ? 'Trolley 01'
                 : status == 'AT_STATION'
@@ -1146,10 +1146,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       nfc.detect('04:AA:BB');
       await tester.pumpAndSettle();
-      expect(
-        api.requests,
-        contains('POST storage-locations/storage-1/retrieve'),
-      );
+      expect(api.requests, contains('POST storage-units/storage-1/retrieve'));
       expect(api.retrievalBody, {'lotId': 'lot-0', 'trolleyId': 'trolley-1'});
       expect(find.textContaining('Status:'), findsNothing);
       expect(find.text('Start'), findsOneWidget);
@@ -1419,66 +1416,98 @@ void main() {
     },
   );
 
-  testWidgets('area scan selects a unit before sending storage placement', (
-    tester,
-  ) async {
-    final api = ReceivingApiFake(count: 1)
-      ..tagOverride = {
-        'asset_type': 'STORAGE_AREA',
-        'storage_area_id': 'area-1',
-        'storage_area_code': 'AREA-01',
-      };
-    final nfc = ControlledNfc();
-    await mount(tester, api, nfc: nfc);
-    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    nfc.detect('storage-area');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Select storage unit'), findsOneWidget);
-    expect(find.text('AREA-01'), findsOneWidget);
-    expect(api.placement, isNull);
-    await tester.tap(find.text('Storage unit 1'));
-    await tester.pumpAndSettle();
-    expect(api.placement, {
-      'destinationType': 'STORAGE',
-      'storageLocationId': 'unit-1',
-    });
-    expect(
-      api.requests,
-      contains('GET storage-areas/area-1/units?page=0&size=10'),
-    );
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    'standalone unit scan places directly and displays its physical code',
+    (tester) async {
+      final api = ReceivingApiFake(count: 1)
+        ..tagOverride = {
+          'asset_type': 'STORAGE_UNIT',
+          'storage_location_id': 'unit-1',
+          'storage_unit_code': 'SU-001',
+          'storage_unit_name': 'Rack 1',
+          'occupied': false,
+          'processAssignments': <Object?>[],
+        };
+      final nfc = ControlledNfc();
+      await mount(tester, api, nfc: nfc);
+      await tester.tap(find.text('Accept'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      nfc.detect('unit-tag');
+      await tester.pumpAndSettle();
+      expect(api.placement, {
+        'destinationType': 'STORAGE',
+        'storageLocationId': 'unit-1',
+      });
+      expect(find.text('Storage Unit SU-001'), findsOneWidget);
+      expect(find.text('Retrieve to trolley'), findsOneWidget);
+      expect(find.text('Start'), findsNothing);
+      expect(nfc.scans, 1);
+      expect(
+        api.requests.any((path) => path.contains('storage-areas')),
+        isFalse,
+      );
+      expect(
+        api.requests.any((path) => path.startsWith('GET storage-')),
+        isFalse,
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
-  testWidgets('empty area picker can be cancelled without placement', (
-    tester,
-  ) async {
-    final api = ReceivingApiFake(count: 1)
-      ..storageUnits = []
-      ..tagOverride = {
-        'asset_type': 'STORAGE_AREA',
-        'storage_area_id': 'area-1',
+  testWidgets(
+    'occupied unit keeps scanner open and allows scanning a different unit',
+    (tester) async {
+      const detail = 'Storage Unit is already occupied';
+      final api = ReceivingApiFake(count: 1)
+        ..tagOverride = {
+          'asset_type': 'STORAGE_UNIT',
+          'storage_location_id': 'occupied-unit',
+          'storage_unit_code': 'SU-002',
+          'occupied': true,
+        }
+        ..failurePath = 'station-visits/visit-0/receive-and-place'
+        ..scanFailure = const ApiFailure(
+          ApiFailureKind.request,
+          status: 409,
+          code: 'STORAGE_UNIT_OCCUPIED',
+          message: detail,
+        );
+      final nfc = ControlledNfc();
+      await mount(tester, api, nfc: nfc);
+      await tester.tap(find.text('Accept'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      nfc.detect('occupied-tag');
+      // The receiving card behind the open scan sheet keeps animating.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(detail), findsOneWidget);
+      expect(api.placement, isNull);
+      expect(api.lotStatuses['lot-0'], isNull);
+      api.failurePath = null;
+      api.tagOverride = {
+        'asset_type': 'STORAGE_UNIT',
+        'storage_location_id': 'free-unit',
+        'storage_unit_code': 'SU-001',
+        'occupied': false,
       };
-    final nfc = ControlledNfc();
-    await mount(tester, api, nfc: nfc);
-    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    nfc.detect('storage-area');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('No active storage units in this area.'), findsOneWidget);
-    await tester.tap(find.byTooltip('Close').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(api.placement, isNull);
-    expect(find.text('Select storage unit'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-  });
+      await tester.tap(find.widgetWithText(FilledButton, 'Scan NFC tag'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      nfc.detect('free-tag');
+      await tester.pumpAndSettle();
+      expect(api.placement, {
+        'destinationType': 'STORAGE',
+        'storageLocationId': 'free-unit',
+      });
+      expect(find.text('Storage Unit SU-001'), findsOneWidget);
+      expect(nfc.scans, 2);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
-  for (final type in ['STROAGE_AREA']) {
+  for (final type in ['STORAGE_AREA', 'STROAGE_AREA']) {
     testWidgets('$type does not send an unsupported backend destination', (
       tester,
     ) async {
@@ -1495,7 +1524,7 @@ void main() {
       expect(api.placement, isNull);
       expect(find.text('LOT-0'), findsOneWidget);
       expect(
-        api.requests.any((path) => path.contains('storage-locations')),
+        api.requests.any((path) => path.contains('storage-units')),
         isFalse,
       );
       await tester.pumpWidget(const SizedBox());

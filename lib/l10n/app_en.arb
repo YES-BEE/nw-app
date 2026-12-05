@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "pinLengthInvalid": "Enter exactly 4 digits.",
+  "@pinLengthInvalid": {"description": "PIN validation requiring four numeric digits."},
   "scanAgain": "Scan again",
   "@scanAgain": {"description": "Replace a rejected process or machine scan before retrying Start."},
   "appTitle": "NW Pad",
@@ -122,77 +124,69 @@
   "@usernameHint": {
     "description": "Username placeholder."
   },
-  "password": "Password",
+  "password": "PIN",
   "@password": {
-    "description": "Password field label."
+    "description": "PIN field label."
   },
-  "passwordHint": "Enter your password",
+  "passwordHint": "Enter 4-digit PIN",
   "@passwordHint": {
-    "description": "Login password placeholder."
+    "description": "Login PIN placeholder."
   },
   "usernameRequired": "Enter your username.",
   "@usernameRequired": {
     "description": "Required username validation."
   },
-  "passwordRequired": "Enter your password.",
+  "passwordRequired": "Enter your PIN.",
   "@passwordRequired": {
-    "description": "Required login password validation."
+    "description": "Required login PIN validation."
   },
-  "showPassword": "Show password",
-  "@showPassword": {
-    "description": "Reveal password button tooltip."
-  },
-  "hidePassword": "Hide password",
-  "@hidePassword": {
-    "description": "Hide password button tooltip."
-  },
-  "changePassword": "Change password",
+  "changePassword": "Change PIN",
   "@changePassword": {
-    "description": "Password change title, action and menu label."
+    "description": "PIN change title, action and menu label."
   },
-  "currentPassword": "Current password",
+  "currentPassword": "Current PIN",
   "@currentPassword": {
-    "description": "Current password field label."
+    "description": "Current PIN field label."
   },
-  "currentPasswordHint": "Current password",
+  "currentPasswordHint": "Enter 4-digit PIN",
   "@currentPasswordHint": {
-    "description": "Current password placeholder."
+    "description": "Current PIN placeholder."
   },
-  "newPassword": "New password",
+  "newPassword": "New PIN",
   "@newPassword": {
-    "description": "New password field label."
+    "description": "New PIN field label."
   },
-  "newPasswordHint": "New password",
+  "newPasswordHint": "Enter 4-digit PIN",
   "@newPasswordHint": {
-    "description": "New password placeholder."
+    "description": "New PIN placeholder."
   },
-  "currentPasswordRequired": "Enter your current password.",
+  "currentPasswordRequired": "Enter your current PIN.",
   "@currentPasswordRequired": {
-    "description": "Required current password validation."
+    "description": "Required current PIN validation."
   },
-  "newPasswordRequired": "Enter a new password.",
+  "newPasswordRequired": "Enter a new PIN.",
   "@newPasswordRequired": {
-    "description": "Required new password validation."
+    "description": "Required new PIN validation."
   },
-  "passwordChangeRequiredDescription": "Change your initial password before continuing to NW Pad.",
+  "passwordChangeRequiredDescription": "Change your initial PIN before continuing to NW Pad.",
   "@passwordChangeRequiredDescription": {
-    "description": "Mandatory password change instructions."
+    "description": "Mandatory PIN change instructions."
   },
-  "passwordFinishingDescription": "Your password has changed. Finish setting up your session to continue.",
+  "passwordFinishingDescription": "Your PIN has changed. Finish setting up your session to continue.",
   "@passwordFinishingDescription": {
-    "description": "Recovery instructions after password change succeeded."
+    "description": "Recovery instructions after PIN change succeeded."
   },
   "finishSessionSetup": "Finish session setup",
   "@finishSessionSetup": {
-    "description": "Retry only session setup, without changing the password again."
+    "description": "Retry only session setup, without changing the PIN again."
   },
   "pleaseWait": "Please wait...",
   "@pleaseWait": {
-    "description": "Password change and session setup progress."
+    "description": "PIN change and session setup progress."
   },
   "backToSignIn": "Back to sign in",
   "@backToSignIn": {
-    "description": "Sign out from password change screen."
+    "description": "Sign out from PIN change screen."
   },
   "logout": "Logout",
   "@logout": {
@@ -202,13 +196,13 @@
   "@restoringSession": {
     "description": "Initial secure session restoration progress."
   },
-  "authCredentialsError": "Unable to sign in. Check your username and password and try again.",
+  "authCredentialsError": "Unable to sign in. Check your username and PIN and try again.",
   "@authCredentialsError": {
     "description": "Invalid login credentials fallback."
   },
-  "passwordCredentialsError": "Your current password could not be verified.",
+  "passwordCredentialsError": "Your current PIN could not be verified.",
   "@passwordCredentialsError": {
-    "description": "Wrong current password fallback."
+    "description": "Wrong current PIN fallback."
   },
   "authValidationError": "Review the highlighted fields and try again.",
   "@authValidationError": {
@@ -222,17 +216,17 @@
   "@authNetworkError": {
     "description": "Login or session restoration network failure."
   },
-  "passwordNetworkError": "Check your connection and try again. If your password was already changed, sign in with your new password.",
+  "passwordNetworkError": "Check your connection and try again. If your PIN was already changed, sign in with your new PIN.",
   "@passwordNetworkError": {
-    "description": "Network failure including ambiguous password change result."
+    "description": "Network failure including ambiguous PIN change result."
   },
   "authInvalidResponseError": "The service returned an unexpected response. Please try again.",
   "@authInvalidResponseError": {
     "description": "Malformed successful API response."
   },
-  "authUnchangedError": "The service did not confirm a password change. Review your details and try again.",
+  "authUnchangedError": "The service did not confirm a PIN change. Review your details and try again.",
   "@authUnchangedError": {
-    "description": "Password change returned changed false."
+    "description": "PIN change returned changed false."
   },
   "authSessionExpiredError": "Your session has expired. Sign in again to continue.",
   "@authSessionExpiredError": {
@@ -773,14 +767,11 @@
   "@tagCancel": {"description": "Cancel tag editing or deletion."},
   "tagClose": "Close",
   "@tagClose": {"description": "Close tag details."},
-  "selectStorageUnit": "Select storage unit",
-  "@selectStorageUnit": {"description": "Unit picker shown after scanning a storage area tag."},
-  "loadingStorageUnits": "Loading storage units",
-  "@loadingStorageUnits": {"description": "Loading label in the storage unit picker."},
-  "noActiveStorageUnits": "No active storage units in this area.",
-  "@noActiveStorageUnits": {"description": "The scanned area has no selectable storage units."},
-  "storageUnitsLoadFailed": "Unable to load storage units.",
-  "@storageUnitsLoadFailed": {"description": "Storage unit loading failure when no backend error detail is provided."},
+  "storageUnitLocation": "Storage Unit {code}",
+  "@storageUnitLocation": {
+    "description": "Physical storage unit shown as the lot's current location.",
+    "placeholders": {"code": {"type": "String"}}
+  },
   "lotProcessingTimeTitle": "Processing time",
   "@lotProcessingTimeTitle": {"description": "Label for the lot process elapsed duration."},
   "lotProcessingTime": "Processing time (includes pauses): {duration}",

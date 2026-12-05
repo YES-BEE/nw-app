@@ -19,7 +19,9 @@ class LotLocationField extends StatelessWidget {
     final labels = AppLocalizations.of(context);
     final type = locationType?.trim() ?? '';
     final name = locationName?.trim() ?? '';
-    final location = name.isNotEmpty
+    final location = type == 'STORAGE' && name.isNotEmpty
+        ? labels.storageUnitLocation(name)
+        : name.isNotEmpty
         ? name
         : type.isEmpty
         ? labels.notProvided

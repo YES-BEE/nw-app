@@ -80,6 +80,7 @@ class NotificationsRepository {
           'current_location_type': item.locationType,
           'current_location_id': item.locationId,
           'trolley_code': item.trolleyCode,
+          'storage_unit_code': item.storageUnitCode,
         };
         results[index] = item.withWorkContext(
           locationName: item.locationType == 'PROCESS_AREA'

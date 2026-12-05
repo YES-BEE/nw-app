@@ -10,14 +10,13 @@ class LotLocationResolver {
   Future<String?> resolve(Map<String, Object?> row) async {
     final type = jsonString(row, 'current_location_type');
     if (type == null) return null;
+    if (type == 'STORAGE') return jsonRequiredString(row, 'storage_unit_code');
     final inline = type == 'TROLLEY' ? jsonString(row, 'trolley_code') : null;
     if (inline != null) return inline;
     final id = jsonString(row, 'current_location_id');
     final resource = switch (type) {
       'TROLLEY' => 'trolleys',
       'PROCESS_AREA' => 'stations',
-      'STORAGE' => 'storage-locations',
-      'STORAGE_AREA' => 'storage-areas',
       _ => null,
     };
     if (id == null || resource == null) return null;
