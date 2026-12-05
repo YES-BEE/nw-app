@@ -9,11 +9,13 @@ class WorkspaceScaffold extends StatelessWidget {
     required this.body,
     required this.onLogout,
     this.onBack,
+    this.backLabel,
     super.key,
   });
   final Widget body;
   final VoidCallback onLogout;
   final VoidCallback? onBack;
+  final String? backLabel;
 
   @override
   Widget build(BuildContext context) => Theme(
@@ -25,7 +27,7 @@ class WorkspaceScaffold extends StatelessWidget {
         leading: onBack == null
             ? null
             : IconButton(
-                tooltip: AppLocalizations.of(context).backToStyles,
+                tooltip: backLabel ?? AppLocalizations.of(context).backToStyles,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: onBack,
               ),

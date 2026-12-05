@@ -28,6 +28,8 @@ class LotReceivingRepository {
       if (payload is! Map<String, Object?>) {
         throw const FormatException('Invalid notification payload');
       }
+      final status = jsonString(payload, 'lotStatus');
+      if (status != null && status != 'DISPATCHED') return null;
       return (
         visitId: _required(payload, 'visitId'),
         lotId: _required(payload, 'lotId'),
@@ -53,17 +55,22 @@ class LotReceivingRepository {
     final tag = await _resolve(uid);
     final visit = Uri.encodeComponent(lot.visitId);
     final Map<String, Object?> body;
-    if (tag['station_code'] != lot.station) {
-      throw ReceiptFailure.wrongDestination;
-    }
     final storageId = jsonString(tag, 'storage_location_id');
     final processId = jsonString(tag, 'process_id');
-    if (storageId != null && storageId.isNotEmpty) {
-      body = {'destinationType': 'STORAGE', 'storageLocationId': storageId};
+    if (tag['asset_type'] == 'STORAGE_UNIT' &&
+        storageId != null &&
+        storageId.isNotEmpty) {
+      // Storage is shared across Stations. The placement transaction checks
+      // availability and authorization; a scan is only a snapshot.
+      body = {'destinationType': 'STORAGE', 'storageUnitId': storageId};
     } else if (processId != null &&
+        tag['station_code'] == lot.station &&
         (tag['asset_type'] == 'PROCESS' || tag['asset_type'] == 'MACHINE')) {
       final execution = await _findExecution(visit, processId);
-      body = {'destinationType': 'PROCESS', 'processExecutionId': execution};
+      body = {
+        'destinationType': 'PROCESS_AREA',
+        'processExecutionId': execution,
+      };
     } else {
       throw ReceiptFailure.wrongDestination;
     }

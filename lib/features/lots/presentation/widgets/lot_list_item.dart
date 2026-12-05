@@ -107,7 +107,12 @@ class LotListItem extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               AppLocalizations.of(context).locationLabel(
-                location.isEmpty
+                location == 'STORAGE' &&
+                        (lot.storageUnitCode?.isNotEmpty ?? false)
+                    ? AppLocalizations.of(
+                        context,
+                      ).storageUnitLocation(lot.storageUnitCode!)
+                    : location.isEmpty
                     ? AppLocalizations.of(context).notProvided
                     : statusLabel(location, AppLocalizations.of(context)),
               ),

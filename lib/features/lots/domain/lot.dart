@@ -7,6 +7,7 @@ class Lot {
     this.quantity,
     this.status = '',
     this.currentLocation = '',
+    this.storageUnitCode,
     this.trolleyId,
     this.trolleyCode,
   });
@@ -16,6 +17,7 @@ class Lot {
   final int? quantity;
   final String status;
   final String currentLocation;
+  final String? storageUnitCode;
   final String? trolleyId;
   final String? trolleyCode;
   bool get linked => trolleyId != null;
@@ -30,6 +32,7 @@ class Lot {
     quantity: jsonInt(json, 'quantity'),
     status: jsonString(json, 'status') ?? '',
     currentLocation: (jsonString(json, 'current_location_type') ?? '').trim(),
+    storageUnitCode: jsonString(json, 'storage_unit_code')?.trim(),
     trolleyId: jsonString(json, 'trolley_id'),
     trolleyCode: jsonString(json, 'trolley_code')?.trim(),
   );

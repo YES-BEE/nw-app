@@ -88,9 +88,25 @@ and visible list remain in place while this happens. The optional backend filter
 does not change clients that omit it; a local visibility guard also prevents
 linked rows from appearing when using an older server.
 
-The scanner has one sheet presentation with shared visual widgets. Other PAD
-roles retain a landing screen with scan, logout and password-change actions;
-scanning from that screen also opens the sheet.
+The scanner has one sheet presentation with shared visual widgets. Process
+Managers use Incoming lots to verify a trolley and place its lot into a process
+or a standalone Storage Unit. Storage Units have no Station ownership; process
+and device destinations must still match the receiving Station. Process placement
+sends `destinationType: PROCESS_AREA`. Storage placement sends `STORAGE` with
+`storageUnitId`. The API checks unit availability at commit and allows one lot
+per unit. An occupied unit produces a specific message and leaves the incoming
+lot available for retry.
+
+Process Managers can open **Retrieve from storage** from Incoming lots. Scan the
+unit to load its authorized occupancy, then scan an available trolley. The app
+uses `/storage-units/{id}/occupancies` and `/storage-units/{id}/retrieve`; it never
+uses ordinary trolley linking for an `IN_STORAGE` lot. The server rechecks lot
+authorization and trolley availability. The app confirms success only when the
+response identifies the expected lot and trolley, and keeps failure feedback
+separate from successful retrieval. Hidden occupancies are not displayed.
+
+Other PAD roles retain a landing screen with scan, logout and password-change
+actions; scanning from that screen also opens the sheet.
 
 The lot screen's Style selector opens a searchable, paged sheet of accessible
 styles. The picker has its own styles controller so it does not change the
@@ -149,8 +165,10 @@ example `--dart-define=STYLE_PAGE_SIZE=15`. Rebuild the app after changing it.
 including lot searches within the selected style. It also defaults to `10` and
 accepts integers from `1` to `100`, falling back to `10` for invalid values.
 Override it with `--dart-define=LOT_PAGE_SIZE=15` or the same JSON config file.
-Lot cards display `current_location_type` from the API; missing locations show
-"Not provided". Unlinked trolleys have no placeholder text.
+Lot cards display `current_location_type` from the API. Stored lots use
+`storage_unit_code` to show **Storage Unit SU-001**; older responses without a
+unit code retain the generic Storage label. Missing locations show "Not
+provided". Unlinked trolleys have no placeholder text.
 
 Styles, lots, and the style-selection sheet load subsequent pages automatically
 near the bottom using Flutter's built-in scrolling. A bottom spinner indicates

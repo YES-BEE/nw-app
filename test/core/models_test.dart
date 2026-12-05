@@ -6,6 +6,27 @@ import 'package:nw_pad/features/styles/domain/production_style.dart';
 
 void main() {
   test(
+    'given a stored lot, preserves its Storage Unit code without enabling ordinary trolley linking',
+    () {
+      final lot = Lot.fromJson({
+        'id': 'lot',
+        'status': 'IN_STORAGE',
+        'current_location_type': 'STORAGE',
+        'current_location_id': 'unit-1',
+        'storage_unit_code': ' SU-001 ',
+      });
+      expect(lot.storageUnitCode, 'SU-001');
+      expect(lot.currentLocation, 'STORAGE');
+      expect(lot.canLink, isFalse);
+      expect(lot.canDelink, isFalse);
+      expect(
+        () => Lot.fromJson({'id': 'lot', 'storage_unit_code': 1}),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test(
     'style quantity uses the backend total without deriving it from lots',
     () {
       final style = ProductionStyle.fromJson({
