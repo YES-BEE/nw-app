@@ -131,7 +131,6 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                                 final style = styles[index];
                                 final selected =
                                     style.id == widget.selectedStyleId;
-                                final description = style.description;
                                 return Semantics(
                                   selected: selected,
                                   child: ListTile(
@@ -141,18 +140,6 @@ class _StylePickerSheetState extends State<StylePickerSheet> {
                                         color: AppColors.paper,
                                       ),
                                     ),
-                                    subtitle:
-                                        description == null ||
-                                            description.isEmpty
-                                        ? null
-                                        : Text(
-                                            description,
-                                            style: const TextStyle(
-                                              color: AppColors.styleCardLabel,
-                                            ),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
                                     selected: selected,
                                     selectedTileColor:
                                         AppColors.secondaryActionBackground,

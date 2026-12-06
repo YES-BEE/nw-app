@@ -242,6 +242,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('My styles').hitTestable(), findsOneWidget);
+      expect(find.textContaining('A longer style description'), findsNothing);
 
       Rect cardSurface(Finder card) => tester.getRect(
         find.descendant(of: card, matching: find.byType(Material)).first,

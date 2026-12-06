@@ -106,7 +106,6 @@ class _StylesPageState extends State<StylesPage> {
                     title: style.number,
                     releasedAt: style.releasedAt,
                     hasReleaseDate: style.hasReleaseDate,
-                    description: style.description,
                     lotCount: style.lotCount?.toString() ?? '—',
                     totalQuantity: style.totalQuantity == null
                         ? '—'

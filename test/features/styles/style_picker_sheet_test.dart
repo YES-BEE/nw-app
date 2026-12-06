@@ -14,7 +14,9 @@ void main() {
   testWidgets(
     'picker pages automatically, retries failures, and stops at the end',
     (tester) async {
-      tester.view.physicalSize = const Size(390, 700);
+      // Keep the first page of compact rows outside the prefetch threshold
+      // until the test explicitly scrolls to the bottom.
+      tester.view.physicalSize = const Size(390, 600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -73,6 +75,7 @@ void main() {
       await tester.tap(find.text('Open picker'));
       await tester.pumpAndSettle();
       expect(requests, [0]);
+      expect(find.text('Style description'), findsNothing);
       final searchBounds = tester.getRect(find.byType(TextField));
       final scroll = tester
           .widget<CustomScrollView>(find.byType(CustomScrollView))

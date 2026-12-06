@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nw_pad/app/app_theme.dart';
+import 'package:nw_pad/app/widgets/production_card_layout.dart';
 import 'package:nw_pad/core/network/authenticated_api_client.dart';
 import 'package:nw_pad/features/lots/data/lot_work_repository.dart';
 import 'package:nw_pad/features/lots/domain/process_execution.dart';
@@ -37,7 +38,7 @@ void main() {
   for (final width in [320.0, 390.0]) {
     for (final scale in [1.0, 1.5, 2.0]) {
       testWidgets(
-        'lot cards match style height at width $width and text scale $scale',
+        'compact style cards and lot spacing at width $width and text scale $scale',
         (tester) async {
           tester.view.physicalSize = Size(width, 1800);
           tester.view.devicePixelRatio = 1;
@@ -112,7 +113,6 @@ void main() {
                           title: 'Style 001',
                           releasedAt: DateTime(2026, 11, 25),
                           hasReleaseDate: true,
-                          description: null,
                           lotCount: '20',
                           totalQuantity: '240 kg',
                           status: 'In Production',
@@ -202,6 +202,15 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          final styleMaterials = find.descendant(
+            of: find.byType(StyleOverviewCard),
+            matching: find.byType(Material),
+          );
+          expect(
+            tester.getBottomLeft(styleMaterials.first).dy -
+                tester.getBottomLeft(styleMaterials.last).dy,
+            closeTo(12, 0.1),
+          );
           final styleHeight = tester
               .getSize(
                 find.descendant(
@@ -210,6 +219,20 @@ void main() {
                 ),
               )
               .height;
+          final style = find.byType(StyleOverviewCard);
+          final header = tester.getRect(
+            find.descendant(of: style, matching: find.byType(LayoutBuilder)),
+          );
+          final metrics = tester.getRect(
+            find.descendant(of: style, matching: find.byType(IntrinsicHeight)),
+          );
+          final action = tester.getRect(styleMaterials.last);
+          expect(metrics.top - header.bottom, closeTo(12, 0.1));
+          expect(action.top - metrics.bottom, closeTo(12, 0.1));
+          final lotBaselineHeight =
+              ProductionCardLayout.height(tester.element(style), width - 32) +
+              AppTheme.listItemGap;
+          expect(styleHeight, lessThan(lotBaselineHeight));
           for (final card in find.byType(LotCardFrame).evaluate()) {
             final frame = card.widget as LotCardFrame;
             expect(
@@ -223,9 +246,9 @@ void main() {
                   .height,
               frame.displaysProcessFlow
                   ? frame.processingExecution?.startedAt != null
-                        ? greaterThan(styleHeight)
-                        : closeTo(styleHeight, 0.1)
-                  : lessThan(styleHeight),
+                        ? greaterThan(lotBaselineHeight)
+                        : closeTo(lotBaselineHeight, 0.1)
+                  : lessThan(lotBaselineHeight),
             );
             final scope = find.byWidget(card.widget);
             double gap(Finder parent) =>
