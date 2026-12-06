@@ -53,6 +53,8 @@ void main() {
       expect(store.value?.refresh, isNull);
 
       await controller.changePassword('initial secret', 'replacement secret');
+      expect(api.lastRefreshAccessToken, 'changed-access');
+      expect(store.value?.access.value, 'changed-access');
       expect(api.calls, [
         'login',
         'me',

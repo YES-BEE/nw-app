@@ -218,7 +218,7 @@ disabled access cannot enter the scanner.
 The app uses full-width, masked PIN textboxes for login and credential changes.
 Inputs accept ASCII digits only and request the phone's numeric keypad. API field
 names remain `password`, `currentPassword`, and `newPassword`; leading zeros are
-preserved. Existing accounts need a four-digit credential configured on the backend.
+preserved. The V21 backend enforces four-digit PIN strings for every role. Initial/reset PINs have no expiry.
 
 1. Sign in with a username and PIN. The app loads `/auth/me` before granting
    access or requesting a refresh token.
@@ -227,7 +227,7 @@ preserved. Existing accounts need a four-digit credential configured on the back
    token is issued before this change.
 3. Change PIN asks for the current and new four-digit PINs. Required fields and
    digit count are checked locally; field-level backend errors are retained.
-4. After `{changed: true}`, the app discards the previous refresh token and saves
+4. After `{changed: true, authentication}`, the app adopts the replacement access token, discards the previous refresh token and saves
    a completion marker. It obtains a new refresh token, then reloads `/auth/me`.
    If setup fails, **Finish session setup** retries only those steps during the
    current app run. After restarting, sign in with the new password instead.

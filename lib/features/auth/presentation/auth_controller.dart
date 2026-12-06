@@ -269,17 +269,14 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
         _profile?.mustChangePassword != true) {
       return;
     }
-    await _authorized(
+    final replacement = await _authorized(
       (token) => _api.changePassword(token, currentPassword, newPassword),
       epoch,
       currentPasswordRequest: true,
     );
     _check(epoch);
     // The backend revoked previous refresh tokens. Recovery must not repeat POST.
-    _session = StoredSession(
-      access: _session!.access,
-      passwordChangePending: true,
-    );
+    _session = StoredSession(access: replacement, passwordChangePending: true);
     stage = AuthStage.finishingPasswordChange;
     _notify();
     try {
