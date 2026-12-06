@@ -41,6 +41,7 @@ class MemorySessionStore implements SessionStore {
 }
 
 class FakeAuthApi implements AuthApi {
+  String? lastRefreshAccessToken;
   bool mustChangePassword = false;
   bool failLogout = false;
   int issueFailures = 0;
@@ -78,6 +79,7 @@ class FakeAuthApi implements AuthApi {
 
   @override
   Future<RefreshToken> issueRefreshToken(String accessToken) async {
+    lastRefreshAccessToken = accessToken;
     calls.add('refresh-tokens');
     if (issueFailures > 0) {
       issueFailures--;
@@ -93,7 +95,7 @@ class FakeAuthApi implements AuthApi {
   }
 
   @override
-  Future<void> changePassword(
+  Future<AccessToken> changePassword(
     String accessToken,
     String currentPassword,
     String newPassword,
@@ -104,6 +106,10 @@ class FakeAuthApi implements AuthApi {
     if (changeFailure case final failure?) throw failure;
     changes++;
     mustChangePassword = false;
+    return AccessToken(
+      'changed-access',
+      DateTime.now().toUtc().add(const Duration(minutes: 15)),
+    );
   }
 
   @override

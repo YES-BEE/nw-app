@@ -207,7 +207,7 @@ class HttpAuthApi implements AuthApi, ResourceApi {
       );
 
   @override
-  Future<void> changePassword(
+  Future<AccessToken> changePassword(
     String accessToken,
     String currentPassword,
     String newPassword,
@@ -223,6 +223,11 @@ class HttpAuthApi implements AuthApi, ResourceApi {
     if (response['changed'] != true) {
       throw const ApiFailure(ApiFailureKind.unchanged);
     }
+    final authentication = response['authentication'];
+    if (authentication is! Map<String, dynamic>) {
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
+    }
+    return AccessToken.fromResponse(authentication);
   }
 
   @override

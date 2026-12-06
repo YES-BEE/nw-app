@@ -252,7 +252,16 @@ void main() {
               'currentPassword': ' old ',
               'newPassword': ' new ',
             });
-            return http.Response('{"changed":true}', 200);
+            return http.Response(
+              jsonEncode({
+                'changed': true,
+                'authentication': {
+                  ...loginResponse(),
+                  'accessToken': 'changed-access',
+                },
+              }),
+              200,
+            );
           }
           expect(request.url.path, '/api/v1/auth/logout');
           expect(jsonDecode(request.body), {'refreshToken': 'refresh'});
@@ -262,7 +271,10 @@ void main() {
       addTearDown(api.close);
       expect((await api.issueRefreshToken('access')).value, 'refresh');
       expect((await api.refresh('refresh')).value, 'access');
-      await api.changePassword('access', ' old ', ' new ');
+      expect(
+        (await api.changePassword('access', ' old ', ' new ')).value,
+        'changed-access',
+      );
       await api.logout('access', 'refresh');
       expect(paths, [
         '/api/v1/auth/refresh-tokens',
@@ -354,6 +366,7 @@ void main() {
     () async {
       for (final body in [
         {'changed': 'true'},
+        {'changed': true},
         {'changed': false},
       ]) {
         final api = HttpAuthApi(

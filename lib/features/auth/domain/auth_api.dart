@@ -5,7 +5,7 @@ abstract interface class AuthApi {
   Future<AuthProfile> profile(String accessToken);
   Future<RefreshToken> issueRefreshToken(String accessToken);
   Future<AccessToken> refresh(String refreshToken);
-  Future<void> changePassword(
+  Future<AccessToken> changePassword(
     String accessToken,
     String currentPassword,
     String newPassword,
