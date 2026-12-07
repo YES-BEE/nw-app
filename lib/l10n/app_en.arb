@@ -126,11 +126,11 @@
   },
   "password": "PIN",
   "@password": {
-    "description": "PIN field label."
+    "description": "Existing PIN or password field label."
   },
   "passwordHint": "Enter 4-digit PIN",
   "@passwordHint": {
-    "description": "Login PIN placeholder."
+    "description": "Existing credential placeholder."
   },
   "usernameRequired": "Enter your username.",
   "@usernameRequired": {
@@ -138,7 +138,7 @@
   },
   "passwordRequired": "Enter your PIN.",
   "@passwordRequired": {
-    "description": "Required login PIN validation."
+    "description": "Required existing credential validation."
   },
   "changePassword": "Change PIN",
   "@changePassword": {
@@ -146,11 +146,11 @@
   },
   "currentPassword": "Current PIN",
   "@currentPassword": {
-    "description": "Current PIN field label."
+    "description": "Current credential field label."
   },
   "currentPasswordHint": "Enter 4-digit PIN",
   "@currentPasswordHint": {
-    "description": "Current PIN placeholder."
+    "description": "Current existing credential placeholder."
   },
   "newPassword": "New PIN",
   "@newPassword": {
@@ -162,19 +162,19 @@
   },
   "currentPasswordRequired": "Enter your current PIN.",
   "@currentPasswordRequired": {
-    "description": "Required current PIN validation."
+    "description": "Required current credential validation."
   },
   "newPasswordRequired": "Enter a new PIN.",
   "@newPasswordRequired": {
     "description": "Required new PIN validation."
   },
-  "passwordChangeRequiredDescription": "Change your initial PIN before continuing to NW Pad.",
+  "passwordChangeRequiredDescription": "Change your initial or reset PIN or password before continuing to NW Pad.",
   "@passwordChangeRequiredDescription": {
-    "description": "Mandatory PIN change instructions."
+    "description": "Mandatory initial or reset credential change instructions."
   },
-  "passwordFinishingDescription": "Your PIN has changed. Finish setting up your session to continue.",
+  "passwordFinishingDescription": "Your PIN or password has changed. Finish setting up your session to continue.",
   "@passwordFinishingDescription": {
-    "description": "Recovery instructions after PIN change succeeded."
+    "description": "Recovery instructions after credential change succeeded."
   },
   "finishSessionSetup": "Finish session setup",
   "@finishSessionSetup": {
@@ -196,11 +196,11 @@
   "@restoringSession": {
     "description": "Initial secure session restoration progress."
   },
-  "authCredentialsError": "Unable to sign in. Check your username and PIN and try again.",
+  "authCredentialsError": "Unable to sign in. Check your username and PIN or password and try again.",
   "@authCredentialsError": {
     "description": "Invalid login credentials fallback."
   },
-  "passwordCredentialsError": "Your current PIN could not be verified.",
+  "passwordCredentialsError": "Your current PIN or password could not be verified.",
   "@passwordCredentialsError": {
     "description": "Wrong current PIN fallback."
   },
@@ -216,7 +216,7 @@
   "@authNetworkError": {
     "description": "Login or session restoration network failure."
   },
-  "passwordNetworkError": "Check your connection and try again. If your PIN was already changed, sign in with your new PIN.",
+  "passwordNetworkError": "Check your connection and try again. If your credential was already changed, sign in with the new one.",
   "@passwordNetworkError": {
     "description": "Network failure including ambiguous PIN change result."
   },
@@ -224,7 +224,7 @@
   "@authInvalidResponseError": {
     "description": "Malformed successful API response."
   },
-  "authUnchangedError": "The service did not confirm a PIN change. Review your details and try again.",
+  "authUnchangedError": "The service did not confirm the credential change. Review your details and try again.",
   "@authUnchangedError": {
     "description": "PIN change returned changed false."
   },
@@ -778,5 +778,44 @@
   "@lotProcessingTime": {
     "description": "Elapsed time for the current process, including paused and blocked periods.",
     "placeholders": {"duration": {"type": "String"}}
+  },
+  "changeTextPassword": "Change password",
+  "@changeTextPassword": {"description": "Credential change title and action in password mode."},
+  "newTextPassword": "New password",
+  "@newTextPassword": {"description": "New credential field label in password mode."},
+  "loadingCredentialPolicy": "Loading sign-in settings...",
+  "@loadingCredentialPolicy": {"description": "Progress while discovering backend credential rules."},
+  "textPasswordHint": "Enter your password",
+  "@textPasswordHint": {"description": "Placeholder for password-mode credential fields."},
+  "credentialLengthInvalid": "Enter between {minLength} and {maxLength} characters.",
+  "@credentialLengthInvalid": {
+    "placeholders": {
+      "minLength": {
+        "type": "int"
+      },
+      "maxLength": {
+        "type": "int"
+      }
+    }
+  },
+  "textPassword": "Password",
+  "@textPassword": {
+    "description": "Login credential label for a password factory."
+  },
+  "textPasswordRequired": "Enter your password.",
+  "@textPasswordRequired": {
+    "description": "Required password validation."
+  },
+  "currentTextPassword": "Current password",
+  "@currentTextPassword": {
+    "description": "Current credential label for a password factory."
+  },
+  "currentTextPasswordRequired": "Enter your current password.",
+  "@currentTextPasswordRequired": {
+    "description": "Required current password validation."
+  },
+  "newTextPasswordRequired": "Enter a new password.",
+  "@newTextPasswordRequired": {
+    "description": "Required new password validation."
   }
 }

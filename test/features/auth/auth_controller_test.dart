@@ -19,11 +19,15 @@ void main() {
   });
   tearDown(() => controller.dispose());
 
-  test('fresh startup is signed out and never calls the API', () async {
-    await controller.initialize();
-    expect(controller.stage, AuthStage.signedOut);
-    expect(api.calls, isEmpty);
-  });
+  test(
+    'fresh startup loads policy without making authenticated requests',
+    () async {
+      await controller.initialize();
+      expect(controller.stage, AuthStage.signedOut);
+      expect(api.calls, isEmpty);
+      expect(api.policyCalls, 1);
+    },
+  );
 
   test('login loads the profile before issuing a refresh token', () async {
     await controller.signIn('operator', 'a secret');
@@ -62,6 +66,11 @@ void main() {
       ]);
       expect(controller.stage, AuthStage.authenticated);
       expect(store.value?.passwordChangePending, isFalse);
+      expect(store.value!.access.value, 'replacement-access');
+      expect(
+        api.authorizedTokens.sublist(1),
+        everyElement('replacement-access'),
+      );
       expect(jsonEncode(store.value!.toJson()), isNot(contains('secret')));
     },
   );
@@ -190,4 +199,60 @@ void main() {
     expect(controller.failure?.kind, ApiFailureKind.storage);
     expect(store.value, isNull);
   });
+
+  test(
+    'a lost credential change response signs out without replaying the mutation',
+    () async {
+      api.mustChangePassword = true;
+      await controller.signIn('operator', 'old');
+      api.changeFailure = const ApiFailure(ApiFailureKind.network);
+      await controller.changePassword('old', 'new');
+      expect(controller.stage, AuthStage.signedOut);
+      expect(store.value, isNull);
+      expect(
+        api.calls.where((call) => call == 'change-password'),
+        hasLength(1),
+      );
+      expect(api.calls, isNot(contains('refresh')));
+    },
+  );
+
+  test(
+    'an invalidated change token requires sign-in without retrying the mutation',
+    () async {
+      api.mustChangePassword = true;
+      await controller.signIn('operator', 'old');
+      api.changeFailure = const ApiFailure(
+        ApiFailureKind.credentials,
+        status: 401,
+        code: 'TOKEN_INVALID',
+      );
+      await controller.changePassword('old', 'new');
+      expect(controller.stage, AuthStage.signedOut);
+      expect(
+        api.calls.where((call) => call == 'change-password'),
+        hasLength(1),
+      );
+      expect(api.calls, isNot(contains('refresh')));
+    },
+  );
+
+  test(
+    'policy reload failure removes old rules until retry succeeds',
+    () async {
+      await controller.initialize();
+      expect(controller.credentialPolicy!.isPin, isTrue);
+      api.policyFailure = const ApiFailure(ApiFailureKind.network);
+      await controller.reloadCredentialPolicy();
+      expect(controller.credentialPolicy, isNull);
+      api.policyFailure = null;
+      api.policyResponse = testCredentialPolicy(
+        mode: 'PASSWORD',
+        min: 8,
+        max: 64,
+      );
+      await controller.reloadCredentialPolicy();
+      expect(controller.credentialPolicy!.newCredential.minLength, 8);
+    },
+  );
 }

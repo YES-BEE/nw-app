@@ -71,16 +71,12 @@ class AuthProfile {
     final username = json['username'];
     final displayName = json['display_name'];
     final requiredChange = json['must_change_password'];
-    final initialExpiry = json['initial_password_expires_at'];
     if (username is! String ||
         username.trim().isEmpty ||
         displayName is! String ||
         requiredChange is! bool ||
         json['enabled'] is! bool ||
-        (json['status'] != 'ACTIVE' && json['status'] != 'INACTIVE') ||
-        (initialExpiry != null &&
-            (initialExpiry is! String ||
-                DateTime.tryParse(initialExpiry) == null))) {
+        (json['status'] != 'ACTIVE' && json['status'] != 'INACTIVE')) {
       throw const ApiFailure(ApiFailureKind.invalidResponse);
     }
     if (json['enabled'] != true ||
@@ -107,7 +103,7 @@ class AuthProfile {
       moduleKeys: Set.unmodifiable(moduleKeys),
       username: username,
       displayName: displayName,
-      mustChangePassword: requiredChange || initialExpiry != null,
+      mustChangePassword: requiredChange,
     );
   }
 }

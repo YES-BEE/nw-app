@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/auth_api.dart';
 import '../domain/auth_models.dart';
+import '../domain/credential_policy.dart';
 
 enum AuthStage {
   restoring,
@@ -26,6 +27,8 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
   final SessionStore _store;
   StoredSession? _session;
   AuthProfile? _profile;
+  CredentialPolicy? _credentialPolicy;
+  CredentialPolicy? get credentialPolicy => _credentialPolicy;
   Timer? _expiryTimer;
   Future<void> _storageTail = Future<void>.value();
   int _epoch = 0;
@@ -163,6 +166,7 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
       _check(epoch);
       if (_session == null) {
         stage = AuthStage.signedOut;
+        await _loadCredentialPolicy(epoch);
         return;
       }
       final profile = await _authorized(_api.profile, epoch);
@@ -177,6 +181,9 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
         _session = StoredSession(access: _session!.access, refresh: refresh);
       }
       await _persist(_session, epoch);
+      if (_profile!.mustChangePassword && !_session!.passwordChangePending) {
+        await _loadCredentialPolicy(epoch);
+      }
       _selectStage();
     }, clearOnError: true);
   }
@@ -184,12 +191,14 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
   Future<void> signIn(String username, String password) =>
       _perform((epoch) async {
         await _forget(epoch);
+        if (_credentialPolicy == null) await _loadCredentialPolicy(epoch);
         final access = await _api.login(username.trim(), password);
         _check(epoch);
         _session = StoredSession(access: access);
         final profile = await _authorized(_api.profile, epoch);
         _check(epoch);
         _profile = profile;
+        if (profile.mustChangePassword) await _loadCredentialPolicy(epoch);
         if (!_profile!.mustChangePassword) {
           final refresh = await _authorized(_api.issueRefreshToken, epoch);
           _check(epoch);
@@ -245,6 +254,10 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
           (currentPasswordRequest && error.code == 'AUTHENTICATION_FAILED')) {
         rethrow;
       }
+      // A credential mutation must never be replayed automatically.
+      if (currentPasswordRequest) {
+        throw const ApiFailure(ApiFailureKind.sessionExpired);
+      }
       await _refreshAccess(epoch);
       _check(epoch);
       try {
@@ -269,17 +282,25 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
         _profile?.mustChangePassword != true) {
       return;
     }
-    await _authorized(
-      (token) => _api.changePassword(token, currentPassword, newPassword),
-      epoch,
-      currentPasswordRequest: true,
-    );
+    late final AccessToken replacement;
+    try {
+      replacement = await _authorized(
+        (token) => _api.changePassword(token, currentPassword, newPassword),
+        epoch,
+        currentPasswordRequest: true,
+      );
+    } on ApiFailure catch (error) {
+      // The mutation may have succeeded even when its response was lost.
+      // Sign in with the new credential rather than submitting it again.
+      if (error.kind == ApiFailureKind.network ||
+          error.kind == ApiFailureKind.invalidResponse) {
+        await _forget(epoch);
+      }
+      rethrow;
+    }
     _check(epoch);
     // The backend revoked previous refresh tokens. Recovery must not repeat POST.
-    _session = StoredSession(
-      access: _session!.access,
-      passwordChangePending: true,
-    );
+    _session = StoredSession(access: replacement, passwordChangePending: true);
     stage = AuthStage.finishingPasswordChange;
     _notify();
     try {
@@ -352,8 +373,21 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     } finally {
       _loggingOut = false;
       if (!_disposed && epoch == _epoch) {
-        busy = false;
-        _notify();
+        if (_credentialPolicy == null) {
+          try {
+            await _loadCredentialPolicy(epoch);
+          } on Exception catch (error) {
+            if (!_disposed && epoch == _epoch) {
+              failure = error is ApiFailure
+                  ? error
+                  : const ApiFailure(ApiFailureKind.network);
+            }
+          }
+        }
+        if (!_disposed && epoch == _epoch) {
+          busy = false;
+          _notify();
+        }
       }
     }
   }
@@ -363,6 +397,15 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     failure = null;
     _notify();
   }
+
+  Future<void> _loadCredentialPolicy(int epoch) async {
+    _credentialPolicy = null;
+    final policy = await _api.credentialPolicy();
+    _check(epoch);
+    _credentialPolicy = policy;
+  }
+
+  Future<void> reloadCredentialPolicy() => _perform(_loadCredentialPolicy);
 
   void _scheduleExpiry() {
     _expiryTimer?.cancel();
@@ -385,11 +428,17 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     if (profile.mustChangePassword && !_session!.passwordChangePending) {
       _session = StoredSession(access: _session!.access);
       await _persist(_session, epoch);
+      await _loadCredentialPolicy(epoch);
     }
     _selectStage();
   }, clearOnError: true);
 
   void resume() {
+    if (!busy &&
+        (stage == AuthStage.signedOut || stage == AuthStage.changePassword)) {
+      unawaited(reloadCredentialPolicy());
+      return;
+    }
     if (!busy &&
         _session != null &&
         !_session!.access.expiresAt.isAfter(DateTime.now().toUtc())) {

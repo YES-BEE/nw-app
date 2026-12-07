@@ -47,13 +47,28 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     final strings = AppLocalizations.of(context);
     final auth = widget.controller;
     final finishing = auth.stage == AuthStage.finishingPasswordChange;
+    final policy = auth.credentialPolicy;
+    final title = policy?.isPin == true
+        ? strings.changePassword
+        : strings.changeTextPassword;
+    if (!finishing && policy == null) {
+      return AuthShell(
+        title: title,
+        icon: Icons.lock_reset,
+        child: CredentialPolicyStatus(
+          busy: auth.busy,
+          failure: auth.failure,
+          onRetry: auth.reloadCredentialPolicy,
+        ),
+      );
+    }
     final currentError =
         auth.failure?.fieldErrors['currentPassword'] ??
         (auth.failure?.kind == ApiFailureKind.credentials
             ? auth.failure!.localize(strings, changingPassword: true)
             : null);
     return AuthShell(
-      title: strings.changePassword,
+      title: title,
       icon: Icons.lock_reset,
       description: finishing
           ? strings.passwordFinishingDescription
@@ -66,12 +81,18 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
             children: [
               if (!finishing) ...[
                 AuthField(
-                  label: strings.currentPassword,
+                  label: policy!.isPin
+                      ? strings.currentPassword
+                      : strings.currentTextPassword,
                   onSubmitted: _newPinFocus.requestFocus,
-                  hint: strings.currentPasswordHint,
+                  hint: policy.isPin
+                      ? strings.currentPasswordHint
+                      : strings.textPasswordHint,
                   controller: _currentPassword,
-                  requiredMessage: strings.currentPasswordRequired,
-                  pin: true,
+                  requiredMessage: policy.isPin
+                      ? strings.currentPasswordRequired
+                      : strings.currentTextPasswordRequired,
+                  credentialRules: policy.existingCredential,
                   enabled: !auth.busy,
                   serverError: currentError,
                   autofillHints: const [AutofillHints.password],
@@ -79,12 +100,18 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                 ),
                 const SizedBox(height: 20),
                 AuthField(
-                  label: strings.newPassword,
+                  label: policy.isPin
+                      ? strings.newPassword
+                      : strings.newTextPassword,
                   focusNode: _newPinFocus,
-                  hint: strings.newPasswordHint,
+                  hint: policy.isPin
+                      ? strings.newPasswordHint
+                      : strings.textPasswordHint,
                   controller: _newPassword,
-                  requiredMessage: strings.newPasswordRequired,
-                  pin: true,
+                  requiredMessage: policy.isPin
+                      ? strings.newPasswordRequired
+                      : strings.newTextPasswordRequired,
+                  credentialRules: policy.newCredential,
                   enabled: !auth.busy,
                   serverError: auth.failure?.fieldErrors['newPassword'],
                   autofillHints: const [AutofillHints.newPassword],
@@ -106,7 +133,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                       ? strings.pleaseWait
                       : finishing
                       ? strings.finishSessionSetup
-                      : strings.changePassword,
+                      : title,
                 ),
               ),
               const SizedBox(height: 12),

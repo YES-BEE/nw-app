@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nw_pad/features/auth/data/http_auth_api.dart';
 import 'package:nw_pad/features/auth/domain/auth_models.dart';
+import '../../support/auth_fakes.dart' show testCredentialPolicy;
 
 Map<String, Object?> loginResponse() => {
   'accessToken': 'access',
@@ -20,7 +21,6 @@ Map<String, Object?> profileResponse() => {
   'enabled': true,
   'status': 'ACTIVE',
   'must_change_password': false,
-  'initial_password_expires_at': null,
   'clientType': 'PAD',
   'role': 'PROCESS_MANAGER',
   'modules': [],
@@ -28,6 +28,30 @@ Map<String, Object?> profileResponse() => {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'credential policy is discovered anonymously through the auth endpoint',
+    () async {
+      final api = HttpAuthApi(
+        baseUrl: 'https://backend.example',
+        client: MockClient((request) async {
+          expect(request.method, 'GET');
+          expect(request.url.path, '/api/v1/auth/credential-policy');
+          expect(request.headers['Authorization'], isNull);
+          expect(request.body, isEmpty);
+          return http.Response(
+            jsonEncode(testCredentialPolicy(mode: 'PASSWORD', min: 8, max: 64)),
+            200,
+          );
+        }),
+      );
+      addTearDown(api.close);
+      final policy = await api.credentialPolicy();
+      expect(policy.mode, 'PASSWORD');
+      expect(policy.newCredential.minLength, 8);
+      expect(policy.newCredential.maxLength, 64);
+    },
+  );
 
   test('profile reads module keys from the backend module records', () async {
     final api = HttpAuthApi(
@@ -252,7 +276,16 @@ void main() {
               'currentPassword': ' old ',
               'newPassword': ' new ',
             });
-            return http.Response('{"changed":true}', 200);
+            return http.Response(
+              jsonEncode({
+                'changed': true,
+                'authentication': {
+                  ...loginResponse(),
+                  'accessToken': 'replacement-access',
+                },
+              }),
+              200,
+            );
           }
           expect(request.url.path, '/api/v1/auth/logout');
           expect(jsonDecode(request.body), {'refreshToken': 'refresh'});
@@ -262,7 +295,10 @@ void main() {
       addTearDown(api.close);
       expect((await api.issueRefreshToken('access')).value, 'refresh');
       expect((await api.refresh('refresh')).value, 'access');
-      await api.changePassword('access', ' old ', ' new ');
+      expect(
+        (await api.changePassword('access', ' old ', ' new ')).value,
+        'replacement-access',
+      );
       await api.logout('access', 'refresh');
       expect(paths, [
         '/api/v1/auth/refresh-tokens',
@@ -355,6 +391,12 @@ void main() {
       for (final body in [
         {'changed': 'true'},
         {'changed': false},
+        {'changed': true},
+        {'changed': true, 'authentication': null},
+        {
+          'changed': true,
+          'authentication': {...loginResponse(), 'tokenType': 'Basic'},
+        },
       ]) {
         final api = HttpAuthApi(
           baseUrl: 'https://backend.example',
@@ -441,13 +483,17 @@ void main() {
   });
 
   test(
-    'initial-password expiry metadata forces the change flow even if flag is false',
+    'profile requires only the backend mandatory initial/reset change flag',
     () {
       final profile = AuthProfile.fromResponse({
         ...profileResponse(),
-        'initial_password_expires_at': '2099-01-01T00:00:00Z',
+        'must_change_password': true,
       });
       expect(profile.mustChangePassword, isTrue);
+      expect(
+        AuthProfile.fromResponse(profileResponse()).mustChangePassword,
+        isFalse,
+      );
     },
   );
 

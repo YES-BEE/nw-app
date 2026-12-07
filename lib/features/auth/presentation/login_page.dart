@@ -43,6 +43,19 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final auth = widget.controller;
+    final policy = auth.credentialPolicy;
+    if (policy == null) {
+      return AuthShell(
+        title: strings.signIn,
+        icon: Icons.lock_outline,
+        canPop: true,
+        child: CredentialPolicyStatus(
+          busy: auth.busy,
+          failure: auth.failure,
+          onRetry: auth.reloadCredentialPolicy,
+        ),
+      );
+    }
     return AuthShell(
       title: strings.signIn,
       icon: Icons.lock_outline,
@@ -70,12 +83,16 @@ class _LoginPageState extends State<LoginPage> {
               ),
               const SizedBox(height: 20),
               AuthField(
-                label: strings.password,
+                label: policy.isPin ? strings.password : strings.textPassword,
                 focusNode: _pinFocus,
-                hint: strings.passwordHint,
+                hint: policy.isPin
+                    ? strings.passwordHint
+                    : strings.textPasswordHint,
                 controller: _password,
-                requiredMessage: strings.passwordRequired,
-                pin: true,
+                requiredMessage: policy.isPin
+                    ? strings.passwordRequired
+                    : strings.textPasswordRequired,
+                credentialRules: policy.existingCredential,
                 enabled: !auth.busy,
                 serverError: auth.failure?.fieldErrors['password'],
                 autofillHints: const [AutofillHints.password],

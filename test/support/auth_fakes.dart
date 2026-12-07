@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:nw_pad/features/auth/domain/auth_api.dart';
 import 'package:nw_pad/features/auth/domain/auth_models.dart';
+import 'package:nw_pad/features/auth/domain/credential_policy.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
 
 AccessToken testAccess({bool expired = false}) => AccessToken(
@@ -41,6 +42,29 @@ class MemorySessionStore implements SessionStore {
 }
 
 class FakeAuthApi implements AuthApi {
+  Map<String, Object?> policyResponse = testCredentialPolicy();
+  ApiFailure? policyFailure;
+  Completer<CredentialPolicy>? policyGate;
+  int policyCalls = 0;
+  final authorizedTokens = <String>[];
+  String activeToken = 'test-access';
+
+  @override
+  Future<CredentialPolicy> credentialPolicy() async {
+    policyCalls++;
+    if (policyFailure case final failure?) throw failure;
+    return policyGate == null
+        ? CredentialPolicy.fromJson(policyResponse)
+        : await policyGate!.future;
+  }
+
+  void _checkAccess(String token) {
+    authorizedTokens.add(token);
+    if (token != activeToken) {
+      throw const ApiFailure(ApiFailureKind.credentials, status: 401);
+    }
+  }
+
   bool mustChangePassword = false;
   bool failLogout = false;
   int issueFailures = 0;
@@ -59,11 +83,14 @@ class FakeAuthApi implements AuthApi {
     lastLoginPassword = password;
     calls.add('login');
     if (loginFailure case final failure?) throw failure;
-    return loginGate == null ? testAccess() : await loginGate!.future;
+    final token = loginGate == null ? testAccess() : await loginGate!.future;
+    activeToken = token.value;
+    return token;
   }
 
   @override
   Future<AuthProfile> profile(String accessToken) async {
+    _checkAccess(accessToken);
     calls.add('me');
     if (profileFailures > 0) {
       profileFailures--;
@@ -78,6 +105,7 @@ class FakeAuthApi implements AuthApi {
 
   @override
   Future<RefreshToken> issueRefreshToken(String accessToken) async {
+    _checkAccess(accessToken);
     calls.add('refresh-tokens');
     if (issueFailures > 0) {
       issueFailures--;
@@ -89,11 +117,11 @@ class FakeAuthApi implements AuthApi {
   @override
   Future<AccessToken> refresh(String refreshToken) async {
     calls.add('refresh');
-    return testAccess();
+    return AccessToken(activeToken, testAccess().expiresAt);
   }
 
   @override
-  Future<void> changePassword(
+  Future<AccessToken> changePassword(
     String accessToken,
     String currentPassword,
     String newPassword,
@@ -104,6 +132,8 @@ class FakeAuthApi implements AuthApi {
     if (changeFailure case final failure?) throw failure;
     changes++;
     mustChangePassword = false;
+    activeToken = 'replacement-access';
+    return AccessToken(activeToken, testAccess().expiresAt);
   }
 
   @override
@@ -115,6 +145,28 @@ class FakeAuthApi implements AuthApi {
   @override
   void close() {}
 }
+
+Map<String, Object?> testCredentialPolicy({
+  String mode = 'PIN',
+  int min = 12,
+  int max = 128,
+}) => {
+  'mode': mode,
+  'minLength': mode == 'PIN' ? 4 : min,
+  'maxLength': mode == 'PIN' ? 4 : max,
+  'digitsOnly': mode == 'PIN',
+  'policyVersion': mode == 'PIN'
+      ? 'PIN:4:4:ASCII:v1'
+      : 'PASSWORD:$min:$max:CODE_POINTS:v1',
+  'lengthUnit': 'UNICODE_CODE_POINTS',
+  'blankAllowed': false,
+  'preserveWhitespace': true,
+  'existingCredential': {
+    'minLength': mode == 'PIN' ? 4 : min,
+    'maxLength': mode == 'PIN' ? 4 : max,
+    'digitsOnly': mode == 'PIN',
+  },
+};
 
 AuthController createAuthenticatedController() => AuthController(
   api: FakeAuthApi(),

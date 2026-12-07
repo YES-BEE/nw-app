@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../domain/auth_api.dart';
 import '../domain/auth_models.dart';
+import '../domain/credential_policy.dart';
 
 class HttpAuthApi implements AuthApi, ResourceApi {
   HttpAuthApi({
@@ -207,7 +208,7 @@ class HttpAuthApi implements AuthApi, ResourceApi {
       );
 
   @override
-  Future<void> changePassword(
+  Future<AccessToken> changePassword(
     String accessToken,
     String currentPassword,
     String newPassword,
@@ -223,7 +224,18 @@ class HttpAuthApi implements AuthApi, ResourceApi {
     if (response['changed'] != true) {
       throw const ApiFailure(ApiFailureKind.unchanged);
     }
+    final authentication = response['authentication'];
+    if (authentication is! Map<String, Object?>) {
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
+    }
+    return AccessToken.fromResponse(authentication);
   }
+
+  @override
+  Future<CredentialPolicy> credentialPolicy() async =>
+      CredentialPolicy.fromJson(
+        await _request('credential-policy', method: 'GET'),
+      );
 
   @override
   Future<void> logout(String accessToken, String refreshToken) async {

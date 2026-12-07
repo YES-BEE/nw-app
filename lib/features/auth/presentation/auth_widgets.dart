@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/auth_models.dart';
-import 'pin_input.dart';
+import '../domain/credential_policy.dart';
+import 'credential_input.dart';
 
 extension LocalizedApiFailure on ApiFailure {
   String localize(AppLocalizations strings, {bool changingPassword = false}) =>
@@ -162,7 +163,7 @@ class AuthField extends StatelessWidget {
     required this.controller,
     required this.requiredMessage,
     required this.onChanged,
-    this.pin = false,
+    this.credentialRules,
     this.enabled = true,
     this.serverError,
     this.autofillHints,
@@ -177,7 +178,7 @@ class AuthField extends StatelessWidget {
   final TextEditingController controller;
   final String requiredMessage;
   final VoidCallback onChanged;
-  final bool pin;
+  final CredentialRules? credentialRules;
   final bool enabled;
   final String? serverError;
   final Iterable<String>? autofillHints;
@@ -187,8 +188,9 @@ class AuthField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (pin) {
-      return PinInput(
+    if (credentialRules case final rules?) {
+      return CredentialInput(
+        rules: rules,
         label: label,
         hint: hint,
         controller: controller,
@@ -235,4 +237,37 @@ class AuthField extends StatelessWidget {
       ],
     );
   }
+}
+
+class CredentialPolicyStatus extends StatelessWidget {
+  const CredentialPolicyStatus({
+    required this.busy,
+    required this.failure,
+    required this.onRetry,
+    super.key,
+  });
+
+  final bool busy;
+  final ApiFailure? failure;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (busy) ...[
+        const Center(child: CircularProgressIndicator()),
+        const SizedBox(height: 16),
+        Text(AppLocalizations.of(context).loadingCredentialPolicy),
+      ] else ...[
+        if (failure case final error?) ApiFailureView(failure: error),
+        const SizedBox(height: 16),
+        FilledButton(
+          style: AppTheme.navyButtonStyle,
+          onPressed: onRetry,
+          child: Text(AppLocalizations.of(context).retry),
+        ),
+      ],
+    ],
+  );
 }

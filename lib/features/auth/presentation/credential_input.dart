@@ -1,16 +1,18 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../domain/credential_policy.dart';
 
-/// A full-width secure four-digit credential field.
-class PinInput extends StatelessWidget {
-  const PinInput({
+/// Caps PIN entry to its digit limit and preserves password input exactly.
+class CredentialInput extends StatelessWidget {
+  const CredentialInput({
     required this.label,
+    required this.hint,
+    required this.rules,
     required this.controller,
     required this.requiredMessage,
     required this.onChanged,
-    this.hint,
     this.enabled = true,
     this.serverError,
     this.autofillHints,
@@ -21,7 +23,8 @@ class PinInput extends StatelessWidget {
   });
 
   final String label;
-  final String? hint;
+  final String hint;
+  final CredentialRules rules;
   final TextEditingController controller;
   final String requiredMessage;
   final VoidCallback onChanged;
@@ -49,10 +52,16 @@ class PinInput extends StatelessWidget {
             focusNode: focusNode,
             enabled: enabled,
             obscureText: true,
-            keyboardType: const TextInputType.numberWithOptions(),
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            maxLength: 4,
-            maxLengthEnforcement: MaxLengthEnforcement.enforced,
+            keyboardType: rules.digitsOnly
+                ? const TextInputType.numberWithOptions()
+                : TextInputType.visiblePassword,
+            inputFormatters: rules.digitsOnly
+                ? [FilteringTextInputFormatter.digitsOnly]
+                : null,
+            maxLength: rules.digitsOnly ? rules.maxLength : null,
+            maxLengthEnforcement: rules.digitsOnly
+                ? MaxLengthEnforcement.enforced
+                : MaxLengthEnforcement.none,
             autocorrect: false,
             enableSuggestions: false,
             enableIMEPersonalizedLearning: false,
@@ -63,19 +72,20 @@ class PinInput extends StatelessWidget {
               if (enabled) onSubmitted?.call();
             },
             validator: (value) {
-              if (value == null || value.isEmpty) {
-                return requiredMessage;
-              }
-              return RegExp(r'^[0-9]{4}$').hasMatch(value)
-                  ? null
-                  : labels.pinLengthInvalid;
+              if (value == null || value.trim().isEmpty) return requiredMessage;
+              if (rules.accepts(value)) return null;
+              return rules.digitsOnly
+                  ? labels.pinLengthInvalid
+                  : labels.credentialLengthInvalid(
+                      rules.minLength,
+                      rules.maxLength,
+                    );
             },
             decoration: InputDecoration(
-              hintText: hint ?? labels.passwordHint,
-              prefixIcon: const Icon(Icons.lock_outline),
               counterText: '',
+              hintText: hint,
               errorText: serverError,
-              errorMaxLines: 3,
+              prefixIcon: const Icon(Icons.lock_outline),
             ),
           ),
         ),

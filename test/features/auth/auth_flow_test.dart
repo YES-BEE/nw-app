@@ -3,11 +3,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/services.dart';
 import 'package:nw_pad/app/app.dart';
 import 'package:nw_pad/features/auth/domain/auth_models.dart';
 import 'package:nw_pad/features/auth/presentation/auth_controller.dart';
-import 'package:nw_pad/features/auth/presentation/pin_input.dart';
+import 'package:nw_pad/features/auth/presentation/credential_input.dart';
+import 'package:nw_pad/features/auth/domain/credential_policy.dart';
 import 'package:nw_pad/app/app_theme.dart';
 import 'package:nw_pad/features/nfc/presentation/nfc_home.dart';
 
@@ -56,7 +56,11 @@ void main() {
                 width: 224,
                 child: Form(
                   key: form,
-                  child: PinInput(
+                  child: CredentialInput(
+                    rules: CredentialPolicy.fromJson(
+                      testCredentialPolicy(),
+                    ).newCredential,
+                    hint: 'Enter 4-digit PIN',
                     label: 'PIN',
                     controller: pin,
                     requiredMessage: 'Enter your PIN.',
@@ -81,59 +85,64 @@ void main() {
   );
 
   testWidgets(
-    'login uses one full-width masked PIN textbox with a four-digit placeholder',
+    'password factories preserve exact login credentials and use text input',
+    (tester) async {
+      final api = FakeAuthApi()
+        ..policyResponse = testCredentialPolicy(mode: 'PASSWORD');
+      final controller = AuthController(api: api, store: MemorySessionStore());
+      await mount(tester, controller);
+      await tester.pumpAndSettle();
+      expect(find.text('Enter your password'), findsOneWidget);
+      final input = tester.widget<EditableText>(find.byType(EditableText).last);
+      expect(input.obscureText, isTrue);
+      expect(input.keyboardType, TextInputType.visiblePassword);
+      final fields = authInputs;
+      final username = tester.getRect(fields.first);
+      final secret = tester.getRect(fields.last);
+      expect(secret.left, closeTo(username.left, 0.01));
+      expect(secret.right, closeTo(username.right, 0.01));
+      expect(find.byIcon(Icons.visibility_outlined), findsNothing);
+      await tester.enterText(fields.first, 'operator');
+      await tester.enterText(fields.last, 'short');
+      await submit(tester);
+      expect(api.calls, isEmpty);
+      expect(find.text('Enter between 12 and 128 characters.'), findsOneWidget);
+      await tester.enterText(fields.last, '  Old password 0012  ');
+      await submit(tester);
+      expect(api.lastLoginPassword, '  Old password 0012  ');
+      expect(find.byType(NfcHome), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'PIN factory login uses a numeric keypad and rejects non-PIN input',
     (tester) async {
       final api = FakeAuthApi();
       final controller = AuthController(api: api, store: MemorySessionStore());
       await mount(tester, controller);
       await tester.pumpAndSettle();
-      final fields = authInputs;
-      expect(find.byType(TextFormField), findsNWidgets(2));
+      expect(find.text('PIN'), findsOneWidget);
       expect(find.text('Enter 4-digit PIN'), findsOneWidget);
-      final pin = fields.at(1);
-      final input = tester.widget<EditableText>(
-        find.descendant(of: pin, matching: find.byType(EditableText)),
-      );
-      expect(input.obscureText, isTrue);
+      final input = tester.widget<EditableText>(find.byType(EditableText).last);
       expect(input.keyboardType, const TextInputType.numberWithOptions());
-      expect(
-        input.inputFormatters!
-            .whereType<LengthLimitingTextInputFormatter>()
-            .single
-            .maxLength,
-        4,
-      );
-      final username = tester.getRect(fields.first);
-      final pinRect = tester.getRect(pin);
-      expect(pinRect.left, closeTo(username.left, 0.01));
-      expect(pinRect.right, closeTo(username.right, 0.01));
-      expect(find.text('Enter 4-digit PIN'), findsOneWidget);
-      await tester.enterText(fields.first, 'operator');
-      await tester.enterText(pin, '12');
+      await tester.enterText(authInputs.first, 'operator');
+      await tester.enterText(authInputs.last, '12');
       await submit(tester);
-      expect(find.text('Enter exactly 4 digits.'), findsOneWidget);
       expect(api.calls, isEmpty);
-      await tester.enterText(pin, 'A0 1-2.3xyz456');
-      expect(tester.widget<TextFormField>(pin).controller!.text, '0123');
-      expect(find.byTooltip('Show PIN'), findsNothing);
-      expect(find.byIcon(Icons.visibility_outlined), findsNothing);
+      expect(find.text('Enter exactly 4 digits.'), findsOneWidget);
+      for (final invalid in ['text', '\u0661\u0662\u0663\u0664']) {
+        await tester.enterText(authInputs.last, invalid);
+        expect(
+          tester.widget<TextFormField>(authInputs.last).controller!.text,
+          isEmpty,
+        );
+      }
+      await tester.enterText(authInputs.last, 'a00b12-3456');
       expect(
-        tester
-            .widget<EditableText>(
-              find.descendant(of: pin, matching: find.byType(EditableText)),
-            )
-            .obscureText,
-        isTrue,
+        tester.widget<TextFormField>(authInputs.last).controller!.text,
+        '0012',
       );
-      expect(
-        tester
-            .widget<EditableText>(
-              find.descendant(of: pin, matching: find.byType(EditableText)),
-            )
-            .keyboardType,
-        const TextInputType.numberWithOptions(),
-      );
-      await tester.enterText(pin, '0012');
       await submit(tester);
       expect(api.lastLoginPassword, '0012');
       expect(find.byType(NfcHome), findsOneWidget);
@@ -142,63 +151,104 @@ void main() {
   );
 
   testWidgets(
-    'change PIN validates both four-digit fields and preserves leading zeros',
+    'PIN factories validate both current and new credentials as four digits',
     (tester) async {
       final api = FakeAuthApi()..mustChangePassword = true;
       final controller = AuthController(api: api, store: MemorySessionStore());
       await mount(tester, controller);
       await tester.pumpAndSettle();
       await tester.enterText(authInputs.first, 'operator');
-      await tester.enterText(authInputs.last, '0123');
+      await tester.enterText(authInputs.last, '0012');
       await submit(tester);
-      final fields = authInputs;
       expect(find.text('Current PIN'), findsOneWidget);
       expect(find.text('New PIN'), findsOneWidget);
-      expect(find.byTooltip('Show PIN'), findsNothing);
-      expect(find.byIcon(Icons.visibility_outlined), findsNothing);
-      expect(find.text('Enter 4-digit PIN'), findsNWidgets(2));
-      await tester.tap(fields.first);
-      await tester.pump();
-      await tester.testTextInput.receiveAction(TextInputAction.next);
-      await tester.pump();
+      final inputs = tester
+          .widgetList<EditableText>(find.byType(EditableText))
+          .toList();
       expect(
-        tester
-            .widget<EditableText>(find.byType(EditableText).last)
-            .focusNode
-            .hasFocus,
-        isTrue,
+        inputs.first.keyboardType,
+        const TextInputType.numberWithOptions(),
       );
-      for (final input in tester.widgetList<EditableText>(
-        find.byType(EditableText),
-      )) {
-        expect(input.obscureText, isTrue);
-        expect(input.keyboardType, const TextInputType.numberWithOptions());
-        expect(
-          input.inputFormatters!
-              .whereType<LengthLimitingTextInputFormatter>()
-              .single
-              .maxLength,
-          4,
-        );
-      }
-      await tester.enterText(fields.first, '12');
-      await tester.enterText(fields.last, '9876');
+      expect(inputs.last.keyboardType, const TextInputType.numberWithOptions());
+      expect(inputs.every((field) => field.obscureText), isTrue);
+      await tester.enterText(authInputs.first, '0012');
+      await tester.enterText(authInputs.last, '22');
       await submit(tester, 'Change PIN');
       expect(api.changes, 0);
       expect(find.text('Enter exactly 4 digits.'), findsOneWidget);
-      await tester.enterText(fields.first, '0123');
-      await tester.enterText(fields.last, '22');
-      await submit(tester, 'Change PIN');
-      expect(api.changes, 0);
-      await tester.enterText(fields.last, 'a00b56.7');
+      await tester.enterText(authInputs.last, 'a00b56-789');
       expect(
-        tester.widget<TextFormField>(fields.last).controller!.text,
+        tester.widget<TextFormField>(authInputs.last).controller!.text,
         '0056',
       );
+      await tester.enterText(authInputs.first, '12');
       await submit(tester, 'Change PIN');
-      expect(api.lastCurrentPassword, '0123');
+      expect(api.changes, 0);
+      expect(find.text('Enter exactly 4 digits.'), findsOneWidget);
+      await tester.enterText(authInputs.first, 'a00b12-345');
+      expect(
+        tester.widget<TextFormField>(authInputs.first).controller!.text,
+        '0012',
+      );
+      await submit(tester, 'Change PIN');
+      expect(api.lastCurrentPassword, '0012');
       expect(api.lastNewPassword, '0056');
       expect(find.byType(NfcHome), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'password mode validates Unicode code points and preserves whitespace',
+    (tester) async {
+      final api = FakeAuthApi()
+        ..policyResponse = testCredentialPolicy(
+          mode: 'PASSWORD',
+          min: 3,
+          max: 5,
+        )
+        ..mustChangePassword = true;
+      final controller = AuthController(api: api, store: MemorySessionStore());
+      await mount(tester, controller);
+      await tester.pumpAndSettle();
+      await tester.enterText(authInputs.first, 'operator');
+      await tester.enterText(authInputs.last, '0012');
+      await submit(tester);
+      expect(find.text('New password'), findsOneWidget);
+      await tester.enterText(authInputs.first, 'too long');
+      await tester.enterText(authInputs.last, 'abc');
+      await submit(tester, 'Change password');
+      expect(api.changes, 0);
+      expect(find.text('Enter between 3 and 5 characters.'), findsOneWidget);
+      await tester.enterText(authInputs.first, '0012');
+      await tester.enterText(authInputs.last, '');
+      await tester.enterText(authInputs.last, '\u{1f600}\u{1f600}');
+      await submit(tester, 'Change password');
+      expect(api.changes, 0);
+      expect(find.text('Enter between 3 and 5 characters.'), findsOneWidget);
+      await tester.enterText(authInputs.last, ' \u{1f600} ');
+      await submit(tester, 'Change password');
+      expect(api.lastNewPassword, ' \u{1f600} ');
+      expect(api.lastCurrentPassword, '0012');
+      expect(find.byType(NfcHome), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'policy failure blocks credentials until an explicit retry succeeds',
+    (tester) async {
+      final api = FakeAuthApi()
+        ..policyFailure = const ApiFailure(ApiFailureKind.network);
+      final controller = AuthController(api: api, store: MemorySessionStore());
+      await mount(tester, controller);
+      await tester.pumpAndSettle();
+      expect(authInputs, findsNothing);
+      expect(api.calls, isEmpty);
+      api.policyFailure = null;
+      await submit(tester, 'Retry');
+      expect(authInputs, findsNWidgets(2));
+      expect(api.policyCalls, 2);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -312,7 +362,7 @@ void main() {
     expect(find.byType(NfcHome), findsNothing);
     expect(
       find.text(
-        'Unable to sign in. Check your username and PIN and try again.',
+        'Unable to sign in. Check your username and PIN or password and try again.',
       ),
       findsOneWidget,
     );

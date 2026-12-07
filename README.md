@@ -215,25 +215,34 @@ contract. All user-facing branding remains **NW Pad** and login always sends
 `clientType: PAD`. Accounts returned with another channel, inactive status, or
 disabled access cannot enter the scanner.
 
-The app uses full-width, masked PIN textboxes for login and credential changes.
-Inputs accept ASCII digits only and request the phone's numeric keypad. API field
-names remain `password`, `currentPassword`, and `newPassword`; leading zeros are
-preserved. Existing accounts need a four-digit credential configured on the backend.
+The app discovers `GET /auth/credential-policy` anonymously before showing login
+or credential-change fields. Policy failures show Retry and never silently select
+PIN rules. PIN is the backend default; PASSWORD uses its configured length bounds.
+All fields remain full-width and masked, with no visibility toggle. The factory's
+fixed credential mode applies to login, current and new credentials equally. PIN
+fields use the numeric keypad and four ASCII digits; password fields use text input
+and configured Unicode code-point length validation. There is no account conversion
+or credential-policy upgrade flow. Credentials preserve whitespace and leading
+zeros. PIN entry accepts at most four ASCII digits; password input is never
+truncated. API field names remain `password`,
+`currentPassword`, and `newPassword`.
 
-1. Sign in with a username and PIN. The app loads `/auth/me` before granting
+1. Sign in with a username and existing PIN or password. The app loads `/auth/me` before granting
    access or requesting a refresh token.
-2. Accounts with `must_change_password: true` or a non-null
-   `initial_password_expires_at` must change their password first. No refresh
+2. Accounts with `must_change_password: true` must change their initial or reset
+   credential first. No refresh
    token is issued before this change.
-3. Change PIN asks for the current and new four-digit PINs. Required fields and
-   digit count are checked locally; field-level backend errors are retained.
-4. After `{changed: true}`, the app discards the previous refresh token and saves
-   a completion marker. It obtains a new refresh token, then reloads `/auth/me`.
+3. `existingCredential` must mirror the top-level policy. Login, current and new
+   values use those same rules; backend field errors are retained.
+4. After `{changed: true, authentication: {...}}`, the app adopts the replacement
+   access token, discards previous tokens and saves a completion marker. It obtains
+   a new refresh token using the replacement access token, then reloads `/auth/me`.
    If setup fails, **Finish session setup** retries only those steps during the
    current app run. After restarting, sign in with the new password instead.
    Passwords are never saved in recovery state.
-5. The scanner's **Account** menu provides optional password change and **Logout**.
-   Optional changes can be cancelled before submission; mandatory changes cannot
+   A lost or malformed change response returns to sign-in rather than replaying
+   the mutation. Sign in using the new credential if the change succeeded.
+5. The header provides **Logout**. Mandatory credential changes cannot
    be bypassed. Signing out removes the protected screen and clears local
    credentials even when the server logout request fails.
 
