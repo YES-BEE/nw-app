@@ -558,8 +558,10 @@ void main() {
       addTearDown(feed.dispose);
       await feed.load(reset: true);
       expect(feed.items.length, 20);
+      expect(feed.hasAssignments, isTrue);
       api.assignments.clear();
       await feed.load();
+      expect(feed.hasAssignments, isFalse);
       expect(feed.items, isEmpty);
       expect(feed.hasMore, isFalse);
     },

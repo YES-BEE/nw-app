@@ -30,6 +30,43 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'resource and refresh failures preserve the account deactivation code',
+    () async {
+      final api = HttpAuthApi(
+        baseUrl: 'https://backend.example',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'detail': 'Your account has been deactivated',
+              'code': 'ACCOUNT_DEACTIVATED',
+            }),
+            401,
+          ),
+        ),
+      );
+      addTearDown(api.close);
+      for (final request in <Future<Object?> Function()>[
+        () => api.request(
+          'access',
+          'nfc/resolve',
+          method: 'POST',
+          body: {'uid': '04AB'},
+        ),
+        () => api.refresh('refresh'),
+      ]) {
+        await expectLater(
+          request(),
+          throwsA(
+            isA<ApiFailure>()
+                .having((e) => e.accountDeactivated, 'deactivation', isTrue)
+                .having((e) => e.status, 'status', 401),
+          ),
+        );
+      }
+    },
+  );
+
+  test(
     'credential policy is discovered anonymously through the auth endpoint',
     () async {
       final api = HttpAuthApi(

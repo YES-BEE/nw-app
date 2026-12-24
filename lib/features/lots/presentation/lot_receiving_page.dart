@@ -406,7 +406,9 @@ class _LotReceivingPageState extends State<LotReceivingPage>
                   !_feed.failed)
                 SliverToBoxAdapter(
                   child: ListingMessage(
-                    _feed.search.isNotEmpty
+                    _feed.hasAssignments == false
+                        ? labels.noAssignedProcesses
+                        : _feed.search.isNotEmpty
                         ? labels.noProcessManagerLotsMatch
                         : _feed.filter == ManagerLotFilter.readyToDispatch
                         ? labels.noLotsReadyToDispatch

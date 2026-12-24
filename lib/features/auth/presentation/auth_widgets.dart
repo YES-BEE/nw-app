@@ -8,25 +8,30 @@ import 'credential_input.dart';
 
 extension LocalizedApiFailure on ApiFailure {
   String localize(AppLocalizations strings, {bool changingPassword = false}) =>
-      message ??
-      switch (kind) {
-        ApiFailureKind.credentials =>
-          changingPassword
-              ? strings.passwordCredentialsError
-              : strings.authCredentialsError,
-        ApiFailureKind.validation => strings.authValidationError,
-        ApiFailureKind.access => strings.authAccessError,
-        ApiFailureKind.network =>
-          changingPassword
-              ? strings.passwordNetworkError
-              : strings.authNetworkError,
-        ApiFailureKind.invalidResponse => strings.authInvalidResponseError,
-        ApiFailureKind.unchanged => strings.authUnchangedError,
-        ApiFailureKind.sessionExpired => strings.authSessionExpiredError,
-        ApiFailureKind.storage => strings.authStorageError,
-        ApiFailureKind.configuration => strings.authConfigurationError,
-        ApiFailureKind.request => strings.authRequestError,
-      };
+      accountDeactivated
+      ? strings.authAccountDeactivatedError
+      : code == 'ACCESS_CHANGED'
+      ? strings.authAccessChangedError
+      : message ??
+            switch (kind) {
+              ApiFailureKind.credentials =>
+                changingPassword
+                    ? strings.passwordCredentialsError
+                    : strings.authCredentialsError,
+              ApiFailureKind.validation => strings.authValidationError,
+              ApiFailureKind.access => strings.authAccessError,
+              ApiFailureKind.network =>
+                changingPassword
+                    ? strings.passwordNetworkError
+                    : strings.authNetworkError,
+              ApiFailureKind.invalidResponse =>
+                strings.authInvalidResponseError,
+              ApiFailureKind.unchanged => strings.authUnchangedError,
+              ApiFailureKind.sessionExpired => strings.authSessionExpiredError,
+              ApiFailureKind.storage => strings.authStorageError,
+              ApiFailureKind.configuration => strings.authConfigurationError,
+              ApiFailureKind.request => strings.authRequestError,
+            };
 }
 
 class ApiFailureView extends StatelessWidget {

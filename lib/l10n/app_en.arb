@@ -817,5 +817,17 @@
   "newTextPasswordRequired": "Enter a new password.",
   "@newTextPasswordRequired": {
     "description": "Required new password validation."
+  },
+  "authAccountDeactivatedError": "Your account has been deactivated",
+  "@authAccountDeactivatedError": {
+    "description": "Reason shown after a deactivated account is signed out."
+  },
+  "authAccessChangedError": "Your access has changed, please sign in again",
+  "@authAccessChangedError": {
+    "description": "PAD access was withdrawn while the app was open."
+  },
+  "noAssignedProcesses": "No active processes are assigned to your account. Ask your administrator to update your assignments.",
+  "@noAssignedProcesses": {
+    "description": "Process Manager work queue when there are no active process assignments."
   }
 }

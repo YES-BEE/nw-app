@@ -71,6 +71,10 @@ class FakeAuthApi implements AuthApi {
   int profileFailures = 0;
   int changes = 0;
   ApiFailure? loginFailure;
+  ApiFailure? profileFailure;
+  ApiFailure? refreshFailure;
+  AuthProfile? profileOverride;
+  Completer<AuthProfile>? profileGate;
   ApiFailure? changeFailure;
   Completer<AccessToken>? loginGate;
   final calls = <String>[];
@@ -92,6 +96,9 @@ class FakeAuthApi implements AuthApi {
   Future<AuthProfile> profile(String accessToken) async {
     _checkAccess(accessToken);
     calls.add('me');
+    if (profileFailure case final failure?) throw failure;
+    if (profileGate case final gate?) return gate.future;
+    if (profileOverride case final profile?) return profile;
     if (profileFailures > 0) {
       profileFailures--;
       throw const ApiFailure(ApiFailureKind.request, status: 503);
@@ -117,6 +124,7 @@ class FakeAuthApi implements AuthApi {
   @override
   Future<AccessToken> refresh(String refreshToken) async {
     calls.add('refresh');
+    if (refreshFailure case final failure?) throw failure;
     return AccessToken(activeToken, testAccess().expiresAt);
   }
 

@@ -20,6 +20,10 @@ class ApiFailure implements Exception {
     this.fieldErrors = const {},
   });
 
+  bool get accountDeactivated => code == 'ACCOUNT_DEACTIVATED';
+  bool get accessChanged => code == 'ACCESS_CHANGED';
+  bool get sessionRevoked => accountDeactivated || accessChanged;
+
   final ApiFailureKind kind;
   final int? status;
   final String? code;

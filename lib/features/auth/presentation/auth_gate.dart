@@ -35,10 +35,31 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
+  AuthStage? _lastStage;
+  int? _lastRevision;
+
+  void _accessChanged() {
+    final auth = widget.controller;
+    final discardRoutes =
+        _lastStage == AuthStage.authenticated &&
+        (auth.stage != AuthStage.authenticated ||
+            auth.workspaceRevision != _lastRevision);
+    _lastStage = auth.stage;
+    _lastRevision = auth.workspaceRevision;
+    if (discardRoutes) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.controller.addListener(_accessChanged);
+    _lastStage = widget.controller.stage;
+    _lastRevision = widget.controller.workspaceRevision;
     unawaited(widget.controller.initialize());
   }
 
@@ -50,6 +71,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.controller.removeListener(_accessChanged);
     widget.controller.dispose();
     super.dispose();
   }
@@ -79,8 +101,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         AuthStage.signedOut => LoginPage(controller: auth),
         AuthStage.changePassword || AuthStage.finishingPasswordChange =>
           ChangePasswordPage(key: ValueKey(auth.stage), controller: auth),
-        AuthStage.authenticated =>
-          auth.isStyleConfigurator
+        AuthStage.authenticated => KeyedSubtree(
+          key: ValueKey(auth.workspaceRevision),
+          child: auth.isStyleConfigurator
               ? ProductionWorkspace(
                   auth: auth,
                   client: widget.resourceClient,
@@ -98,6 +121,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                   service: widget.nfcService,
                   onLogout: () => unawaited(auth.logout()),
                 ),
+        ),
       };
     },
   );

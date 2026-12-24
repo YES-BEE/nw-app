@@ -29,6 +29,7 @@ class NotificationsController extends ChangeNotifier {
   bool backgroundRefresh = false;
   bool refreshing = false;
   bool failed = false;
+  bool? hasAssignments;
   bool hasMore = false;
   int _page = 0;
   int _loaded = 0;
@@ -95,6 +96,7 @@ class NotificationsController extends ChangeNotifier {
     try {
       final scope = await _repository.managerScope();
       if (!_current(generation)) return;
+      hasAssignments = scope.processesByStation.isNotEmpty;
       if (_scopeFingerprint != null && _scopeFingerprint != scope.fingerprint) {
         reset = true;
         refreshing = true;
@@ -103,6 +105,7 @@ class NotificationsController extends ChangeNotifier {
         _page = 0;
         _loaded = 0;
         total = 0;
+        hasMore = false;
         notifyListeners();
       }
       final pages = reset && _page > 0 ? _page : 1;

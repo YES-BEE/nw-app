@@ -56,14 +56,27 @@ class AuthProfile {
     required this.displayName,
     required this.mustChangePassword,
     this.role = '',
+    this.padWorkflow,
     this.moduleKeys = const {},
+    this.processScope = const {},
   });
 
   final String username;
   final String displayName;
   final bool mustChangePassword;
   final String role;
+  final String? padWorkflow;
+  String? get effectivePadWorkflow =>
+      padWorkflow ??
+      switch (role) {
+        'PROCESS_MANAGER' => 'PROCESS_EXECUTION',
+        'STYLE_CONFIGURATOR' => 'PREPARATION_DISPATCH',
+        _ => null,
+      };
   final Set<String> moduleKeys;
+
+  /// Active station/process pairs, used to discard workspaces after access changes.
+  final Set<String> processScope;
 
   bool hasModule(String key) => moduleKeys.contains(key);
 
@@ -79,10 +92,21 @@ class AuthProfile {
         (json['status'] != 'ACTIVE' && json['status'] != 'INACTIVE')) {
       throw const ApiFailure(ApiFailureKind.invalidResponse);
     }
-    if (json['enabled'] != true ||
-        json['status'] != 'ACTIVE' ||
-        json['clientType'] != 'PAD') {
+    if (json['enabled'] != true || json['status'] != 'ACTIVE') {
+      throw const ApiFailure(
+        ApiFailureKind.access,
+        status: 401,
+        code: 'ACCOUNT_DEACTIVATED',
+      );
+    }
+    if (json['clientType'] != 'PAD') {
       throw const ApiFailure(ApiFailureKind.access);
+    }
+    final workflow = json['padWorkflow'];
+    if (workflow != null &&
+        workflow != 'PROCESS_EXECUTION' &&
+        workflow != 'PREPARATION_DISPATCH') {
+      throw const ApiFailure(ApiFailureKind.invalidResponse);
     }
     final rawModules = json['modules'];
     final moduleKeys = <String>{};
@@ -98,8 +122,34 @@ class AuthProfile {
       }
       moduleKeys.add(key.trim());
     }
+    final scope = <String>{};
+    final assignments = json['processAssignments'];
+    if (assignments != null) {
+      if (assignments is! List) {
+        throw const ApiFailure(ApiFailureKind.invalidResponse);
+      }
+      for (final row in assignments) {
+        if (row is! Map ||
+            row['processId'] is! String ||
+            (row['processId'] as String).trim().isEmpty ||
+            row['stationId'] is! String ||
+            (row['stationId'] as String).trim().isEmpty ||
+            row['activeOnShift'] is! bool ||
+            row['processActive'] is! bool ||
+            row['stationActive'] is! bool) {
+          throw const ApiFailure(ApiFailureKind.invalidResponse);
+        }
+        if (row['activeOnShift'] == true &&
+            row['processActive'] == true &&
+            row['stationActive'] == true) {
+          scope.add('${row['stationId']}/${row['processId']}');
+        }
+      }
+    }
     return AuthProfile(
+      processScope: Set.unmodifiable(scope),
       role: json['role'] as String,
+      padWorkflow: workflow as String?,
       moduleKeys: Set.unmodifiable(moduleKeys),
       username: username,
       displayName: displayName,

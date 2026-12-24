@@ -35,6 +35,9 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
   bool _disposed = false;
   bool _initialized = false;
   bool _loggingOut = false;
+  Future<void>? _profileRefresh;
+  int _workspaceRevision = 0;
+  int get workspaceRevision => _workspaceRevision;
 
   AuthStage stage = AuthStage.restoring;
   ApiFailure? failure;
@@ -45,8 +48,10 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
       ? _profile!.displayName
       : _profile?.username ?? '';
 
-  bool get isStyleConfigurator => _profile?.role == 'STYLE_CONFIGURATOR';
-  bool get isProcessManager => _profile?.role == 'PROCESS_MANAGER';
+  bool get isStyleConfigurator =>
+      _profile?.effectivePadWorkflow == 'PREPARATION_DISPATCH';
+  bool get isProcessManager =>
+      _profile?.effectivePadWorkflow == 'PROCESS_EXECUTION';
   bool hasModule(String key) => _profile?.hasModule(key) ?? false;
   bool get canManageTags =>
       stage == AuthStage.authenticated &&
@@ -58,10 +63,18 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     if (stage != AuthStage.authenticated) {
       throw const ApiFailure(ApiFailureKind.access);
     }
+    final epoch = _epoch;
     try {
-      return await _authorized(operation, _epoch);
+      return await _authorized(operation, epoch);
     } on ApiFailure catch (error) {
-      if (error.kind == ApiFailureKind.sessionExpired) await logout();
+      _check(epoch);
+      if (error.sessionRevoked || error.kind == ApiFailureKind.sessionExpired) {
+        await logout(reason: error);
+      } else if (error.status == 403) {
+        // Reload permissions, but never replay a rejected operation or treat
+        // an ordinary resource denial as an account deactivation.
+        await refreshProfile();
+      }
       rethrow;
     }
   }
@@ -106,12 +119,13 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
   Future<void> _perform(
     Future<void> Function(int epoch) action, {
     bool clearOnError = false,
+    bool preserveFailure = false,
   }) async {
     if (busy || _disposed) return;
     final epoch = ++_epoch;
     _expiryTimer?.cancel();
     busy = true;
-    failure = null;
+    if (!preserveFailure) failure = null;
     _notify();
     try {
       await action(epoch);
@@ -123,7 +137,9 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
         failure = error is ApiFailure
             ? error
             : const ApiFailure(ApiFailureKind.network);
-        if (clearOnError || failure?.kind == ApiFailureKind.sessionExpired) {
+        if (clearOnError ||
+            failure?.sessionRevoked == true ||
+            failure?.kind == ApiFailureKind.sessionExpired) {
           try {
             await _forget(epoch);
           } on ApiFailure catch (storageError) {
@@ -140,6 +156,18 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
         _notify();
       }
     }
+  }
+
+  void _applyProfile(AuthProfile profile) {
+    final old = _profile;
+    if (old == null ||
+        old.role != profile.role ||
+        old.effectivePadWorkflow != profile.effectivePadWorkflow ||
+        !setEquals(old.moduleKeys, profile.moduleKeys) ||
+        !setEquals(old.processScope, profile.processScope)) {
+      _workspaceRevision++;
+    }
+    _profile = profile;
   }
 
   void _selectStage() {
@@ -171,7 +199,7 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
       }
       final profile = await _authorized(_api.profile, epoch);
       _check(epoch);
-      _profile = profile;
+      _applyProfile(profile);
       if (_profile!.mustChangePassword && !_session!.passwordChangePending) {
         _session = StoredSession(access: _session!.access);
       } else if (!_session!.passwordChangePending &&
@@ -197,7 +225,7 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
         _session = StoredSession(access: access);
         final profile = await _authorized(_api.profile, epoch);
         _check(epoch);
-        _profile = profile;
+        _applyProfile(profile);
         if (profile.mustChangePassword) await _loadCredentialPolicy(epoch);
         if (!_profile!.mustChangePassword) {
           final refresh = await _authorized(_api.issueRefreshToken, epoch);
@@ -218,6 +246,7 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     try {
       access = await _api.refresh(refresh.value);
     } on ApiFailure catch (error) {
+      if (error.sessionRevoked) rethrow;
       if (error.status == 401 || error.status == 403) {
         throw const ApiFailure(ApiFailureKind.sessionExpired);
       }
@@ -250,6 +279,8 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
       _check(epoch);
       return response;
     } on ApiFailure catch (error) {
+      _check(epoch);
+      if (error.sessionRevoked) rethrow;
       if (error.status != 401 ||
           (currentPasswordRequest && error.code == 'AUTHENTICATION_FAILED')) {
         rethrow;
@@ -265,6 +296,8 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
         _check(epoch);
         return response;
       } on ApiFailure catch (retryError) {
+        _check(epoch);
+        if (retryError.sessionRevoked) rethrow;
         if (retryError.status == 401) {
           throw const ApiFailure(ApiFailureKind.sessionExpired);
         }
@@ -341,11 +374,11 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     await _persist(completed, epoch);
     _check(epoch);
     _session = completed;
-    _profile = profile;
+    _applyProfile(profile);
     _selectStage();
   }
 
-  Future<void> logout() async {
+  Future<void> logout({ApiFailure? reason}) async {
     if (_loggingOut || _disposed) return;
     _loggingOut = true;
     final previous = _session;
@@ -355,17 +388,18 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     _profile = null;
     stage = AuthStage.signedOut;
     busy = true;
-    failure = null;
+    failure = reason;
     _notify();
     try {
       await _persist(null, epoch);
     } on ApiFailure catch (error) {
-      if (!_disposed && epoch == _epoch) failure = error;
+      if (!_disposed && epoch == _epoch) failure = reason ?? error;
     } on _Cancelled {
       // Disposal already removed the protected screen.
     }
     try {
-      if (previous?.refresh case final refresh?) {
+      if (previous?.refresh case final refresh?
+          when reason?.sessionRevoked != true) {
         await _api.logout(previous!.access.value, refresh.value);
       }
     } on Exception {
@@ -378,9 +412,11 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
             await _loadCredentialPolicy(epoch);
           } on Exception catch (error) {
             if (!_disposed && epoch == _epoch) {
-              failure = error is ApiFailure
-                  ? error
-                  : const ApiFailure(ApiFailureKind.network);
+              failure =
+                  reason ??
+                  (error is ApiFailure
+                      ? error
+                      : const ApiFailure(ApiFailureKind.network));
             }
           }
         }
@@ -405,7 +441,69 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     _credentialPolicy = policy;
   }
 
-  Future<void> reloadCredentialPolicy() => _perform(_loadCredentialPolicy);
+  Future<void> reloadCredentialPolicy() => _perform(
+    _loadCredentialPolicy,
+    preserveFailure: failure?.sessionRevoked == true,
+  );
+
+  /// Read current permissions without invalidating a concurrent scan/write.
+  /// Repeated resume/403 events share the same identity request.
+  Future<void> refreshProfile() async {
+    if (_profileRefresh case final pending?) return pending;
+    if (_disposed ||
+        busy ||
+        _session == null ||
+        stage != AuthStage.authenticated) {
+      return;
+    }
+    final operation = _loadCurrentProfile(_epoch);
+    _profileRefresh = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_profileRefresh, operation)) _profileRefresh = null;
+    }
+  }
+
+  Future<void> _loadCurrentProfile(int epoch) async {
+    try {
+      final profile = await _authorized(_api.profile, epoch);
+      _check(epoch);
+      _applyProfile(profile);
+      if (profile.mustChangePassword && !_session!.passwordChangePending) {
+        _session = StoredSession(access: _session!.access);
+        await _persist(_session, epoch);
+        await _loadCredentialPolicy(epoch);
+      }
+      _selectStage();
+      failure = null;
+      _scheduleExpiry();
+      _notify();
+    } on _Cancelled {
+      // Sign-out or a newer authentication operation owns the session now.
+    } on ApiFailure catch (error) {
+      if (_disposed || epoch != _epoch) return;
+      if (error.sessionRevoked || error.kind == ApiFailureKind.sessionExpired) {
+        await logout(reason: error);
+      } else if (error.status == 403 || error.kind == ApiFailureKind.access) {
+        // Unlike a resource denial, denied /auth/me means PAD access was withdrawn.
+        await logout(
+          reason: const ApiFailure(
+            ApiFailureKind.sessionExpired,
+            code: 'ACCESS_CHANGED',
+          ),
+        );
+      } else {
+        failure = error;
+        _notify();
+      }
+    } on Exception {
+      if (!_disposed && epoch == _epoch) {
+        failure = const ApiFailure(ApiFailureKind.network);
+        _notify();
+      }
+    }
+  }
 
   void _scheduleExpiry() {
     _expiryTimer?.cancel();
@@ -424,7 +522,7 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
     await _refreshAccess(epoch);
     final profile = await _authorized(_api.profile, epoch);
     _check(epoch);
-    _profile = profile;
+    _applyProfile(profile);
     if (profile.mustChangePassword && !_session!.passwordChangePending) {
       _session = StoredSession(access: _session!.access);
       await _persist(_session, epoch);
@@ -439,10 +537,12 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
       unawaited(reloadCredentialPolicy());
       return;
     }
-    if (!busy &&
-        _session != null &&
-        !_session!.access.expiresAt.isAfter(DateTime.now().toUtc())) {
-      unawaited(_renewSession());
+    if (!busy && _session != null && stage == AuthStage.authenticated) {
+      if (!_session!.access.expiresAt.isAfter(DateTime.now().toUtc())) {
+        unawaited(_renewSession());
+      } else {
+        unawaited(refreshProfile());
+      }
     }
   }
 
