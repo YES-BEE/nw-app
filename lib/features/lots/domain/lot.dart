@@ -5,6 +5,7 @@ class Lot {
     required this.id,
     this.number = '—',
     this.quantity,
+    this.quantityUnit,
     this.status = '',
     this.currentLocation,
     this.currentLocationName,
@@ -16,7 +17,8 @@ class Lot {
 
   final String id;
   final String number;
-  final int? quantity;
+  final num? quantity;
+  final String? quantityUnit;
   final String status;
   final String? currentLocation;
   final String? currentLocationName;
@@ -34,6 +36,7 @@ class Lot {
     id: id,
     number: number,
     quantity: quantity,
+    quantityUnit: quantityUnit,
     status: status,
     currentLocation: currentLocation,
     currentLocationName: name,
@@ -46,7 +49,8 @@ class Lot {
   factory Lot.fromJson(Map<String, Object?> json) => Lot(
     id: jsonId(json),
     number: jsonRequiredString(json, 'lot_number'),
-    quantity: jsonInt(json, 'quantity'),
+    quantity: jsonNumber(json, 'quantity'),
+    quantityUnit: jsonQuantityUnit(json, 'quantity_unit'),
     status: jsonRequiredString(json, 'status'),
     currentLocation: jsonString(json, 'current_location_type'),
     storageUnitCode: jsonString(json, 'storage_unit_code'),

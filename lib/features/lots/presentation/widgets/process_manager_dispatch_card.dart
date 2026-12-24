@@ -23,6 +23,7 @@ class ProcessManagerDispatchCard extends StatelessWidget {
       number: item.lotNumber!,
       styleNumber: item.styleNumber,
       quantity: item.quantity,
+      quantityUnit: item.quantityUnit,
       stage: LotCardStage.dispatch,
       processingExecution: item.processingTimeExecution,
       currentProcess:

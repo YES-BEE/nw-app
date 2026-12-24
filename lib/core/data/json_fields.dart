@@ -27,12 +27,6 @@ String jsonRequiredString(Map<String, Object?> json, String key) {
   return value;
 }
 
-int jsonRequiredInt(Map<String, Object?> json, String key) {
-  final value = jsonInt(json, key);
-  if (value == null) throw FormatException('Missing $key');
-  return value;
-}
-
 bool jsonBool(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is! bool) throw FormatException('Invalid $key');
@@ -45,4 +39,17 @@ DateTime? jsonDate(Map<String, Object?> json, String key) {
   final parsed = DateTime.tryParse(value);
   if (parsed == null) throw FormatException('Invalid $key');
   return parsed;
+}
+
+num? jsonNumber(Map<String, Object?> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is num && value.isFinite) return value;
+  throw FormatException('Invalid $key');
+}
+
+String? jsonQuantityUnit(Map<String, Object?> json, String key) {
+  final value = jsonString(json, key);
+  if (value == null || value == 'KG' || value == 'PIECES') return value;
+  throw FormatException('Invalid $key');
 }

@@ -31,6 +31,7 @@ class LotListItem extends StatelessWidget {
       number: lot.number,
       styleNumber: styleNumber,
       quantity: lot.quantity,
+      quantityUnit: lot.quantityUnit,
       stage: lot.status == 'DISPATCHED'
           ? LotCardStage.linked
           : LotCardStage.ready,

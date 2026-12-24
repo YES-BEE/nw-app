@@ -7,10 +7,12 @@ class ProcessQualitySheet extends StatefulWidget {
   const ProcessQualitySheet({
     required this.onComplete,
     required this.errorMessage,
+    this.quantityUnit,
     super.key,
   });
   final Future<bool> Function(Map<String, Object?>) onComplete;
   final String? Function() errorMessage;
+  final String? quantityUnit;
   @override
   State<ProcessQualitySheet> createState() => _ProcessQualitySheetState();
 }
@@ -112,6 +114,7 @@ class _ProcessQualitySheetState extends State<ProcessQualitySheet> {
                   ],
                   Flexible(
                     child: ProcessQualityForm(
+                      quantityUnit: widget.quantityUnit,
                       busy: _busy,
                       onComplete: _complete,
                     ),

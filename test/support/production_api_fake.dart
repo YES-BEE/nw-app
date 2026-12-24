@@ -69,6 +69,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           {
             'id': 'result-$page',
             'style_number': 'FOUND-$page',
+            'quantity_unit': 'KG',
             'total_quantity': 0,
             'status': 'RELEASED',
             'released_at': '2026-11-12T12:00:00Z',
@@ -90,6 +91,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'id': 'style-2',
             'style_number': 'STYLE-02',
             'status': 'RELEASED',
+            'quantity_unit': 'KG',
             'total_quantity': 0,
           },
         ],
@@ -108,12 +110,14 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'status': 'IN_PRODUCTION',
             'lot_count': 20,
             'lot_quantity': 100,
+            'quantity_unit': 'KG',
             'total_quantity': 1775,
           },
           if (variedCards)
             {
               'id': 'style-2',
               'style_number': 'STYLE-02',
+              'quantity_unit': 'KG',
               'total_quantity': 0,
               'description':
                   'A longer style description that uses the reserved description area without changing the card height.',
@@ -173,6 +177,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
             'id': 'lot-2',
             'lot_number': 'LOT-02',
             'current_route_sequence': 1,
+            'quantity_unit': 'KG',
             'quantity': 50,
             'status': 'READY',
             'current_location_type': 'TROLLEY',
@@ -192,6 +197,7 @@ class ProductionApiFake extends FakeAuthApi implements ResourceApi {
           'current_route_sequence': 1,
           'style_number': 'STYLE-01',
           'status': 'READY',
+          'quantity_unit': 'KG',
           'quantity': 100,
           'current_location_type': 'PROCESS_AREA',
         },

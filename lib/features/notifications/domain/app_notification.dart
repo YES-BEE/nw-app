@@ -20,6 +20,7 @@ class AppNotification {
     this.stationName,
     this.styleId,
     this.quantity,
+    this.quantityUnit,
     this.trolleyCode,
     this.routeSequence,
     this.lotCreatedAt,
@@ -52,6 +53,7 @@ class AppNotification {
   final String? stationName;
   final String? styleId;
   final num? quantity;
+  final String? quantityUnit;
   final String? trolleyCode;
   final int? routeSequence;
   final DateTime? lotCreatedAt;
@@ -147,6 +149,7 @@ class AppNotification {
     stationName: stationName,
     styleId: styleId,
     quantity: quantity,
+    quantityUnit: quantityUnit,
     trolleyCode: trolleyCode,
     routeSequence: routeSequence,
     lotCreatedAt: lotCreatedAt,
@@ -216,7 +219,8 @@ class AppNotification {
       locationType: field('currentLocationType'),
       locationId: field('currentLocationId'),
       styleId: field('styleId'),
-      quantity: jsonInt(decoded, 'quantity'),
+      quantity: jsonNumber(decoded, 'quantity'),
+      quantityUnit: jsonQuantityUnit(decoded, 'quantityUnit'),
       routeSequence: jsonInt(decoded, 'routeSequence'),
       // Stored payload timestamps are epoch milliseconds. The live completedAt
       // overlay is a PostgreSQL JSON timestamp string, as is row created_at.

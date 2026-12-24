@@ -1,3 +1,4 @@
+import '../../../core/data/quantity.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/production_style.dart';
 
@@ -109,7 +110,10 @@ class _StylesPageState extends State<StylesPage> {
                     lotCount: style.lotCount?.toString() ?? '—',
                     totalQuantity: style.totalQuantity == null
                         ? '—'
-                        : '${style.totalQuantity} kg',
+                        : quantityLabel(
+                            style.totalQuantity,
+                            style.quantityUnit,
+                          ),
                     status: statusLabel(
                       style.status,
                       AppLocalizations.of(context),

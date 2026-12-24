@@ -1,3 +1,4 @@
+import '../../../../core/data/quantity.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../app/app_theme.dart';
 import '../../../../app/widgets/production_card_layout.dart';
@@ -15,6 +16,7 @@ class LotCardFrame extends StatelessWidget {
     required this.actions,
     this.styleNumber,
     this.quantity,
+    this.quantityUnit,
     this.currentProcess,
     this.nextProcess,
     this.locationType,
@@ -39,6 +41,7 @@ class LotCardFrame extends StatelessWidget {
   final String number;
   final String? styleNumber;
   final num? quantity;
+  final String? quantityUnit;
   final LotCardStage stage;
   final String? stageLabel;
   final String? currentProcess;
@@ -308,7 +311,10 @@ class LotCardFrame extends StatelessWidget {
                                         Text(
                                           quantity == null
                                               ? labels.notProvided
-                                              : '${quantity! == quantity!.roundToDouble() ? quantity!.toInt() : quantity} kg',
+                                              : quantityLabel(
+                                                  quantity,
+                                                  quantityUnit,
+                                                ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: text.bodyMedium?.copyWith(

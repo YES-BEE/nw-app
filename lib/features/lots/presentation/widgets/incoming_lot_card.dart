@@ -28,6 +28,7 @@ class IncomingLotCard extends StatelessWidget {
       number: lot.number,
       styleNumber: lot.styleNumber,
       quantity: details?.quantity,
+      quantityUnit: details?.quantityUnit,
       stage: LotCardStage.incoming,
       currentProcess: details?.currentProcess.name,
       nextProcess: details?.nextProcess.name,

@@ -54,7 +54,7 @@ class LotWorkRepository {
       jsonString(body, key);
     }
     for (final key in ['passedQuantity', 'rejectedQuantity']) {
-      jsonInt(body, key);
+      jsonNumber(body, key);
     }
     final machines = body['machineNfcUids'];
     if (machines != null &&

@@ -129,7 +129,7 @@ void main() {
   );
 
   test('integers and dates are not coerced or silently discarded', () {
-    for (final quantity in ['100', 100.0, false]) {
+    for (final quantity in ['100', double.nan, double.infinity, false]) {
       expect(
         () => ProductionStyle.fromJson({...style, 'total_quantity': quantity}),
         throwsFormatException,

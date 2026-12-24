@@ -10,6 +10,7 @@ class ProductionStyle {
     this.hasReleaseDate = false,
     this.lotCount,
     this.totalQuantity,
+    this.quantityUnit,
   });
 
   final String id;
@@ -19,7 +20,8 @@ class ProductionStyle {
   final DateTime? releasedAt;
   final bool hasReleaseDate;
   final int? lotCount;
-  final int? totalQuantity;
+  final num? totalQuantity;
+  final String? quantityUnit;
 
   factory ProductionStyle.fromJson(Map<String, Object?> json) =>
       ProductionStyle(
@@ -30,6 +32,9 @@ class ProductionStyle {
         releasedAt: jsonDate(json, 'released_at'),
         hasReleaseDate: json['released_at'] != null,
         lotCount: jsonInt(json, 'lot_count'),
-        totalQuantity: jsonRequiredInt(json, 'total_quantity'),
+        totalQuantity:
+            jsonNumber(json, 'total_quantity') ??
+            (throw const FormatException('Missing total_quantity')),
+        quantityUnit: jsonQuantityUnit(json, 'quantity_unit'),
       );
 }

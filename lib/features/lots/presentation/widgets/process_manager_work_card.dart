@@ -39,6 +39,7 @@ class ProcessManagerWorkCard extends StatefulWidget {
   final int revision;
   final bool enabled;
   final bool enableLotPause;
+
   final PlacementScan? placementScan;
   final VoidCallback? onPlacementScanUsed;
   @override
@@ -216,6 +217,7 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
     if (!widget.enabled || controller.busy || _qualityRoute != null) return;
     final route = ModalBottomSheetRoute<bool>(
       builder: (_) => ProcessQualitySheet(
+        quantityUnit: widget.item.quantityUnit,
         onComplete: (body) => _perform(process, 'complete', body),
         errorMessage: () => controller.errorMessage,
       ),
@@ -422,6 +424,7 @@ class _ProcessManagerWorkCardState extends State<ProcessManagerWorkCard> {
         number: widget.item.lotNumber!,
         styleNumber: widget.item.styleNumber,
         quantity: widget.item.quantity,
+        quantityUnit: widget.item.quantityUnit,
         stage: stage,
         processingExecution: widget.item.processingTimeExecution,
         currentProcess:
