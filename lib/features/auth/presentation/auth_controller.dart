@@ -44,6 +44,8 @@ class AuthController extends ChangeNotifier implements RequestAuthorizer {
   bool busy = false;
   bool get loggingOut => _loggingOut;
 
+  String get username => _profile?.username ?? '';
+
   String get displayName => _profile?.displayName.isNotEmpty == true
       ? _profile!.displayName
       : _profile?.username ?? '';

@@ -26,11 +26,15 @@ class LotsController extends ChangeNotifier {
   bool get initialLoading => loading == LotsLoading.initial;
   List<Lot> _lots = [];
   bool _trolleyLinked = false;
+  bool _showCancelled = false;
+  bool get showCancelled => _showCancelled;
   bool get trolleyLinked => _trolleyLinked;
   List<Lot> get lots => List.unmodifiable(
     _lots.where(
-      (lot) => initialStageOnly
-          ? lot.currentRouteSequence == 1 &&
+      (lot) => _showCancelled
+          ? lot.status == 'CANCELLED'
+          : initialStageOnly
+          ? lot.atPreparation &&
                 lot.status == (_trolleyLinked ? 'DISPATCHED' : 'READY')
           : lot.linked == _trolleyLinked,
     ),
@@ -49,15 +53,25 @@ class LotsController extends ChangeNotifier {
   bool _current(int version) => !_disposed && version == _version;
 
   Future<void> setTrolleyLinked(bool value) async {
-    if (_disposed || value == _trolleyLinked) return;
+    if (_disposed || (value == _trolleyLinked && !_showCancelled)) return;
+    final wasCancelled = _showCancelled;
+    _showCancelled = false;
     _trolleyLinked = value;
-    if (initialStageOnly) {
+    if (initialStageOnly || wasCancelled) {
       _lots = [];
       hasMore = false;
       await refresh();
       return;
     }
     notifyListeners();
+  }
+
+  Future<void> setShowCancelled() async {
+    if (_disposed || _showCancelled) return;
+    _showCancelled = true;
+    _lots = [];
+    hasMore = false;
+    await refresh();
   }
 
   Future<void> updateLinkedLot(Lot lot) async {
@@ -91,7 +105,9 @@ class LotsController extends ChangeNotifier {
         page: 0,
         size: pageSize,
         search: search,
-        status: initialStageOnly
+        status: _showCancelled
+            ? 'CANCELLED'
+            : initialStageOnly
             ? (_trolleyLinked ? 'DISPATCHED' : 'READY')
             : null,
       );
@@ -122,7 +138,9 @@ class LotsController extends ChangeNotifier {
         page: _nextPage,
         size: pageSize,
         search: search,
-        status: initialStageOnly
+        status: _showCancelled
+            ? 'CANCELLED'
+            : initialStageOnly
             ? (_trolleyLinked ? 'DISPATCHED' : 'READY')
             : null,
       );

@@ -87,6 +87,7 @@ class NotificationsController extends ChangeNotifier {
     final generation = _generation;
     final query = search;
     final statuses = filter.statuses;
+    final processStatus = filter.processStatus;
     loading = true;
     refreshing = reset;
     _retryReset = reset;
@@ -120,6 +121,7 @@ class NotificationsController extends ChangeNotifier {
           scope: scope,
           search: query,
           statuses: statuses,
+          processStatus: processStatus,
         );
         if (!_current(generation)) return;
         fetched.addAll(batch.items);

@@ -38,6 +38,7 @@ class AppNotification {
     this.currentMachineId,
     this.currentMachineName,
     this.storageUnitCode,
+    this.cancellationReason,
   });
 
   final String id;
@@ -49,6 +50,8 @@ class AppNotification {
   final String? currentMachineId;
   final String? currentMachineName;
   final String? storageUnitCode;
+  final String? cancellationReason;
+  bool get cancelled => lotStatus == 'CANCELLED' && hasLotContext;
   final String? stationId;
   final String? stationName;
   final String? styleId;
@@ -167,6 +170,7 @@ class AppNotification {
     currentMachineId: currentMachineId,
     currentMachineName: currentMachineName,
     storageUnitCode: storageUnitCode,
+    cancellationReason: cancellationReason,
   );
 
   factory AppNotification.fromJson(Map<String, Object?> row) {
@@ -238,6 +242,7 @@ class AppNotification {
       currentMachineId: field('currentMachineId'),
       currentMachineName: field('currentMachineName'),
       storageUnitCode: field('storageUnitCode'),
+      cancellationReason: field('cancellationReason'),
     );
   }
 }

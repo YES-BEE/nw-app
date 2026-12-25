@@ -108,6 +108,13 @@
   "@welcome": {
     "description": "Login brand heading."
   },
+  "welcomeUser": "Welcome, {username}",
+  "@welcomeUser": {
+    "description": "Workspace header greeting showing the signed-in username.",
+    "placeholders": {
+      "username": {"type": "String", "example": "operator"}
+    }
+  },
   "signIn": "Sign In",
   "@signIn": {
     "description": "Login title and submit button."
@@ -570,6 +577,12 @@
     "description": "Display label for COMPLETED."
   },
   "statusCancelled": "Cancelled",
+  "cancellationReason": "Cancellation reason",
+  "@cancellationReason": {"description": "Reason recorded when the lot was cancelled in the Portal."},
+  "cancelledLotPortalHint": "Cancelled lot. Manage removal or reactivate the lot in NW Track.",
+  "@cancelledLotPortalHint": {"description": "Read-only cancelled lot guidance; all administration stays in the Portal."},
+  "noCancelledLots": "No cancelled lots found.",
+  "@noCancelledLots": {"description": "Empty state for the cancelled lots filter."},
   "@statusCancelled": {
     "description": "Display label for CANCELLED."
   },
@@ -676,8 +689,8 @@
   "@startProcess": {"description": "Start a pending process."},
   "pauseProcess": "Pause",
   "@pauseProcess": {"description": "Pause current work."},
-  "resumeProcess": "Resume",
-  "@resumeProcess": {"description": "Resume paused work."},
+  "resumeProcess": "Resume process",
+  "@resumeProcess": {"description": "Operator action to restart a paused process after the lot is active."},
   "unblockProcess": "Unblock process",
   "@unblockProcess": {"description": "Unblock a blocked process."},
   "completeProcess": "Complete",

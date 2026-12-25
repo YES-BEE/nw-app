@@ -1,4 +1,5 @@
 import 'lot_card_frame.dart';
+import 'cancelled_lot_card.dart';
 import 'lot_card_stage.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/lot.dart';
@@ -27,6 +28,19 @@ class LotListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context);
+    if (lot.status == 'CANCELLED') {
+      return CancelledLotCard(
+        number: lot.number,
+        styleNumber: styleNumber,
+        quantity: lot.quantity,
+        quantityUnit: lot.quantityUnit,
+        locationType: lot.linked ? 'TROLLEY' : lot.currentLocation,
+        locationName: lot.linked
+            ? lot.trolleyCode ?? lot.currentLocationName
+            : lot.currentLocationName,
+        reason: lot.cancellationReason,
+      );
+    }
     return LotCardFrame(
       number: lot.number,
       styleNumber: styleNumber,

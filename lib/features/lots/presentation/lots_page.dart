@@ -56,7 +56,8 @@ class _LotsPageState extends State<LotsPage> {
       Widget linkFilterChip(String label, bool trolleyLinked) =>
           ListingFilterChip(
             label: label,
-            selected: state.trolleyLinked == trolleyLinked,
+            selected:
+                !state.showCancelled && state.trolleyLinked == trolleyLinked,
             onSelected: () => state.setTrolleyLinked(trolleyLinked),
           );
 
@@ -82,7 +83,9 @@ class _LotsPageState extends State<LotsPage> {
                     title: AppLocalizations.of(
                       context,
                     ).lotsTitle(state.styleNumber),
-                    description: state.trolleyLinked
+                    description: state.showCancelled
+                        ? labels.cancelledLotPortalHint
+                        : state.trolleyLinked
                         ? labels.linkedLotsDescription
                         : labels.unlinkedLotsDescription,
                     onRefresh: state.busy ? null : state.refresh,
@@ -134,9 +137,17 @@ class _LotsPageState extends State<LotsPage> {
                       alignment: AlignmentDirectional.centerStart,
                       child: Wrap(
                         spacing: 8,
+                        runSpacing: 8,
                         children: [
                           linkFilterChip(labels.unlinkedLotsFilter, false),
                           linkFilterChip(labels.linkedLotsFilter, true),
+                          ListingFilterChip(
+                            label: labels.statusCancelled,
+                            selected: state.showCancelled,
+                            onSelected: state.busy
+                                ? null
+                                : state.setShowCancelled,
+                          ),
                         ],
                       ),
                     ),
@@ -151,7 +162,9 @@ class _LotsPageState extends State<LotsPage> {
                       state.error == null &&
                       lots.isEmpty)
                     ListingMessage(
-                      state.trolleyLinked
+                      state.showCancelled
+                          ? labels.noCancelledLots
+                          : state.trolleyLinked
                           ? (state.search.isEmpty
                                 ? labels.noLinkedLots
                                 : labels.noLinkedLotsMatch)

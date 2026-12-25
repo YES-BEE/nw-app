@@ -16,6 +16,7 @@ class NotificationsRepository {
     ManagerProcessScope? scope,
     String search = '',
     List<String> statuses = const [],
+    String? processStatus,
   }) async {
     final currentScope = scope ?? await managerScope();
     if (currentScope.processesByStation.isEmpty) {
@@ -30,6 +31,7 @@ class NotificationsRepository {
             'size': '20',
             if (search.trim().isNotEmpty) 'search': search.trim(),
             if (statuses.isNotEmpty) 'status': statuses.join(','),
+            'processStatus': ?processStatus,
           },
         ).toString(),
       ),
@@ -63,19 +65,24 @@ class NotificationsRepository {
           'IN_STORAGE',
           'AT_QC',
           'READY_FOR_DISPATCH',
+          'CANCELLED',
         }.contains(status)) {
           continue;
         }
         final own = item.processExecutions
             .where(
               (process) =>
-                  processIds.contains(process.processId) && !process.superseded,
+                  processIds.contains(process.processId) &&
+                  (status == 'CANCELLED' || !process.superseded),
             )
             .toList(growable: false);
         if (own.isEmpty) continue;
         final unfinished = own.any((process) => !process.finished);
         // Keep the completed station's card until trolley linking and dispatch finish.
-        if (status == 'READY_FOR_DISPATCH' ? unfinished : !unfinished) continue;
+        if (status != 'CANCELLED' &&
+            (status == 'READY_FOR_DISPATCH' ? unfinished : !unfinished)) {
+          continue;
+        }
         final location = <String, Object?>{
           'current_location_type': item.locationType,
           'current_location_id': item.locationId,

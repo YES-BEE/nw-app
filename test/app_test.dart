@@ -76,6 +76,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('NW Pad'), findsOneWidget);
+    expect(find.text('Welcome, operator'), findsOneWidget);
     await tester.tap(find.text('Scan NFC tag'));
     await tester.pumpAndSettle();
     expect(

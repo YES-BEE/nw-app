@@ -26,6 +26,7 @@ class LotCardFrame extends StatelessWidget {
     this.processingExecution,
     this.showProcessFlow = true,
     this.showNextProcess = true,
+    this.compactFeedback = false,
     super.key,
   });
   static const sectionSpacing = ProductionCardLayout.lotSectionSpacing;
@@ -53,6 +54,7 @@ class LotCardFrame extends StatelessWidget {
   final ProcessExecution? processingExecution;
   final bool showProcessFlow;
   final bool showNextProcess;
+  final bool compactFeedback;
   bool get displaysProcessFlow =>
       showProcessFlow &&
       ((currentProcess?.trim().isNotEmpty ?? false) ||
@@ -64,7 +66,8 @@ class LotCardFrame extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final color = stage.color;
     final label = stageLabel ?? stage.label(labels);
-    final compact = !displaysProcessFlow && feedback == null;
+    final compact =
+        !displaysProcessFlow && (feedback == null || compactFeedback);
     final startedAt = processingExecution?.startedAt;
     Widget fillBody(Widget child) => compact ? child : Expanded(child: child);
     Widget process(
@@ -341,6 +344,10 @@ class LotCardFrame extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (compact && feedback != null) ...[
+                        const SizedBox(height: sectionSpacing),
+                        feedback!,
+                      ],
                       if (!compact) ...[
                         const SizedBox(height: sectionSpacing),
                         Expanded(

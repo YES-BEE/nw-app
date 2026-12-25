@@ -5,7 +5,7 @@ import 'package:nw_pad/features/auth/domain/auth_models.dart';
 import 'auth_fakes.dart';
 
 const activeStatusQuery =
-    '&status=DISPATCHED%2CAT_STATION%2CIN_PROCESS%2CIN_STORAGE%2CAT_QC%2CREADY_FOR_DISPATCH';
+    '&status=DISPATCHED%2CAT_STATION%2CIN_PROCESS%2CIN_STORAGE%2CAT_QC%2CREADY_FOR_DISPATCH%2CCANCELLED';
 
 class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
   ReceivingApiFake({int count = 2})
@@ -239,12 +239,28 @@ class ReceivingApiFake extends FakeAuthApi implements ResourceApi {
       final search = (Uri.parse(path).queryParameters['search'] ?? '')
           .toLowerCase();
       final statuses = Uri.parse(path).queryParameters['status']?.split(',');
+      final processStatus = Uri.parse(path).queryParameters['processStatus'];
       final matching = liveRecords
           .where(
             (row) =>
                 jsonEncode(row).toLowerCase().contains(search) &&
                 (statuses == null ||
-                    statuses.contains((row['payload'] as Map)['lotStatus'])),
+                    statuses.contains((row['payload'] as Map)['lotStatus'])) &&
+                (processStatus == null ||
+                    ((row['payload'] as Map)['processExecutions'] as List)
+                        .cast<Map<String, Object?>>()
+                        .any(
+                          (execution) =>
+                              execution['status'] == processStatus &&
+                              assignments.any(
+                                (assignment) =>
+                                    assignment['processId'] ==
+                                        execution['process_id'] &&
+                                    assignment['stationId'] ==
+                                        (row['payload']
+                                            as Map)['destinationStationId'],
+                              ),
+                        )),
           )
           .toList();
       return {

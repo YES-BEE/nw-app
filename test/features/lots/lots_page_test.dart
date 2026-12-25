@@ -15,6 +15,55 @@ import '../../support/auth_fakes.dart';
 import '../../support/production_api_fake.dart';
 
 void main() {
+  testWidgets('preparation users can open the cancelled filter for their style', (
+    tester,
+  ) async {
+    final api = ProductionApiFake();
+    api.pendingResponses['styles/style-1/lots?page=0&size=10&status=CANCELLED'] =
+        Completer<Map<String, Object?>>()..complete({
+          'items': [
+            {
+              'id': 'cancelled',
+              'lot_number': 'CANCELLED-STYLE-LOT',
+              'status': 'CANCELLED',
+              'current_route_sequence': 3,
+              'preparation_stage': false,
+              'current_location_type': 'PROCESS_AREA',
+              'cancellation_reason': 'Order withdrawn',
+            },
+          ],
+          'page': 0,
+          'size': 10,
+          'totalElements': 1,
+        });
+    final auth = AuthController(api: api, store: MemorySessionStore());
+    await auth.signIn('creator', 'secret');
+    await tester.pumpWidget(
+      TestApp(
+        home: ProductionWorkspace(
+          client: AuthenticatedApiClient(transport: api, session: auth),
+          auth: auth,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View lots').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Cancelled'));
+    await tester.pumpAndSettle();
+    expect(find.text('CANCELLED-STYLE-LOT'), findsOneWidget);
+    expect(find.textContaining('Order withdrawn'), findsOneWidget);
+    expect(
+      find.widgetWithText(FilledButton, 'Link trolley & dispatch'),
+      findsNothing,
+    );
+    expect(
+      api.resourceRequests,
+      contains('styles/style-1/lots?page=0&size=10&status=CANCELLED'),
+    );
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
   testWidgets(
     'paging continues when the first page contains only linked lots',
     (tester) async {

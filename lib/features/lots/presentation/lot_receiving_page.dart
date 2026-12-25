@@ -26,6 +26,7 @@ import 'widgets/process_manager_dispatch_card.dart';
 import 'widgets/incoming_lot_card.dart';
 import 'widgets/process_manager_work_card.dart';
 import 'widgets/lot_card_stage.dart';
+import 'widgets/cancelled_lot_card.dart';
 
 class LotReceivingPage extends StatefulWidget {
   const LotReceivingPage({
@@ -59,6 +60,8 @@ class _LotReceivingPageState extends State<LotReceivingPage>
   Timer? _notificationPoll;
   ModalBottomSheetRoute<bool>? _scanRoute;
   ModalBottomSheetRoute<Lot>? _linkRoute;
+  List<AppNotification> get _cancelled =>
+      _feed.itemsByLot.where((item) => item.cancelled).toList();
   List<AppNotification> get _working => _feed.itemsByLot
       .where(
         (item) =>
@@ -314,14 +317,17 @@ class _LotReceivingPageState extends State<LotReceivingPage>
       final lots = _incoming;
       final ready = _ready;
       final working = _working;
+      final cancelled = _cancelled;
       String filterLabel(ManagerLotFilter filter) => switch (filter) {
         ManagerLotFilter.all => labels.allLotStates,
         ManagerLotFilter.incoming => LotCardStage.incoming.label(labels),
         ManagerLotFilter.atStation => LotCardStage.ready.label(labels),
         ManagerLotFilter.inProcess => LotCardStage.running.label(labels),
+        ManagerLotFilter.paused => LotCardStage.paused.label(labels),
         ManagerLotFilter.inStorage => LotCardStage.storage.label(labels),
         ManagerLotFilter.atQc => labels.managerAtQcFilter,
         ManagerLotFilter.readyToDispatch => LotCardStage.dispatch.label(labels),
+        ManagerLotFilter.cancelled => labels.statusCancelled,
       };
       final details = {for (final item in _feed.itemsByLot) item.lotId: item};
       final locations = {
@@ -333,7 +339,10 @@ class _LotReceivingPageState extends State<LotReceivingPage>
       return WorkspaceScaffold(
         onLogout: widget.onLogout,
         headerActions: [
-          NotificationCount(count: lots.length + ready.length + working.length),
+          NotificationCount(
+            count:
+                lots.length + ready.length + working.length + cancelled.length,
+          ),
         ],
         body: RefreshIndicator(
           onRefresh: () =>
@@ -403,6 +412,7 @@ class _LotReceivingPageState extends State<LotReceivingPage>
                   lots.isEmpty &&
                   ready.isEmpty &&
                   working.isEmpty &&
+                  cancelled.isEmpty &&
                   !_feed.failed)
                 SliverToBoxAdapter(
                   child: ListingMessage(
@@ -486,6 +496,32 @@ class _LotReceivingPageState extends State<LotReceivingPage>
                   ),
                 ),
               ],
+              if (cancelled.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.listHorizontalPadding,
+                  ),
+                  sliver: SliverList.builder(
+                    itemCount: cancelled.length,
+                    itemBuilder: (context, index) {
+                      final item = cancelled[index];
+                      return CancelledLotCard(
+                        key: ValueKey('cancelled-${item.lotId}'),
+                        number: item.lotNumber!,
+                        styleNumber: item.styleNumber,
+                        quantity: item.quantity,
+                        quantityUnit: item.quantityUnit,
+                        locationType: item.locationType,
+                        locationName:
+                            item.locationName ??
+                            (item.locationType == 'PROCESS_AREA'
+                                ? item.stationName
+                                : null),
+                        reason: item.cancellationReason,
+                      );
+                    },
+                  ),
+                ),
               if (_feed.failed && _feed.items.isNotEmpty)
                 SliverToBoxAdapter(
                   child: ListingPaginationFooter(

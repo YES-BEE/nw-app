@@ -26,6 +26,99 @@ LotsRepository fixtureRepository(LotsReader read) =>
 
 void main() {
   test(
+    'cancelled preparation filter includes later stages, paginates and returns to active work',
+    () async {
+      final requests = <Uri>[];
+      final controller = LotsController(
+        repository: fixtureRepository((path) async {
+          final uri = Uri.parse(path);
+          requests.add(uri);
+          final cancelled = uri.queryParameters['status'] == 'CANCELLED';
+          final page = int.parse(uri.queryParameters['page']!);
+          return {
+            'items': [
+              cancelled
+                  ? {
+                      'id': 'cancelled-$page',
+                      'status': 'CANCELLED',
+                      'current_route_sequence': 3,
+                      'preparation_stage': false,
+                    }
+                  : {
+                      'id': 'ready',
+                      'status': 'READY',
+                      'current_route_sequence': 1,
+                    },
+            ],
+            'page': page,
+            'size': 1,
+            'totalElements': cancelled ? 2 : 1,
+          };
+        }),
+        styleId: 'style',
+        styleNumber: 'STYLE',
+        pageSize: 1,
+        initialStageOnly: true,
+      );
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      expect(controller.lots.single.id, 'ready');
+      await controller.setShowCancelled();
+      expect(controller.lots.single.id, 'cancelled-0');
+      await controller.loadMore();
+      expect(controller.lots.map((lot) => lot.id), [
+        'cancelled-0',
+        'cancelled-1',
+      ]);
+      expect(requests.last.queryParameters['status'], 'CANCELLED');
+      await controller.setTrolleyLinked(false);
+      expect(controller.showCancelled, isFalse);
+      expect(controller.lots.single.id, 'ready');
+    },
+  );
+
+  test(
+    'resumed preparation routes use server eligibility after route changes',
+    () async {
+      final rows = [
+        {
+          'id': 'resumed',
+          'status': 'READY',
+          'current_route_sequence': 3,
+          'preparation_stage': true,
+        },
+        {
+          'id': 'cancelled',
+          'status': 'CANCELLED',
+          'current_route_sequence': 1,
+          'preparation_stage': false,
+        },
+        {
+          'id': 'accepted',
+          'status': 'READY',
+          'current_route_sequence': 1,
+          'preparation_stage': false,
+        },
+      ];
+      final controller = LotsController(
+        repository: fixtureRepository(
+          (_) async => {
+            'items': rows,
+            'page': 0,
+            'size': 10,
+            'totalElements': rows.length,
+          },
+        ),
+        styleId: 'style',
+        styleNumber: 'STYLE',
+        initialStageOnly: true,
+      );
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      expect(controller.lots.map((lot) => lot.id), ['resumed']);
+    },
+  );
+  test(
     'SC status filters restart pages and linking does not skip shifted rows',
     () async {
       final rows = List.generate(

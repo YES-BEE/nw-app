@@ -14,7 +14,81 @@ class Session implements RequestAuthorizer {
       operation('token');
 }
 
+NotificationsRepository repository(ReceivingApiFake api) =>
+    NotificationsRepository(
+      AuthenticatedApiClient(transport: api, session: Session()),
+    );
+
 void main() {
+  test(
+    'paused process query paginates matching assigned work and preserves search',
+    () async {
+      final api = ReceivingApiFake(count: 31);
+      for (var index = 0; index < 31; index++) {
+        api.lotStatuses['lot-$index'] = 'AT_STATION';
+        api.lotProcessRows['lot-$index'] = [
+          {
+            ...api.processRows.first,
+            'status': index < 25 ? 'PAUSED' : 'IN_PROGRESS',
+          },
+        ];
+      }
+      // A paused process belonging to someone else must not include this lot.
+      api.lotProcessRows['lot-30'] = [
+        {...api.processRows.first, 'status': 'PENDING'},
+        {
+          ...api.processRows.first,
+          'id': 'other-execution',
+          'process_id': 'other-process',
+          'status': 'PAUSED',
+        },
+      ];
+      final feed = NotificationsController(repository(api));
+      addTearDown(feed.dispose);
+      feed.search = 'STYLE-01';
+      await feed.setFilter(ManagerLotFilter.paused);
+      expect(feed.total, 25);
+      expect(feed.itemsByLot.length, 20);
+      expect(feed.hasMore, isTrue);
+      await feed.load();
+      expect(feed.itemsByLot.length, 25);
+      expect(feed.hasMore, isFalse);
+      expect(
+        api.requests,
+        contains(
+          'GET notifications?page=1&size=20&search=STYLE-01&status=AT_STATION%2CIN_PROCESS%2CIN_STORAGE%2CAT_QC&processStatus=PAUSED',
+        ),
+      );
+      await feed.setFilter(ManagerLotFilter.all);
+      expect(feed.total, 31);
+      expect(
+        api.requests
+            .where((request) => request.startsWith('GET notifications?'))
+            .last,
+        isNot(contains('processStatus')),
+      );
+    },
+  );
+  test(
+    'cancelled work includes completed current steps but stays assignment scoped',
+    () async {
+      final api = ReceivingApiFake(count: 2)..preserveProcessStatuses = true;
+      api.lotStatuses.addAll({'lot-0': 'CANCELLED', 'lot-1': 'CANCELLED'});
+      api.lotStationIds['lot-1'] = 'unassigned-station';
+      api.processRows.first['status'] = 'COMPLETED';
+      final feed = NotificationsController(repository(api));
+      addTearDown(feed.dispose);
+      await feed.load(reset: true);
+      expect(feed.itemsByLot.map((item) => item.lotId), ['lot-0']);
+      expect(feed.itemsByLot.single.cancelled, isTrue);
+      await feed.setFilter(ManagerLotFilter.cancelled);
+      expect(
+        api.requests,
+        contains('GET notifications?page=0&size=20&status=CANCELLED'),
+      );
+    },
+  );
+
   test(
     'notification timestamps use their exact backend field representations',
     () {
@@ -86,11 +160,6 @@ void main() {
       }
     }
   });
-
-  NotificationsRepository repository(ReceivingApiFake api) =>
-      NotificationsRepository(
-        AuthenticatedApiClient(transport: api, session: Session()),
-      );
 
   testWidgets(
     'status switch invalidates old pages and preserves search on pagination',

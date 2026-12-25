@@ -8,6 +8,7 @@ import '../features/auth/presentation/auth_gate.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_theme.dart';
 import 'app_settings.dart';
+import 'workspace_identity.dart';
 
 class NwPadApp extends StatelessWidget {
   const NwPadApp({
@@ -36,6 +37,10 @@ class NwPadApp extends StatelessWidget {
     supportedLocales: AppLocalizations.supportedLocales,
     debugShowCheckedModeBanner: false,
     theme: AppTheme.standard,
+    builder: (context, child) => WorkspaceIdentity(
+      auth: authController,
+      child: child ?? const SizedBox.shrink(),
+    ),
     home: AuthGate(
       controller: authController,
       resourceClient: resourceClient,

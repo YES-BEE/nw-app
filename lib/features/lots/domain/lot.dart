@@ -13,6 +13,8 @@ class Lot {
     this.trolleyId,
     this.trolleyCode,
     this.currentRouteSequence,
+    this.initialPreparation,
+    this.cancellationReason,
   });
 
   final String id;
@@ -26,12 +28,14 @@ class Lot {
   final String? trolleyId;
   final String? trolleyCode;
   final int? currentRouteSequence;
+  final bool? initialPreparation;
+  final String? cancellationReason;
+  bool get atPreparation => initialPreparation ?? currentRouteSequence == 1;
   bool get linked => trolleyId != null;
   bool get _canChangeTrolley =>
       const {'READY', 'AT_STATION', 'READY_FOR_DISPATCH'}.contains(status);
   bool get canLink => !linked && _canChangeTrolley;
-  bool get canReassign =>
-      linked && status == 'DISPATCHED' && currentRouteSequence == 1;
+  bool get canReassign => linked && status == 'DISPATCHED' && atPreparation;
   Lot withLocationName(String? name) => Lot(
     id: id,
     number: number,
@@ -44,6 +48,8 @@ class Lot {
     trolleyId: trolleyId,
     trolleyCode: trolleyCode,
     currentRouteSequence: currentRouteSequence,
+    initialPreparation: initialPreparation,
+    cancellationReason: cancellationReason,
   );
 
   factory Lot.fromJson(Map<String, Object?> json) => Lot(
@@ -57,5 +63,7 @@ class Lot {
     trolleyId: jsonString(json, 'trolley_id'),
     trolleyCode: jsonString(json, 'trolley_code')?.trim(),
     currentRouteSequence: jsonInt(json, 'current_route_sequence'),
+    initialPreparation: json['preparation_stage'] as bool?,
+    cancellationReason: jsonString(json, 'cancellation_reason'),
   );
 }

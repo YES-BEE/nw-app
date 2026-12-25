@@ -11,7 +11,8 @@ enum LotCardStage {
   blocked,
   storage,
   dispatch,
-  linked;
+  linked,
+  cancelled;
 
   Color get color => switch (this) {
     incoming => const Color(0xFF2563EB),
@@ -21,6 +22,7 @@ enum LotCardStage {
     blocked => const Color(0xFFDC2626),
     storage => const Color(0xFF7C3AED),
     dispatch || linked => AppColors.dispatchBackground,
+    cancelled => const Color(0xFF64748B),
   };
 
   String label(AppLocalizations text) => switch (this) {
@@ -32,6 +34,7 @@ enum LotCardStage {
     storage => statusLabel('IN_STORAGE', text),
     dispatch => text.statusReadyForDispatch,
     linked => text.trolleyAlreadyLinkedLabel,
+    cancelled => text.statusCancelled,
   };
 }
 

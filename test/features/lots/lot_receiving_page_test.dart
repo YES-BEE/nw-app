@@ -78,6 +78,45 @@ Future<void> selectManagerFilter(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets(
+    'cancelled manager lots remain visible without operational actions',
+    (tester) async {
+      final api = ReceivingApiFake(count: 1)
+        ..lotStatuses['lot-0'] = 'CANCELLED';
+      api.processRows.first['status'] = 'SUSPENDED';
+      (api.records.first['payload']
+              as Map<String, Object?>)['cancellationReason'] =
+          'Customer order withdrawn';
+      await mount(tester, api);
+      expect(find.text('LOT-0'), findsOneWidget);
+      expect(find.textContaining('Customer order withdrawn'), findsOneWidget);
+      for (final action in [
+        'Accept',
+        'Start',
+        'Resume process',
+        'Complete',
+        'Dispatch',
+        'Link trolley',
+        'Retrieve to trolley',
+      ]) {
+        expect(find.widgetWithText(FilledButton, action), findsNothing);
+      }
+      await selectManagerFilter(tester, 'Cancelled');
+      expect(
+        api.requests.lastWhere(
+          (request) => request.startsWith('GET notifications?'),
+        ),
+        'GET notifications?page=0&size=20&status=CANCELLED',
+      );
+      expect(find.text('LOT-0'), findsOneWidget);
+      api.lotStatuses['lot-0'] = 'AT_STATION';
+      api.processRows.first['status'] = 'PENDING';
+      await selectManagerFilter(tester, 'All');
+      expect(find.text('Start'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   for (final enabled in [false, true]) {
     testWidgets('Pause visibility follows enableLotPause=$enabled', (
       tester,
@@ -108,13 +147,52 @@ void main() {
     final api = ReceivingApiFake(count: 1)..lotStatuses['lot-0'] = 'IN_PROCESS';
     api.processRows.first['status'] = 'PAUSED';
     await mount(tester, api, enableLotPause: false);
-    expect(find.text('Resume'), findsOneWidget);
-    await tester.tap(find.text('Resume'));
+    expect(find.text('Welcome, manager'), findsOneWidget);
+    expect(find.text('Resume process'), findsOneWidget);
+    await tester.tap(find.text('Resume process'));
     await tester.pumpAndSettle();
     expect(find.text('Pause'), findsNothing);
     expect(find.text('Complete'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'Paused filter includes reactivated work and clears after process resume',
+    (tester) async {
+      final api = ReceivingApiFake(count: 3);
+      api.lotStatuses.addAll({
+        'lot-0': 'AT_STATION',
+        'lot-1': 'IN_PROCESS',
+        'lot-2': 'CANCELLED',
+      });
+      api.processRows.first['status'] = 'PAUSED';
+      api.lotProcessRows['lot-1'] = [
+        {...api.processRows.first, 'status': 'IN_PROGRESS'},
+      ];
+      api.lotProcessRows['lot-2'] = [
+        {...api.processRows.first, 'status': 'SUSPENDED'},
+      ];
+      await mount(tester, api, enableLotPause: false);
+      await selectManagerFilter(tester, 'Paused');
+      expect(
+        api.requests,
+        contains(
+          'GET notifications?page=0&size=20&status=AT_STATION%2CIN_PROCESS%2CIN_STORAGE%2CAT_QC&processStatus=PAUSED',
+        ),
+      );
+      expect(find.text('LOT-0'), findsOneWidget);
+      expect(find.text('LOT-1'), findsNothing);
+      expect(find.text('LOT-2'), findsNothing);
+      await tester.ensureVisible(find.text('Resume process'));
+      await tester.tap(find.text('Resume process'));
+      await tester.pumpAndSettle();
+      expect(find.text('LOT-0'), findsNothing);
+      expect(find.text('No lots available in this filter.'), findsOneWidget);
+      await selectManagerFilter(tester, 'All');
+      expect(find.text('LOT-0'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('bell counts loaded lot cards instead of the backend total', (
     tester,
@@ -159,7 +237,7 @@ void main() {
       if (status == 'IN_STORAGE') api.lotLocations['lot-$index'] = 'storage-1';
     }
     await mount(tester, api);
-    expect(find.byTooltip('Notifications (6)'), findsOneWidget);
+    expect(find.byTooltip('Notifications (7)'), findsOneWidget);
     for (final (index, entry) in states.entries.indexed) {
       await selectManagerFilter(tester, entry.key);
       expect(
@@ -172,9 +250,10 @@ void main() {
       expect(find.byTooltip('Notifications (1)'), findsOneWidget);
     }
     await selectManagerFilter(tester, 'All');
-    expect(find.byTooltip('Notifications (6)'), findsOneWidget);
+    expect(find.byTooltip('Notifications (7)'), findsOneWidget);
     expect(find.text('LOT-6'), findsNothing);
-    expect(find.text('LOT-7'), findsNothing);
+    await selectManagerFilter(tester, 'Cancelled');
+    expect(find.text('LOT-7'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -710,7 +789,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        await tester.tap(find.text('Resume'));
+        await tester.tap(find.text('Resume process'));
         await tester.pumpAndSettle();
         expect(
           find.descendant(
@@ -990,8 +1069,8 @@ void main() {
       );
       await tester.tap(find.text('Pause'));
       await tester.pumpAndSettle();
-      expect(find.text('Resume'), findsOneWidget);
-      await tester.tap(find.text('Resume'));
+      expect(find.text('Resume process'), findsOneWidget);
+      await tester.tap(find.text('Resume process'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Complete'));
       await tester.pumpAndSettle();
